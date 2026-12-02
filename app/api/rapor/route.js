@@ -18,7 +18,8 @@ export const dynamic = 'force-dynamic';
  * dibaca di tab Network — menyamarkannya di komponen grafik tidak
  * menyembunyikan apa pun. Di sini penyamaran terjadi SEBELUM data
  * meninggalkan server, sehingga nama teman sekelas memang tidak pernah
- * ada di dalam respons.
+ * ada di dalam respons. Sejak perubahan privasi, teman sekelas bahkan
+ * tidak diberi inisial: baris mereka tanpa label sama sekali.
  */
 export async function POST(request) {
   let token, pin, tahunAjaran;
@@ -164,37 +165,34 @@ export async function POST(request) {
      perbandingan. Galatnya dilempar, bukan ditelan: perbandingan yang
      tampak lengkap padahal terpotong lebih buruk daripada gagal. */
   let nilaiKelas;
-  let siswaKelas;
   try {
-    [nilaiKelas, siswaKelas] = await Promise.all([
-      ambilSemua(() =>
-        db
-          .from('nilai_bulanan')
-          .select(
-            'nis, bulan, urutan_bulan, rata_b_indo, rata_mtk, rata_ipa, ' +
-              'target_tahfidz, capaian_tahfidz, target_tahsin, capaian_tahsin, ' +
-              'target_peng_bindo, capaian_peng_bindo, target_peng_mtk, capaian_peng_mtk'
-          )
-          .eq('kelas_id', kelas.id)
-          .order('id', { ascending: true })
-      ),
-      ambilSemua(() =>
-        db
-          .from('penempatan')
-          .select('nis, siswa:nis (nis, nama_lengkap, nama_panggilan)')
-          .eq('kelas_id', kelas.id)
-          .order('id', { ascending: true })
-      ),
-    ]);
+    nilaiKelas = await ambilSemua(() =>
+      db
+        .from('nilai_bulanan')
+        .select(
+          'nis, bulan, urutan_bulan, rata_b_indo, rata_mtk, rata_ipa, ' +
+            'target_tahfidz, capaian_tahfidz, target_tahsin, capaian_tahsin, ' +
+            'target_peng_bindo, capaian_peng_bindo, target_peng_mtk, capaian_peng_mtk'
+        )
+        .eq('kelas_id', kelas.id)
+        .order('id', { ascending: true })
+    );
   } catch {
     return NextResponse.json({ error: 'Gangguan pada server.' }, { status: 500 });
   }
 
-  const label = buatLabelAnonim(
-    (siswaKelas || []).map((p) => p.siswa).filter(Boolean),
-    nis,
-    anak.nama_panggilan
-  );
+  /* Privasi teman sekelas: yang dikirim ke peramban hanyalah nilainya,
+     TANPA nama, TANPA inisial, TANPA NIS. Nama teman bahkan tidak lagi
+     dibaca dari database (dulu dipakai untuk membuat inisial). Satu-satunya
+     penanda adalah `anak: true` pada baris anak itu sendiri.
+
+     Urutan baris sengaja tidak menurut NIS atau abjad: nomor absen mudah
+     dihafal orang tua, dan urutan yang sama di tiap grafik membuat satu
+     batang bisa dikenali lintas mapel dan lintas bulan. Di server urutannya
+     diacak secara TETAP (hash dari token + NIS: tidak berubah antar
+     pembukaan, tetapi tidak berhubungan dengan nomor absen), dan halaman
+     mengurutkan ulang tiap grafik menurut nilainya sendiri. */
+  const acakTetap = (n) => createHash('sha256').update(`${token}:${n}`).digest('hex');
 
   // --- Rangkai 12 bulan tahun ajaran, termasuk yang belum terisi ---
   const perBulan = new Map((nilaiAnak || []).map((b) => [b.bulan, b]));
@@ -223,13 +221,15 @@ export async function POST(request) {
     };
   }));
 
-  // --- Perbandingan kelas per bulan, sudah anonim ---
+  // --- Perbandingan kelas per bulan: teman sekelas tanpa identitas ---
   const perbandingan = {};
   BULAN_AJARAN.forEach((bulan) => {
     const baris = (nilaiKelas || [])
       .filter((r) => r.bulan === bulan)
+      .sort((a, b) => acakTetap(a.nis).localeCompare(acakTetap(b.nis)))
       .map((r) => ({
-        label: label.get(r.nis) || 'Siswa',
+        // Hanya anak itu sendiri yang bernama; teman sekelas dikosongkan.
+        label: r.nis === nis ? anak.nama_panggilan : '',
         anak: r.nis === nis,
         rata_b_indo: angka(r.rata_b_indo),
         rata_mtk: angka(r.rata_mtk),
@@ -242,8 +242,7 @@ export async function POST(request) {
         capaian_peng_bindo: angka(r.capaian_peng_bindo),
         target_peng_mtk: angka(r.target_peng_mtk),
         capaian_peng_mtk: angka(r.capaian_peng_mtk),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'id'));
+      }));
 
     // Bulan tanpa satu pun nilai terisi sengaja tidak dimasukkan: baris
     // memang selalu ada untuk kedua belas bulan (sinkronisasi membuatnya
@@ -277,42 +276,6 @@ export async function POST(request) {
     bulanan,
     perbandingan,
   });
-}
-
-/**
- * Memberi label anonim kepada teman sekelas.
- *
- * Inisial saja tidak cukup: di Kelas 2 ada Aisya, Ammar, Alif, Aira, dan
- * Aurora — sumbu X-nya akan terbaca "A, A, A, A, A". Maka inisial yang
- * dipakai lebih dari satu siswa diberi nomor urut yang stabil (A-1, A-2),
- * diurutkan menurut NIS supaya labelnya tidak berpindah-pindah tiap bulan.
- *
- * Hanya anak sendiri yang tampil dengan nama.
- */
-function buatLabelAnonim(daftarSiswa, nisAnak, namaAnak) {
-  const perInisial = new Map();
-
-  daftarSiswa
-    .filter((s) => s.nis !== nisAnak)
-    .sort((a, b) => String(a.nis).localeCompare(String(b.nis), 'id'))
-    .forEach((s) => {
-      const inisial = (s.nama_lengkap || s.nama_panggilan || '?')
-        .trim()
-        .charAt(0)
-        .toUpperCase();
-      if (!perInisial.has(inisial)) perInisial.set(inisial, []);
-      perInisial.get(inisial).push(s.nis);
-    });
-
-  const label = new Map();
-  perInisial.forEach((daftarNis, inisial) => {
-    daftarNis.forEach((n, i) => {
-      label.set(n, daftarNis.length === 1 ? inisial : `${inisial}-${i + 1}`);
-    });
-  });
-
-  label.set(nisAnak, namaAnak);
-  return label;
 }
 
 /** Menjaga NULL tetap NULL. Nilai 0 yang sah tidak boleh berubah jadi null. */

@@ -58,7 +58,7 @@ const JAWABAN = {
   bulanan,
   tahunAjaranTersedia: ['2026-2027'],
   perbandingan: Object.fromEntries(BULAN.map((b,i) => [b,
-    ['A-1','B-1','C-1','Aisyah','D-1','E-1'].map((label,j) => ({
+    ['','','','Aisyah','',''].map((label,j) => ({
       label, anak: label === 'Aisyah',
       rata_b_indo: 76+j*3+i, rata_mtk: 74+j*4, rata_ipa: 80+j*2,
       target_tahfidz: 4+i, capaian_tahfidz: 3+i+(j%3),

@@ -264,7 +264,7 @@ try {
                 target_tahsin: null, capaian_tahsin: null, nama_tahsin: null,
               })),
           perbandingan: Object.fromEntries(['Juli', 'Agustus'].map((b, i) => [b,
-            ['A-1', 'Anak', 'B-1', 'C-1'].map((label, j) => ({
+            ['', 'Anak', '', ''].map((label, j) => ({
               label, anak: label === 'Anak',
               rata_b_indo: 76 + j * 3 + i, rata_mtk: 74 + j * 4, rata_ipa: 80 + j * 2,
               target_tahfidz: 5, capaian_tahfidz: 4 + (j % 3),

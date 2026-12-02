@@ -940,7 +940,7 @@ function TabelBulanan({ bulanan }) {
 }
 
 /* ================================================================
-   Capaian seluruh kelas — nama teman disamarkan di server
+   Capaian seluruh kelas — teman sekelas tanpa nama dan tanpa inisial
    ================================================================
    Lima grafik ditampilkan sekaligus, bukan satu grafik dengan pemilih
    ukuran. Alasannya cetakan: orang tua yang menyimpan halaman ini sebagai
@@ -1043,7 +1043,16 @@ function GrafikSatuUkuran({
 }) {
   const ukuranGrafik = useUkuranGrafik();
   const jenjang = useJenjang();
-  const baris = semuaBaris.filter((r) => r[kunci] !== null && r[kunci] !== undefined);
+  /* Tiap grafik diurutkan menurut nilainya SENDIRI (tertinggi di kiri),
+     bukan menurut nomor absen atau abjad. Teman sekelas tidak punya nama
+     atau inisial; urutan menurut nilai membuat posisi batang tidak bisa
+     dihubungkan dengan nomor absen, dan -- karena tiap grafik mengurut
+     ulang sendiri -- satu batang tidak bisa dikenali lintas mapel atau
+     lintas bulan. sort() stabil, jadi nilai yang kembar mempertahankan
+     urutan acak tetap dari server. */
+  const baris = semuaBaris
+    .filter((r) => r[kunci] !== null && r[kunci] !== undefined)
+    .sort((a, b) => b[kunci] - a[kunci]);
 
   // Target akademik tetap sepanjang tahun, sedangkan target Tahfidz/Tahsin
   // berubah tiap bulan -- karena itu diambil dari baris bulan ini, bukan
