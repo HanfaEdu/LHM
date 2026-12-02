@@ -296,6 +296,52 @@ try {
         periksa(`${awal}: dropdown masih terlihat dan bisa dipakai saat digulir`, dropdownTerlihat);
         await page.evaluate(() => window.scrollTo(0, 0));
       }
+      /* Desain kontrol: dropdown tidak lagi tampil bawaan peramban --
+         termasuk "Pilih Kelas" yang dulu luput dari gaya. */
+      {
+        const semuaSelect = page.locator('select');
+        const n = await semuaSelect.count();
+        const gayaSelect = await semuaSelect.evaluateAll((els) => els.map((e) => {
+          const c = getComputedStyle(e);
+          return { app: c.appearance, tinggi: parseFloat(c.minHeight), radius: c.borderTopLeftRadius,
+                   gambar: c.backgroundImage.includes('svg'),
+                   // dropdown nonaktif sengaja datar (tanpa bayang dan denyut)
+                   bayang: e.disabled || c.boxShadow !== 'none' };
+        }));
+        periksa(`${awal}: seluruh ${n} dropdown tanpa tampilan bawaan peramban (appearance: none)`, gayaSelect.every((g) => g.app === 'none'), JSON.stringify(gayaSelect[0]));
+        periksa(`${awal}: seluruh dropdown setinggi >= 44px, sudut 12px, berpanah ikon`, gayaSelect.every((g) => g.tinggi >= 44 && g.radius === '12px' && g.gambar));
+        periksa(`${awal}: seluruh dropdown punya bayang kedalaman`, gayaSelect.every((g) => g.bayang));
+        if (peran === 'kepala_sekolah') {
+          const rincian = page.locator('section').filter({ hasText: 'Rincian Per Kelas' }).first().locator('select').first();
+          const tampil = await rincian.evaluate((e) => ({ app: getComputedStyle(e).appearance, label: getComputedStyle(e.parentElement).flexDirection }));
+          periksa(`${awal}: "Pilih Kelas" bergaya sama dan labelnya di atas kontrol`, tampil.app === 'none' && tampil.label === 'column', JSON.stringify(tampil));
+        }
+        const tombol = await page.locator('a[class*="tombolAksi"], button[class*="tombolAksi"]').first().evaluate((e) => getComputedStyle(e).boxShadow !== 'none').catch(() => true);
+        periksa(`${awal}: tombol utama punya bayang kedalaman`, tombol);
+        if (lebar === 1100) {
+          const pertama = page.locator('select').first();
+          await pertama.hover();
+          await page.waitForTimeout(350);
+          const t = await pertama.evaluate((e) => getComputedStyle(e).transform);
+          periksa(`${awal}: dropdown terangkat sedikit saat disorot tetikus`, t !== 'none' && t.startsWith('matrix'), t);
+        }
+        if (process.env.SIMPAN_GAMBAR) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/${peran}-${lebar}.png`, fullPage: false });
+          if (peran === 'kepala_sekolah') {
+            const sek = page.locator('section').filter({ hasText: 'Rincian Per Kelas' }).first();
+            await sek.scrollIntoViewIfNeeded();
+            await sek.locator('h2').first().scrollIntoViewIfNeeded();
+            await sek.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/rincian-${lebar}.png`, clip: undefined }).catch(() => {});
+            await page.emulateMedia({ colorScheme: 'dark' });
+            await page.waitForTimeout(300);
+            await sek.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/rincian-gelap-${lebar}.png` }).catch(() => {});
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/atas-gelap-${lebar}.png` });
+            await page.emulateMedia({ colorScheme: 'light' });
+          }
+        }
+      }
       if (peran === 'kepala_sekolah') {
         periksa(`${awal}: Angka Kunci dengan empat ubin`,
           ['Siswa dinilai', 'Ketuntasan akademik', 'Kelas di bawah ambang', 'Perlu pendampingan'].every((t) => teks.includes(t)));
