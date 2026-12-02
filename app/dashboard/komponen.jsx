@@ -1274,7 +1274,7 @@ export function GrafikTahunanQuran({ jenis, bulanan, warna }) {
             stroke="var(--target)"
             strokeWidth={2}
             strokeDasharray="4 4"
-            dot={{ r: 4, fill: 'var(--target)', stroke: 'var(--kartu)', strokeWidth: 2 }}
+            dot={{ r: 2, fill: 'var(--target)', stroke: 'var(--kartu)', strokeWidth: 1 }}
             connectNulls={false}
           />
         </ComposedChart>

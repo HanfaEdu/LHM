@@ -76,10 +76,10 @@ function Ikon({ warna, warnaTepi, putusPutus, jenis, bulatanTarget, pucat }) {
         <circle
           cx={TENGAH}
           cy={TENGAH}
-          r="3"
+          r="1.5"
           fill={putusPutus ? warna : 'var(--kartu)'}
           stroke={warna}
-          strokeWidth="2"
+          strokeWidth="1"
         />
       )}
     </svg>

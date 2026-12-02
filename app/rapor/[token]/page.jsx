@@ -600,7 +600,7 @@ function GrafikQuran({ jenis, judul, bulanan, warna }) {
                 strokeWidth={2}
                 strokeDasharray="4 4"
                 dot={<TitikTargetBerpendar />}
-                activeDot={{ r: 6, fill: WARNA.target, stroke: 'var(--kartu)', strokeWidth: 2 }}
+                activeDot={{ r: 3, fill: WARNA.target, stroke: 'var(--kartu)', strokeWidth: 1 }}
                 connectNulls={false}
               />
             </ComposedChart>
@@ -662,6 +662,10 @@ function KeteranganQuran({ jenis }) {
 /**
  * Titik target dengan lingkaran pendar di belakangnya.
  *
+ * Ukurannya sengaja kecil (inti r=2, halo r=3): titik target yang besar
+ * mengalahkan batang capaian, padahal batanglah yang ingin dibaca lebih
+ * dulu. Dulu inti r=4 dan halo r=6; dikecilkan 50% atas permintaan pemilik.
+ *
  * Yang berdenyut hanya lingkaran halo, bukan titik intinya — kalau titik
  * yang membesar-mengecil, pembaca bisa salah menyangka nilainya berubah.
  * Bulan tanpa target tidak digambar sama sekali (bukan digambar di nol).
@@ -672,8 +676,8 @@ function TitikTargetBerpendar({ cx, cy, value }) {
   }
   return (
     <g>
-      <circle className={gaya.pendarTarget} cx={cx} cy={cy} r={6} fill={WARNA.target} />
-      <circle cx={cx} cy={cy} r={4} fill={WARNA.target} stroke="var(--kartu)" strokeWidth={2} />
+      <circle className={gaya.pendarTarget} cx={cx} cy={cy} r={3} fill={WARNA.target} />
+      <circle cx={cx} cy={cy} r={2} fill={WARNA.target} stroke="var(--kartu)" strokeWidth={1} />
     </g>
   );
 }
