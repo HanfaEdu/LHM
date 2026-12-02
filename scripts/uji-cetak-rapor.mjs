@@ -86,6 +86,18 @@ const periksa = (n, ok, ket='') => { if(!ok) gagal++; console.log(`${ok?'OK   ':
 const isi = await p.locator('body').innerText();
 periksa('halaman rapor termuat', !isi.includes('Application error') && isi.includes('Aisyah'));
 
+/* Titik target pada grafik Tahfidz/Tahsin dikecilkan 50% (inti r=2, halo
+   r=3; dulu 4 dan 6): titik yang besar mengalahkan batang capaian. Diukur
+   dari atribut r, bukan dari kotak piksel, karena halo berdenyut. */
+// Titik baru tergambar setelah animasi grafik selesai.
+await p.waitForFunction(() => [...document.querySelectorAll('.recharts-wrapper')]
+  .some((w) => w.querySelector('.recharts-bar') && w.querySelector('.recharts-line-dots circle')), null, { timeout: 5000 }).catch(() => {});
+const jari = await p.evaluate(() => [...document.querySelectorAll('.recharts-wrapper')]
+  .filter((w) => w.querySelector('.recharts-bar'))
+  .flatMap((w) => [...w.querySelectorAll('.recharts-line-dots circle')].map((c) => Number(c.getAttribute('r')))));
+periksa('titik target tergambar di grafik Tahfidz/Tahsin', jari.length > 0, `${jari.length} lingkaran`);
+periksa('titik target dikecilkan 50% (jari-jari <= 3, halo; inti 2)', jari.length > 0 && Math.max(...jari) <= 3, `r maks ${Math.max(0, ...jari)}`);
+
 await p.emulateMedia({ media:'print' });
 /* Dinyalakan dan diukur tanpa jeda: peramban memotret halaman dalam
    bingkai yang sama begitu penangan beforeprint selesai. Jeda di sini
