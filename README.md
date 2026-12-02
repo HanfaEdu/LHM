@@ -15,7 +15,7 @@ Master Rekap - Sheet1           <- gabungan 7 kelas, kolom "Kelas" per baris
         v
      Supabase (Postgres)        <- riwayat lintas tahun, RLS
         |
-        |  Next.js Route Handler (anonimisasi nama teman sekelas)
+        |  Next.js Route Handler (teman sekelas tanpa nama, inisial, maupun NIS)
         v
    Dashboard (Vercel)           <- orang tua / wali kelas / kepala sekolah
 ```
