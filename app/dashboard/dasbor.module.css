@@ -56,6 +56,12 @@
   --pendar-diam: rgb(42 120 214 / 0%);
   --pendar-nyala: rgb(42 120 214 / 13%);
   --pendar-fokus: rgb(42 120 214 / 35%);
+  /* Kedalaman kontrol (dropdown, tombol): dua lapis bayang lembut supaya
+     kontrol terbaca "terangkat" dari latar, bukan menempel datar. */
+  --bayang-kontrol: 0 1px 2px rgb(16 24 40 / 8%), 0 3px 8px rgb(16 24 40 / 6%);
+  --bayang-kontrol-sorot: 0 2px 4px rgb(16 24 40 / 10%), 0 8px 18px rgb(16 24 40 / 10%);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2352514e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  --chevron-sorot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%232a78d6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   --zebra: rgb(0 0 0 / 2.5%);
   --emas: #b08d2e;
 
@@ -92,6 +98,10 @@
     --pendar-diam: rgb(57 135 229 / 0%);
     --pendar-nyala: rgb(57 135 229 / 20%);
     --pendar-fokus: rgb(57 135 229 / 45%);
+    --bayang-kontrol: 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 30%);
+    --bayang-kontrol-sorot: 0 2px 4px rgb(0 0 0 / 45%), 0 8px 18px rgb(0 0 0 / 40%);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23c3c2b7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    --chevron-sorot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%233987e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
     --zebra: rgb(255 255 255 / 3.5%);
     --emas: #e0c070;
   }
@@ -242,21 +252,73 @@
   color: var(--tinta-lembut);
 }
 
-.penyaring select {
-  padding: 0.45rem 0.6rem;
+/* Dropdown dasbor -- satu gaya untuk SEMUA: baris penyaring, "Pilih
+   Kelas" di kepala bagian, dan pilihan lain. Dulu hanya .penyaring yang
+   bergaya, sehingga "Pilih Kelas" (di .kepalaAlat) tampil sebagai
+   kontrol bawaan peramban yang kuno.
+
+   appearance: none membuang rupa bawaan peramban; panah diganti ikon
+   SVG sebagai latar (bukan pustaka), dan berwarna biru saat disorot.
+   Bayang berlapis + gradien tipis membuatnya terangkat dari latar. */
+.penyaring select,
+.kepalaAlat select,
+.pilih {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  min-width: 150px;
+  padding: 0.55rem 2.5rem 0.55rem 0.95rem;
   border: 1px solid var(--garis);
-  border-radius: 8px;
+  border-radius: 12px;
+  background-color: var(--kartu);
+  background-image: var(--chevron), linear-gradient(180deg, var(--kartu) 0%, var(--surface) 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 0.85rem center, 0 0;
+  background-size: 16px 16px, 100% 100%;
+  box-shadow: var(--bayang-kontrol);
+  color: var(--tinta);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.penyaring select:disabled,
+.kepalaAlat select:disabled,
+.pilih:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  animation: none;
+  box-shadow: none;
+}
+
+/* Daftar pilihan yang terbuka mengikuti tema halaman (di mode gelap
+   daftar bawaan peramban bisa putih di atas teks putih). */
+.penyaring select option,
+.kepalaAlat select option {
   background: var(--kartu);
   color: var(--tinta);
-  font-size: 0.9rem;
-  min-width: 140px;
+}
+
+/* Label kontrol di .kepalaAlat disamakan dengan label di .penyaring:
+   teks kecil redup di atas kontrolnya, bukan teks besar sebaris. */
+.kepalaAlat label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.76rem;
+  color: var(--tinta-lembut);
 }
 
 /* Pengganti <select> saat pilihannya cuma satu (mis. baru ada satu tahun
    ajaran) -- tetap terlihat sebagai bagian dari baris filter yang sama,
    tanpa memberi kesan bisa diklik. */
 .nilaiStatis {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0.45rem 0.6rem;
   font-size: 0.9rem;
   font-weight: 600;
@@ -425,6 +487,17 @@
   color: var(--tinta-lembut);
   font-size: 0.8rem;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tombolKecil:hover:not(.tombolKecilAktif) {
+    border-color: var(--seri-1);
+    color: var(--seri-1);
+    transform: translateY(-1px);
+    box-shadow: var(--bayang-kontrol);
+  }
 }
 
 .tombolKecilAktif {
@@ -555,6 +628,7 @@
   background: var(--kartu);
   color: var(--tinta);
   border: 1px solid var(--garis);
+  box-shadow: var(--bayang-kontrol);
   font-size: 0.85rem;
   padding: 0.5rem 0.85rem;
 }
@@ -564,6 +638,8 @@
     border-color: var(--seri-1);
     background: var(--surface);
     filter: none;
+    transform: translateY(-1px);
+    box-shadow: var(--bayang-kontrol-sorot);
   }
 }
 
@@ -602,25 +678,29 @@
   padding: 0.55rem 1rem;
   border: none;
   border-radius: 8px;
-  background: var(--seri-1);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--seri-1) 88%, #fff) 0%, var(--seri-1) 100%);
   color: #fff;
   font-size: 0.88rem;
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: filter 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  transition: filter 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease, border-color 0.2s ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%), 0 4px 10px rgb(42 120 214 / 24%);
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .tombolAksi:hover {
     filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 14%), 0 8px 18px rgb(42 120 214 / 34%);
   }
 }
 
 .tombolAksi:active {
   filter: brightness(0.94);
+  transform: translateY(0);
 }
 
 .tombolAksi:focus-visible {
@@ -637,6 +717,7 @@
   background: var(--kartu);
   color: var(--tinta);
   border: 1px solid var(--garis);
+  box-shadow: var(--bayang-kontrol);
 }
 
 .tautanKembali {
@@ -709,7 +790,8 @@
     flex: 1 1 9rem;
   }
 
-  .penyaring select {
+  .penyaring select,
+  .kepalaAlat select {
     width: 100%;
     min-width: 0;
     /* 16px mencegah iOS Safari otomatis memperbesar halaman saat
@@ -788,8 +870,9 @@
    tegas -- gerak berhenti tepat saat pengguna sudah menemukan yang
    dicarinya. */
 .penyaring select,
+.kepalaAlat select,
 .pilih {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
   animation: pendarPelangi 7s linear infinite;
 }
 
@@ -797,27 +880,27 @@
   0%,
   100% {
     border-color: #eda9c2;
-    box-shadow: 0 0 0 3px rgb(237 169 194 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(237 169 194 / 40%);
   }
   16.7% {
     border-color: #edbf95;
-    box-shadow: 0 0 0 3px rgb(237 191 149 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(237 191 149 / 40%);
   }
   33.3% {
     border-color: #d9cf88;
-    box-shadow: 0 0 0 3px rgb(217 207 136 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(217 207 136 / 40%);
   }
   50% {
     border-color: #8fd3b3;
-    box-shadow: 0 0 0 3px rgb(143 211 179 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(143 211 179 / 40%);
   }
   66.7% {
     border-color: #93c4e8;
-    box-shadow: 0 0 0 3px rgb(147 196 232 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(147 196 232 / 40%);
   }
   83.3% {
     border-color: #b9aade;
-    box-shadow: 0 0 0 3px rgb(185 170 222 / 40%);
+    box-shadow: var(--bayang-kontrol), 0 0 0 3px rgb(185 170 222 / 40%);
   }
 }
 
@@ -828,21 +911,26 @@
    di sini membuka lewat HP, jadi jalur sentuh yang harus benar lebih
    dulu, bukan jalur tetikus. */
 @media (hover: hover) and (pointer: fine) {
-  .penyaring select:hover,
-  .pilih:hover {
+  .penyaring select:hover:not(:disabled),
+  .kepalaAlat select:hover:not(:disabled),
+  .pilih:hover:not(:disabled) {
     border-color: var(--seri-1);
     animation: none;
-    box-shadow: 0 0 0 3px var(--pendar-nyala);
+    box-shadow: var(--bayang-kontrol-sorot), 0 0 0 3px var(--pendar-nyala);
+    background-image: var(--chevron-sorot), linear-gradient(180deg, var(--kartu) 0%, var(--surface) 100%);
+    transform: translateY(-1px);
   }
 }
 
 /* Umpan balik seketika saat jari menekan -- di HP inilah satu-satunya
    tanda bahwa sentuhannya benar-benar mengenai sasaran. */
 .penyaring select:active,
+.kepalaAlat select:active,
 .pilih:active {
   border-color: var(--seri-1);
   animation: none;
-  box-shadow: 0 0 0 4px var(--pendar-fokus);
+  box-shadow: var(--bayang-kontrol), 0 0 0 4px var(--pendar-fokus);
+  transform: translateY(0);
 }
 
 /* :focus (bukan hanya :focus-visible) supaya denyutnya berhenti setelah
@@ -850,25 +938,30 @@
    sebagai fokus "terlihat", sehingga dengan :focus-visible saja kontrol
    yang sudah dipakai akan terus berdenyut seolah belum tersentuh. */
 .penyaring select:focus,
+.kepalaAlat select:focus,
 .pilih:focus {
   outline: none;
   border-color: var(--seri-1);
   animation: none;
-  box-shadow: 0 0 0 3px var(--pendar-nyala);
+  box-shadow: var(--bayang-kontrol), 0 0 0 3px var(--pendar-nyala);
+  background-image: var(--chevron-sorot), linear-gradient(180deg, var(--kartu) 0%, var(--surface) 100%);
 }
 
 /* Sorot papan ketik dibuat paling tegas: inilah satu-satunya penanda
    posisi bagi pengguna yang tidak memakai tetikus maupun sentuhan. */
 .penyaring select:focus-visible,
+.kepalaAlat select:focus-visible,
 .pilih:focus-visible {
-  box-shadow: 0 0 0 3px var(--pendar-fokus);
+  box-shadow: var(--bayang-kontrol), 0 0 0 3px var(--pendar-fokus);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .penyaring select,
+  .kepalaAlat select,
   .pilih {
     animation: none;
     transition: none;
+    transform: none;
   }
 }
 
@@ -972,6 +1065,7 @@
    nyaman untuk ibu jari. */
 @media (max-width: 640px) {
   .penyaring select,
+  .kepalaAlat select,
   .pilih {
     min-height: 44px;
   }

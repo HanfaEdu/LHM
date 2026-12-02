@@ -24,7 +24,8 @@
   white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  box-shadow: var(--bayang-kontrol, 0 1px 2px rgb(16 24 40 / 8%), 0 3px 8px rgb(16 24 40 / 6%));
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 /* :hover dikurung di balik (hover: hover) karena pada layar sentuh
@@ -34,11 +35,14 @@
   .tombol:hover {
     border-color: var(--seri-1, #2a78d6);
     background: var(--surface, #fcfcfb);
+    transform: translateY(-1px);
+    box-shadow: var(--bayang-kontrol-sorot, 0 2px 4px rgb(16 24 40 / 10%), 0 8px 18px rgb(16 24 40 / 10%));
   }
 }
 
 .tombol:active {
   background: var(--surface, #fcfcfb);
+  transform: translateY(0);
 }
 
 .tombol:focus-visible {
@@ -58,6 +62,13 @@
        sebelahnya, dan tombol keluar tetap muat satu baris di layar
        390px. Lihat catatan ukurannya di .aksiKecil (dasbor.module.css). */
     padding: 0.5rem 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tombol {
+    transition: none;
+    transform: none;
   }
 }
 
