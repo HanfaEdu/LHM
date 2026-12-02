@@ -1043,7 +1043,8 @@ function GrafikSatuUkuran({
 }) {
   const ukuranGrafik = useUkuranGrafik();
   const jenjang = useJenjang();
-  /* Tiap grafik diurutkan menurut nilainya SENDIRI (tertinggi di kiri),
+  /* Tiap grafik diurutkan menurut nilainya SENDIRI (terendah di kiri,
+     naik ke kanan seperti anak tangga: mata terbiasa membaca dari kiri),
      bukan menurut nomor absen atau abjad. Teman sekelas tidak punya nama
      atau inisial; urutan menurut nilai membuat posisi batang tidak bisa
      dihubungkan dengan nomor absen, dan -- karena tiap grafik mengurut
@@ -1052,7 +1053,7 @@ function GrafikSatuUkuran({
      urutan acak tetap dari server. */
   const baris = semuaBaris
     .filter((r) => r[kunci] !== null && r[kunci] !== undefined)
-    .sort((a, b) => b[kunci] - a[kunci]);
+    .sort((a, b) => a[kunci] - b[kunci]);
 
   // Target akademik tetap sepanjang tahun, sedangkan target Tahfidz/Tahsin
   // berubah tiap bulan -- karena itu diambil dari baris bulan ini, bukan

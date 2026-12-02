@@ -200,8 +200,8 @@ try {
   periksa('sumbu bawah hanya memuat nama anak; teman tanpa tulisan',
     grafikKelas.every((g) => g.tikSumbu.filter(Boolean).length === 1 && g.tikSumbu.filter(Boolean)[0] === 'Aisyah'),
     JSON.stringify(grafikKelas[0]?.tikSumbu));
-  periksa('tiap grafik diurutkan menurut nilainya sendiri (tertinggi di kiri)',
-    grafikKelas.every((g) => g.batang.every((t, i, a) => i === 0 || a[i - 1] >= t - 1)), JSON.stringify(grafikKelas.map((g) => g.batang)));
+  periksa('tiap grafik diurutkan menurut nilainya sendiri (terendah di kiri, naik ke kanan)',
+    grafikKelas.every((g) => g.batang.every((t, i, a) => i === 0 || a[i - 1] <= t + 1)), JSON.stringify(grafikKelas.map((g) => g.batang)));
   periksa('urutan antar-grafik BERBEDA (satu batang tidak bisa dilacak lintas mapel)',
     new Set(grafikKelas.map((g) => g.tikSumbu.indexOf('Aisyah'))).size > 1 ||
     new Set(grafikKelas.map((g) => JSON.stringify(g.batang))).size > 1);
@@ -221,8 +221,8 @@ try {
       await page.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/rapor-teman-kosong.png` });
     }
     const daftarBatang = await wadah.$$('.recharts-bar-rectangle');
-    // Batang TERAKHIR (nilai terendah, milik teman) -- bukan batang anak.
-    const kotak = await daftarBatang[daftarBatang.length - 1].boundingBox();
+    // Batang PERTAMA (nilai terendah, milik teman) -- bukan batang anak.
+    const kotak = await daftarBatang[0].boundingBox();
     await page.mouse.move(kotak.x + kotak.width / 2 - 20, kotak.y + kotak.height / 2);
     await page.mouse.move(kotak.x + kotak.width / 2, kotak.y + kotak.height / 2, { steps: 5 });
     await page.waitForTimeout(800);
