@@ -680,3 +680,88 @@ Tidak menghambat Fase 1–3, tetapi memengaruhi ketepatan data nyata:
 6. **Langkah pemilik** yang muncul dari PR ini (migrasi, konfigurasi), urut.
 7. Pernyataan eksplisit: "tidak ada data nyata siswa di PR ini" dan
    "`sinkronkanSemua()` tidak berubah" (atau penjelasannya).
+
+---
+
+## 11. Putaran revisi Fase 1 (hasil QC manajer dan Gerbang A)
+
+Dicatat oleh manajer setelah PR Fase 1 diperiksa dan modulnya dijalankan pada
+data nyata Juwana dan Pati (fixture sementara di luar repo). Bagian ini
+**mengikat** pelaksana sama seperti bagian 4.1.
+
+### 11.1 Hasil pemeriksaan
+
+- 77 dari 77 pemeriksaan pelaksana lolos; 10 mutasi tambahan dari manajer
+  (batas golongan, pembulatan, izin dianggap nol, label guru bocor ke orang tua,
+  urutan, ambang tanpa target, dsb.) semuanya tertangkap uji. Hanya dua berkas
+  berubah; `sinkronkanSemua()` tidak disentuh; tidak ada data siswa di PR.
+- Dijalankan pada seluruh kombinasi siswa × mapel × bulan (865 Juwana, 1.424
+  Pati): **0 galat, 0 teks sampah** ("undefined", "NaN", "null"), dan kata
+  "sangat kurang" **tidak pernah** sampai ke versi orang tua.
+- Namun data nyata memperlihatkan tiga pola yang belum tertangani dengan baik:
+
+| Pola di data nyata | Juwana | Pati |
+|---|---|---|
+| Kelompok kelas × mapel × bulan yang memuat **nama materi sama di lebih dari satu baris** | 26 dari 91 | 13 dari 65 |
+| Baris dengan **nama materi lebih dari 60 huruf** (terpanjang 135); sebagian berkoma atau berkurung, ada yang kurungnya tak seimbang | 96 dari 699 | 15 dari 401 |
+| Siswa × mapel × bulan yang **seluruh selnya kosong** (tanpa nilai, izin, maupun sakit) | 24 dari 865 | 53 dari 1.424 |
+
+### 11.2 Perubahan wajib (Putaran revisi 1)
+
+**R1. Label kembar diberi nomor.** Bila dalam satu mapel dan bulan ada dua
+baris atau lebih yang tampil dengan label yang sama (tanpa membedakan huruf
+besar-kecil; berlaku untuk nama materi maupun label "penilaian tgl …"), tiap
+baris itu diberi akhiran `, ke-N` (N = urutan di antara label yang sama, mulai
+1, menurut `baris_sheet`). Label yang unik **tidak** diberi akhiran. Contoh:
+`Penjumlahan rumpang tanpa menyimpan, ke-2 (80)`. Berlaku sama untuk
+`susunCatatanSiswa` dan `alasanMateri` (satu fungsi bersama, jangan ditulis dua
+kali). Ini menjawab pertanyaan pelaksana soal tanggal sama: ya, dan diperluas
+ke semua label kembar karena data nyata menunjukkan materi bernama sama
+memang sering dinilai berulang.
+
+**R2. Nama panjang tidak masuk kalimat.** Nama disebut di dalam kalimat hanya
+bila jumlahnya ≤ 3 **dan** tidak ada nama dalam daftar itu yang lebih dari 60
+huruf (setelah `rapikanNamaMateri`). Jika tidak, kalimat hanya memuat jumlah
+dan daftar lengkap masuk `rincian` (aturan "semua atau jumlah saja" tetap
+terjaga). `rapikanNamaMateri` juga merapatkan spasi di dalam kurung
+(`( segitiga` → `(segitiga`, `lingkaran )` → `lingkaran)`). Berlaku untuk
+guru, orang tua, dan `alasanMateri`. Untuk orang tua, bila ada nama panjang di
+antara materi yang perlu didampingi, seluruh golongan "kurang" memakai satu
+kalimat jumlah (bentuk yang sama dengan kasus > 3 nama), bukan dipecah per
+golongan.
+
+**R3. "Belum dinilai" tidak boleh berdiri sendiri.** Bila satu siswa pada satu
+mapel dan bulan tidak punya nilai **dan** tidak punya izin/sakit (semua
+kosong, atau hanya kosong ditambah teks tak terbaca), hasilnya berstatus
+`tanpa_nilai` tanpa kalimat, untuk guru maupun orang tua. Alasannya: bulan
+seperti itu juga tidak punya rata-rata bulanan, jadi kalimat "N materi belum
+dinilai" hanya menambah kebisingan dan membuat orang tua cemas tanpa dasar.
+Kalimat "N materi belum dinilai" tetap boleh muncul **sebagai pelengkap**
+bila siswa punya setidaknya satu nilai atau satu izin/sakit.
+
+**R4. Gaya kalimat orang tua (menunggu pilihan pemilik di Gerbang A).**
+Versi sekarang menyebut "Ananda … materi Matematika bulan Agustus" berulang
+pada tiap kalimat, sehingga terpanjang mencapai 602 huruf. Pelaksana
+**belum boleh** mengubahnya sampai manajer menyampaikan pilihan pemilik.
+
+### 11.3 Uji tambahan wajib untuk R1–R3
+
+Fixture sintetis (tanpa data nyata) yang meniru pola di 11.1: tiga baris
+bernama sama dengan nilai 80; dua baris bernama sama dengan nilai berbeda di
+dua golongan berbeda; dua baris tanpa nama dengan tanggal sama; satu daftar
+berisi nama 61 huruf (jatuh ke jumlah) dan nama tepat 60 huruf (tetap
+disebut); nama berkurung dengan spasi di dalam; semua sel kosong (tanpa
+kalimat), semua kosong ditambah teks tak terbaca (tanpa kalimat), hanya izin
+(tetap berkalimat), satu nilai dengan sisanya kosong (berkalimat). Tiap aturan
+baru harus punya setidaknya satu mutasi yang membuat ujinya gagal.
+
+### 11.4 Dampak ke fase lain
+
+- **Fase 3:** kartu Catatan Materi per mapel hanya tampil bila siswa itu
+  **punya rata-rata bulanan terisi** untuk mapel dan bulan tersebut (sumbernya
+  `nilai_bulanan`), supaya kartu tidak pernah muncul di bulan tanpa nilai.
+- **Fase 2:** tidak berubah. Urutan `baris_sheet` harus tetap menjadi dasar
+  penomoran "ke-N" dan "penilaian ke-n", jadi kolom itu wajib stabil dan terurut.
+- **Pertanyaan pelaksana soal "MTK" atau "Matematika":** pakai `label` lengkap
+  ("Matematika") di semua kalimat, sama seperti halaman rapor yang sudah
+  memakai `label`; `pendek` hanya untuk ruang sempit seperti sumbu grafik.
