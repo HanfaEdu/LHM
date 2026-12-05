@@ -47,6 +47,7 @@ file kelas putus, itu akan diam-diam kosong tanpa validasi ini.
 | `docs/AKSES_ORANG_TUA.md` | Cara menerbitkan tautan untuk orang tua (token saja secara default). |
 | `docs/LAYANAN_WA.md` | Layanan WhatsApp: orang tua mengetik `akademik`, tautan rapor dibalas otomatis. |
 | `docs/TAHUN_AJARAN_BARU.md` | Yang disiapkan tiap naik tahun ajaran — dan yang tidak perlu disentuh. |
+| `docs/RENCANA_CATATAN_MATERI.md` | Rencana kerja Catatan Materi: keterangan materi yang kuat dan yang perlu pendampingan di rapor orang tua dan dasbor. |
 
 ## Urutan penyiapan
 
