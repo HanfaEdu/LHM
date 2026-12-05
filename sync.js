@@ -22,6 +22,14 @@
  * 6. Atur Pemicu: Pemicu > Tambah Pemicu > `sinkronkanSemua` >
  *    Berbasis waktu > Timer harian > 00:00-01:00.
  *
+ * CATATAN MATERI (OPSIONAL, TERPISAH)
+ * ------------------------------------
+ * sinkronkanMateri() membaca nilai per materi langsung dari file kelas
+ * (FILE_KELAS) dan mengirimnya ke tabel nilai_materi. Mati secara bawaan
+ * (AKTIFKAN_MATERI = false), punya menu dan pemicu sendiri -- pasang di
+ * jam SESUDAH jendela sinkronkanSemua -- dan tidak pernah menyentuhnya.
+ * Lihat bagian "CATATAN MATERI" di konfigurasi dan docs/RENCANA_CATATAN_MATERI.md.
+ *
  * CATATAN ARSITEKTUR
  * ------------------
  * Script ini membaca SATU sheet saja: `Sheet1` di Master Rekap, yang
@@ -229,6 +237,27 @@ const BULAN_AJARAN = [
 const SHEET_REKAP_MASTER = 'Sheet1';
 const SHEET_USER = 'users_access';
 
+/**
+ * CATATAN MATERI (nilai per materi, jalur TERPISAH dari sinkronkanSemua)
+ * -----------------------------------------------------------------------
+ * Rancangan: docs/RENCANA_CATATAN_MATERI.md. Berlaku untuk SD saja
+ * (B. Indonesia, Matematika, IPA); sync-pg.js sengaja tidak memuatnya.
+ *
+ * Nilai bawaan AMAN: fitur mati. Isian nyata (ID file kelas) ditulis
+ * langsung di Apps Script milik tiap sekolah dan TIDAK PERNAH dikomit.
+ */
+
+// true hanya untuk SD yang sudah siap (migrasi 010 sudah dijalankan).
+const AKTIFKAN_MATERI = false;
+
+// { '1': '<ID file Kelas 1>', '5A': '<ID file Kelas 5A>' ... }
+// Kuncinya HARUS sama persis dengan nilai kolom "Kelas" di Master Rekap.
+const FILE_KELAS = {};
+
+// { '6': 26 } -- kelas yang template-nya sudah dilebarkan melebihi 25 siswa.
+// Belum dipakai di Fase 2; dibaca Cek Kesehatan Data pada Fase 4.
+const KAPASITAS_KELAS_KHUSUS = {};
+
 // ===================================================================
 // TITIK MASUK
 // ===================================================================
@@ -239,6 +268,10 @@ function onOpen() {
     .createMenu('SiPaGi')
     .addItem('Sinkronkan Sekarang', 'sinkronkanSemua')
     .addItem('Cek Kesehatan Data (tanpa kirim)', 'cekKesehatanData')
+    .addSeparator()
+    .addItem('Sinkronkan Materi', 'sinkronkanMateri')
+    .addItem('Sinkronkan Materi (izinkan pengurangan besar)', 'sinkronkanMateriPaksa')
+    .addItem('Cek Kesehatan Materi (tanpa kirim)', 'cekKesehatanMateri')
     .addSeparator()
     .addItem('Pratinjau Pengingat Wali Kelas (tanpa kirim)', 'pratinjauPengingatWaliKelas')
     .addItem('Kirim Pengingat Wali Kelas Sekarang', 'kirimPengingatWaliKelasDariMenu')
@@ -2048,4 +2081,798 @@ function tampilkanDialogPengingat(judul, isi) {
   } catch (e) {
     // Dipanggil dari pemicu, bukan dari menu -- cukup ke Logger.
   }
+}
+
+// ===================================================================
+// CATATAN MATERI — pembaca, rekonsiliasi, sinkron, Cek Kesehatan
+// ===================================================================
+// Seluruh bagian ini TERPISAH dari sinkronkanSemua(): fungsi, menu, dan
+// pemicunya sendiri. Kegagalan di sini tidak boleh menggagalkan sinkron
+// nilai, dan sebaliknya. Rancangan: docs/RENCANA_CATATAN_MATERI.md 4.3.
+//
+// Sengaja TIDAK ada di sync-pg.js: B. Indonesia dan Matematika di PG
+// berbentuk poin tahapan, bukan nilai per materi.
+
+const SHEET_MATERI = { b_indo: 'B. Indonesia', mtk: 'Matematika', ipa: 'IPA' };
+const URUTAN_MAPEL_MATERI = ['b_indo', 'mtk', 'ipa'];
+const KOLOM_RATA_MATERI = { b_indo: 'rata_b_indo', mtk: 'rata_mtk', ipa: 'rata_ipa' };
+
+// Kolom siswa mulai F (indeks 4 = E "Materi", jadi siswa mulai indeks 5).
+const KOLOM_SISWA_PERTAMA = 5;
+// Bila judul penutup ("Jumlah Siswa") tak ditemukan: berhenti di kolom ke-60.
+const KOLOM_SISWA_MAKS = 60;
+// Sejajar CHECK baris_sheet >= 7 di migrasi 010. Judul "Materi" yang
+// terbaca di atas baris 5 berarti susunan sheet-nya bukan yang dikenal;
+// lebih baik berhenti bernama daripada mengirim baris yang ditolak database.
+const BARIS_DATA_MATERI_PERTAMA = 7;
+const MAKS_NAMA_MATERI = 200;
+const UKURAN_PAKET_MATERI = 400;
+// Apps Script dibatasi 6 menit; berhenti rapi sesudah 4,5 menit.
+const BATAS_WAKTU_MATERI_MS = 270000;
+const TOLERANSI_REKONSILIASI = 1e-6;
+const MAKS_CONTOH_MATERI = 20;
+
+/** Jam dinding dalam ms. Fungsi tersendiri supaya batas waktu bisa diuji. */
+function sekarangMs() {
+  return new Date().getTime();
+}
+
+/** Indeks kolom (0 = A) -> huruf kolom sheet (0 -> A, 31 -> AF). */
+function hurufKolomMateri(indeks) {
+  let n = indeks + 1;
+  let huruf = '';
+  while (n > 0) {
+    const sisa = (n - 1) % 26;
+    huruf = String.fromCharCode(65 + sisa) + huruf;
+    n = Math.floor((n - 1) / 26);
+  }
+  return huruf;
+}
+
+/** Sel kosong: null, undefined, atau teks yang hanya spasi. */
+function selKosongMateri(v) {
+  return v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+}
+
+/**
+ * Sel NIS -> NIS baku, atau '' bila isinya bukan angka.
+ *
+ * Yang "bukan angka" justru penting: itulah cara pembaca mengenali judul
+ * penutup ("Jumlah Siswa") di baris NIS yang sama, tanpa rentang kolom tetap.
+ */
+function nisDariSelMateri(v) {
+  if (typeof v === 'number') return isFinite(v) ? normalNis(v) : '';
+  if (typeof v === 'string' && /^\d+(\.0+)?$/.test(v.trim())) return normalNis(v);
+  return '';
+}
+
+/** Memotong nama materi tanpa membelah pasangan pengganti (emoji). */
+function potongNamaMateri(t) {
+  if (t.length <= MAKS_NAMA_MATERI) return t;
+  let p = t.slice(0, MAKS_NAMA_MATERI);
+  const akhir = p.charCodeAt(p.length - 1);
+  if (akhir >= 0xD800 && akhir <= 0xDBFF) p = p.slice(0, -1);
+  return p;
+}
+
+/**
+ * Satu sel nilai -> { nilai, status, teks }. KETAT, selaras dengan rata-rata
+ * di sheet: rumus AVERAGE mengabaikan teks, jadi teks yang mirip angka
+ * ("90'", "94,5") juga HARUS tak terbaca di sini. Rekonsiliasi hanya
+ * konsisten bila pembaca ikut mengabaikannya.
+ *
+ * Sel kosong tidak dibahas di sini (lihat "mayoritas terisi" di pembaca).
+ */
+function klasifikasiSelMateri(v) {
+  if (typeof v === 'number') {
+    if (!isFinite(v)) return { nilai: null, status: 'tak_terbaca', teks: String(v) };
+    if (v < 0 || v > 100) return { nilai: null, status: 'di_luar_rentang', teks: String(v) };
+    return { nilai: v, status: null, teks: '' };
+  }
+  const t = teks(v);
+  const k = t.toLowerCase();
+  if (k === 'i' || k === 'izin') return { nilai: null, status: 'izin', teks: t };
+  if (k === 's' || k === 'sakit') return { nilai: null, status: 'sakit', teks: t };
+  return { nilai: null, status: 'tak_terbaca', teks: t };
+}
+
+/**
+ * FUNGSI MURNI: tabel 2 dimensi satu sheet mapel -> baris nilai materi.
+ *
+ *   tabel      hasil getValues() sheet B. Indonesia / Matematika / IPA
+ *   mapel      'b_indo' | 'mtk' | 'ipa'
+ *   namaKelas  hanya untuk pesan galat dan laporan
+ *
+ * Tanpa SpreadsheetApp, tanpa jaringan: bisa dijalankan pada data nyata
+ * yang diubah menjadi array. NIS di keluaran adalah NIS LOKAL; awalan
+ * sekolah ditambahkan pembungkus saat mengirim.
+ *
+ * Kolom siswa dicari dari HEADER (baris NIS) sampai judul penutup, bukan
+ * rentang tetap: letak "Jumlah Siswa" berpindah (AF, AG, ...) pada kelas
+ * yang dilebarkan.
+ */
+function bacaMateriDariTabel(tabel, mapel, namaKelas) {
+  const asal = 'kelas ' + namaKelas + ', sheet ' + (SHEET_MATERI[mapel] || mapel);
+  if (!tabel || !tabel.length) {
+    throw new Error('Sheet kosong (' + asal + ').');
+  }
+
+  // 1. Baris judul: kolom E bertuliskan "Materi" dalam 10 baris awal.
+  let judul = -1;
+  for (let i = 0; i < tabel.length && i < 10; i++) {
+    if (teks((tabel[i] || [])[4]).toLowerCase() === 'materi') { judul = i; break; }
+  }
+  if (judul === -1) {
+    throw new Error(
+      'Judul kolom "Materi" (kolom E) tidak ditemukan dalam 10 baris awal (' + asal +
+      '). Susunan sheet berubah? Pembaca berhenti di sini supaya tidak ' +
+      'menghasilkan data kosong tanpa kabar.'
+    );
+  }
+  if (judul + 3 < BARIS_DATA_MATERI_PERTAMA) {
+    throw new Error(
+      'Judul "Materi" ada di baris ' + (judul + 1) + ' (' + asal + '); susunan yang ' +
+      'dikenal menaruhnya di baris 5 (data mulai baris 7). Pembaca berhenti.'
+    );
+  }
+
+  const barisNis = tabel[judul] || [];
+  const barisNama = tabel[judul + 1] || [];
+  const laporan = {
+    kolomTanpaNis: [], nisKembar: [], tanpaBulan: [], bulanTakDikenal: [],
+    tanpaNama: [], takTerbaca: [], diLuarRentang: [],
+    kolomSiswa: [], judulPenutup: null, jumlahKolom: 0,
+  };
+
+  // 2. Kolom siswa.
+  const lebar = Math.min(KOLOM_SISWA_MAKS, Math.max(barisNis.length, barisNama.length));
+  const kolom = [];
+  for (let c = KOLOM_SISWA_PERTAMA; c < lebar; c++) {
+    const selNis = barisNis[c];
+    const nis = nisDariSelMateri(selNis);
+    if (!selKosongMateri(selNis) && nis === '') {
+      laporan.judulPenutup = { kolom: hurufKolomMateri(c), teks: teks(selNis) };
+      break;
+    }
+    const nama = teks(barisNama[c]);
+    if (nis === '' && nama === '') continue;   // kolom cadangan kosong
+    kolom.push({ indeks: c, huruf: hurufKolomMateri(c), nis: nis, nama: nama, pakai: false });
+  }
+
+  const pertama = {};
+  kolom.forEach(function (k) {
+    if (k.nis === '') return;                  // nama tanpa NIS: ditangani di bawah
+    if (pertama[k.nis]) {
+      // Rumus sheet memakai kolom pertama; pembaca mengikutinya.
+      laporan.nisKembar.push({ nis: k.nis, kolom: k.huruf, kolomPertama: pertama[k.nis] });
+      return;
+    }
+    pertama[k.nis] = k.huruf;
+    k.pakai = true;
+    laporan.kolomSiswa.push({ nis: k.nis, kolom: k.huruf });
+  });
+  laporan.jumlahKolom = kolom.length;
+
+  const hitungAngka = function (baris, k) {
+    const v = baris[k.indeks];
+    return typeof v === 'number' && isFinite(v);
+  };
+
+  // 3. Baris data.
+  const hasil = [];
+  const kolomTanpaNis = kolom.filter(function (k) { return k.nis === ''; });
+  const jumlahNilaiTanpaNis = {};
+  kolomTanpaNis.forEach(function (k) { jumlahNilaiTanpaNis[k.huruf] = 0; });
+
+  for (let i = judul + 2; i < tabel.length; i++) {
+    const baris = tabel[i] || [];
+    const barisSheet = i + 1;
+
+    let terisi = 0;
+    let jumlahAngka = 0;
+    kolom.forEach(function (k) {
+      if (!selKosongMateri(baris[k.indeks])) terisi++;
+      if (hitungAngka(baris, k)) jumlahAngka++;
+    });
+    kolomTanpaNis.forEach(function (k) {
+      if (hitungAngka(baris, k)) jumlahNilaiTanpaNis[k.huruf]++;
+    });
+
+    const nama = teks(baris[4]);
+    const namaMateri = nama ? potongNamaMateri(nama) : null;
+    const bulan = teks(baris[1]);
+
+    // Bulan kosong: TIDAK disimpan (bulannya tidak boleh ditebak), tetapi
+    // dilaporkan. Sel nyasar tunggal (satu isian di baris tanpa nama)
+    // ikut dilaporkan, ditandai terpisah.
+    if (!bulan) {
+      if (terisi > 0 || nama) {
+        laporan.tanpaBulan.push({
+          baris: barisSheet, nama: namaMateri, jumlahNilai: jumlahAngka,
+          nyasar: !nama && terisi === 1,
+        });
+      }
+      continue;
+    }
+
+    const urutan = BULAN_AJARAN.indexOf(bulan) + 1;
+    if (urutan === 0) {
+      laporan.bulanTakDikenal.push({ baris: barisSheet, bulan: bulan });
+      continue;
+    }
+
+    const tgl = baris[0];
+    const tanggal = (typeof tgl === 'number' && isFinite(tgl) && tgl === Math.floor(tgl) && tgl >= 1 && tgl <= 31)
+      ? tgl
+      : (typeof tgl === 'string' && /^\d{1,2}$/.test(tgl.trim()) && Number(tgl) >= 1 && Number(tgl) <= 31 ? Number(tgl) : null);
+
+    // Sel kosong menjadi 'kosong' HANYA pada baris yang separuh kolom
+    // siswanya terisi: itulah penilaian yang benar-benar diadakan. Di
+    // luar itu, sel kosong adalah baris cadangan atau materi yang belum
+    // dinilai sama sekali, dan tidak perlu satu baris database pun.
+    const mayoritas = terisi > 0 && terisi * 2 >= kolom.length;
+
+    let adaNilai = false;
+    kolom.forEach(function (k) {
+      if (!k.pakai) return;
+      const sel = baris[k.indeks];
+      let nilai = null;
+      let status = null;
+      if (selKosongMateri(sel)) {
+        if (!mayoritas) return;
+        status = 'kosong';
+      } else {
+        const kls = klasifikasiSelMateri(sel);
+        nilai = kls.nilai;
+        status = kls.status;
+        if (status === 'tak_terbaca') {
+          laporan.takTerbaca.push({ baris: barisSheet, kolom: k.huruf, nis: k.nis, teks: kls.teks });
+        } else if (status === 'di_luar_rentang') {
+          laporan.diLuarRentang.push({ baris: barisSheet, kolom: k.huruf, nis: k.nis, nilai: kls.teks });
+        }
+      }
+      if (nilai !== null) adaNilai = true;
+      hasil.push({
+        nis: k.nis, mapel: mapel, baris_sheet: barisSheet,
+        bulan: bulan, urutan_bulan: urutan, tanggal: tanggal,
+        nama_materi: namaMateri, nilai: nilai, status: status,
+      });
+    });
+
+    // Baris bernilai tetapi tanpa nama TETAP disimpan (rata-rata sheet
+    // menghitungnya); guru perlu tahu supaya melengkapi namanya.
+    if (adaNilai && !namaMateri) {
+      laporan.tanpaNama.push({ baris: barisSheet, bulan: bulan, jumlahNilai: jumlahAngka });
+    }
+  }
+
+  // Kolom bernama tetapi tanpa NIS: datanya tidak disimpan, namun TIDAK
+  // boleh hilang diam-diam -- sinkron utama pun melewati siswa tanpa NIS,
+  // sementara rumus sheet tetap menghitung rata-ratanya lewat nama.
+  kolomTanpaNis.forEach(function (k) {
+    laporan.kolomTanpaNis.push({ kolom: k.huruf, nama: k.nama, jumlahNilai: jumlahNilaiTanpaNis[k.huruf] });
+  });
+
+  return { baris: hasil, laporan: laporan };
+}
+
+/**
+ * FUNGSI MURNI: rekonsiliasi rata-rata bulanan Master Rekap dengan rata-rata
+ * yang dihitung ulang dari baris materi, per (NIS, bulan, mapel).
+ *
+ *   barisMateri  keluaran bacaMateriDariTabel (gabungan tiga mapel, satu kelas)
+ *   nilaiMaster  baris bacaMasterRekap().nilai untuk kelas yang sama
+ *
+ * Hanya MELAPOR. Tidak memperbaiki nilai_bulanan dan tidak mengubah angka
+ * yang tampil. Golongan:
+ *   cocok                            selisih < TOLERANSI_REKONSILIASI
+ *   master_kosong_padahal_ada_nilai  rumus rusak atau salah cocok nama
+ *   master_tanpa_nis                 Master terisi tetapi barisnya tanpa NIS
+ *   nilai_hilang                     Master terisi, data materi tidak ada
+ *   selisih                          dua-duanya ada tetapi berbeda
+ * Sel yang kosong di kedua sisi tidak dihitung.
+ */
+function rekonsiliasiMateri(barisMateri, nilaiMaster) {
+  const rata = {};
+  (barisMateri || []).forEach(function (b) {
+    if (b.nilai === null || b.nilai === undefined) return;
+    const k = b.nis + '|' + b.bulan + '|' + b.mapel;
+    if (!rata[k]) rata[k] = { total: 0, jumlah: 0 };
+    rata[k].total += b.nilai;
+    rata[k].jumlah++;
+  });
+
+  const hasil = {
+    cocok: 0,
+    master_kosong_padahal_ada_nilai: [],
+    master_tanpa_nis: [],
+    nilai_hilang: [],
+    selisih: [],
+  };
+
+  (nilaiMaster || []).forEach(function (m) {
+    URUTAN_MAPEL_MATERI.forEach(function (mapel) {
+      const nilaiM = m[KOLOM_RATA_MATERI[mapel]];
+      const adaM = nilaiM !== null && nilaiM !== undefined;
+      const contoh = function (materi) {
+        return {
+          kelas: m.nama_kelas, bulan: m.bulan, mapel: mapel,
+          nis: m.nis || '', nama: m.nama_lengkap || '',
+          master: adaM ? nilaiM : null, materi: materi,
+        };
+      };
+
+      if (!m.nis) {
+        if (adaM) hasil.master_tanpa_nis.push(contoh(null));
+        return;
+      }
+      const r = rata[m.nis + '|' + m.bulan + '|' + mapel];
+      const dariMateri = r ? r.total / r.jumlah : null;
+
+      if (adaM && dariMateri !== null) {
+        if (Math.abs(nilaiM - dariMateri) < TOLERANSI_REKONSILIASI) hasil.cocok++;
+        else hasil.selisih.push(contoh(dariMateri));
+      } else if (adaM) {
+        hasil.nilai_hilang.push(contoh(null));
+      } else if (dariMateri !== null) {
+        hasil.master_kosong_padahal_ada_nilai.push(contoh(dariMateri));
+      }
+    });
+  });
+  return hasil;
+}
+
+/**
+ * Membuka file satu kelas dan membaca tiga sheet mapelnya, SATU
+ * getDataRange().getValues() per sheet. Satu sheet gagal = seluruh kelas
+ * gagal: kelas yang terbaca separuh lalu disapu akan menghapus mapel yang
+ * tidak terbaca.
+ */
+function bacaMateriKelas(namaKelas, idFile) {
+  let ss;
+  try {
+    ss = SpreadsheetApp.openById(idFile);
+  } catch (e) {
+    throw new Error(
+      'Kelas ' + namaKelas + ': file tidak bisa dibuka (' + e.message + '). ' +
+      'Periksa ID di FILE_KELAS dan izin akses akun pemilik skrip.'
+    );
+  }
+
+  const gabungan = { baris: [], laporan: {} };
+  URUTAN_MAPEL_MATERI.forEach(function (mapel) {
+    const sheet = ss.getSheetByName(SHEET_MATERI[mapel]);
+    if (!sheet) {
+      throw new Error('Kelas ' + namaKelas + ': sheet "' + SHEET_MATERI[mapel] + '" tidak ditemukan.');
+    }
+    const r = bacaMateriDariTabel(sheet.getDataRange().getValues(), mapel, namaKelas);
+    r.baris.forEach(function (b) { gabungan.baris.push(b); });
+    gabungan.laporan[mapel] = r.laporan;
+  });
+  return gabungan;
+}
+
+/** Kelas di Master Rekap (nama baku) -> info kelasnya; galat bila ambigu/hilang. */
+function cariKelasMaster(isi, namaKelas) {
+  const cocok = Object.keys(isi.kelasMap)
+    .map(function (k) { return isi.kelasMap[k]; })
+    .filter(function (k) { return k.namaKelas === namaKelas; });
+  if (!cocok.length) {
+    throw new Error(
+      'Kelas ' + namaKelas + ' ada di FILE_KELAS tetapi tidak ada di Master Rekap. ' +
+      'Kunci FILE_KELAS harus sama persis dengan kolom "Kelas" di Master Rekap.'
+    );
+  }
+  if (cocok.length > 1) {
+    throw new Error(
+      'Kelas ' + namaKelas + ' muncul di lebih dari satu tahun ajaran di Master Rekap; ' +
+      'jalur materi belum bisa memilih salah satunya.'
+    );
+  }
+  return cocok[0];
+}
+
+/**
+ * kelas.id tiap kelas Master. Mengulang kirim('kelas') milik
+ * sinkronkanDariMaster (idempoten: nilai yang sama persis) alih-alih
+ * membuat jalur baca baru -- dan alih-alih mengubah sinkronkanDariMaster.
+ */
+function petaKelasIdMateri(isi, sekolahId) {
+  const daftar = Object.keys(isi.kelasMap).map(function (k) { return isi.kelasMap[k]; });
+  const tersimpan = kirim('kelas', daftar.map(function (k) {
+    return {
+      sekolah_id: sekolahId,
+      tahun_ajaran: k.tahunAjaran,
+      nama_kelas: k.namaKelas,
+      wali_kelas: k.waliKelas,
+      target_akademik: k.targetAkademik !== null ? k.targetAkademik : 90,
+      updated_at: new Date().toISOString(),
+    };
+  }), 'sekolah_id,tahun_ajaran,nama_kelas', true);
+
+  const peta = {};
+  tersimpan.forEach(function (row) { peta[row.tahun_ajaran + '|' + row.nama_kelas] = row.id; });
+  return peta;
+}
+
+/** Aksi sapu: hapus baris kelas yang tidak tersentuh sinkron ini. */
+function kirimSapuMateri(kelasId, sebelumIso, jumlahBaru, paksa) {
+  const respons = UrlFetchApp.fetch(APP_URL + '/api/sync', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'x-sync-secret': SYNC_SECRET },
+    payload: JSON.stringify({
+      aksi: 'sapu_materi', kelas_id: kelasId, sebelum: sebelumIso,
+      jumlah_baru: jumlahBaru, paksa: paksa ? true : undefined,
+    }),
+    muteHttpExceptions: true,
+  });
+  const kode = respons.getResponseCode();
+  if (kode < 200 || kode >= 300) {
+    throw new Error('Sapu materi ditolak (HTTP ' + kode + '): ' + respons.getContentText().slice(0, 300));
+  }
+  return JSON.parse(respons.getContentText());
+}
+
+/** Membaca, menyaring, mengirim, lalu menyapu SATU kelas. Melempar bila gagal. */
+function prosesMateriKelas(namaKelas, idFile, konteks) {
+  const infoKelas = cariKelasMaster(konteks.isi, namaKelas);
+  const kelasId = konteks.kelasIdMap[infoKelas.tahunAjaran + '|' + namaKelas];
+  if (!kelasId) throw new Error('Kelas ' + namaKelas + ': id kelas dari database tidak ditemukan.');
+
+  const bacaan = bacaMateriKelas(namaKelas, idFile);
+
+  // Disaring seperti nilai_bulanan: NIS di luar roster Master akan
+  // menimbulkan galat FK yang menggagalkan SELURUH paket.
+  const nisDilewati = {};
+  const kirimBaris = [];
+  const waktu = konteks.mulaiIso;
+  bacaan.baris.forEach(function (b) {
+    if (!konteks.nisValid[b.nis]) { nisDilewati[b.nis] = true; return; }
+    kirimBaris.push({
+      nis: nisGlobal(b.nis), kelas_id: kelasId, mapel: b.mapel,
+      baris_sheet: b.baris_sheet, bulan: b.bulan, urutan_bulan: b.urutan_bulan,
+      tanggal: b.tanggal, nama_materi: b.nama_materi, nilai: b.nilai, status: b.status,
+      disinkron_pada: waktu,
+    });
+  });
+
+  for (let i = 0; i < kirimBaris.length; i += UKURAN_PAKET_MATERI) {
+    kirim('nilai_materi', kirimBaris.slice(i, i + UKURAN_PAKET_MATERI), 'kelas_id,nis,mapel,baris_sheet');
+  }
+
+  // Sapu HANYA sesudah seluruh paket kelas ini berhasil (di atas melempar
+  // bila satu paket gagal). Nol baris tanpa `paksa` tidak menyapu: server
+  // menolaknya, jadi tidak perlu dicoba.
+  let dihapus = 0;
+  let sapuDilewati = false;
+  if (kirimBaris.length === 0 && !konteks.paksa) {
+    sapuDilewati = true;
+  } else {
+    dihapus = Number(kirimSapuMateri(kelasId, waktu, kirimBaris.length, konteks.paksa).dihapus) || 0;
+  }
+
+  return {
+    terkirim: kirimBaris.length,
+    siswa: bacaan.laporan.b_indo.kolomSiswa.length,
+    dihapus: dihapus,
+    sapuDilewati: sapuDilewati,
+    nisDilewati: Object.keys(nisDilewati),
+  };
+}
+
+/** Pemicu harian (jalan SESUDAH jendela sinkronkanSemua) dan menu manual. */
+function sinkronkanMateri() {
+  return jalankanSinkronMateri(false);
+}
+
+/** Menu manual saja: menyapu walau barisnya turun jauh (atau nol). */
+function sinkronkanMateriPaksa() {
+  return jalankanSinkronMateri(true);
+}
+
+function jalankanSinkronMateri(paksa) {
+  if (!AKTIFKAN_MATERI) {
+    throw new Error(
+      'Sinkron materi belum diaktifkan: AKTIFKAN_MATERI masih false di bagian ' +
+      'konfigurasi skrip. Tidak ada yang dibaca atau dikirim.'
+    );
+  }
+  const kelasFile = Object.keys(FILE_KELAS).filter(function (k) { return teks(FILE_KELAS[k]) !== ''; });
+  if (!kelasFile.length) {
+    throw new Error('FILE_KELAS kosong: isi ID file kelas di bagian konfigurasi skrip.');
+  }
+
+  const mulaiMs = sekarangMs();
+  const mulaiIso = new Date().toISOString();
+  const catatan = [];
+  let gagal = 0;
+  const belum = [];
+
+  let konteks = null;
+  try {
+    const isi = bacaMasterRekap();
+    const nisValid = {};
+    isi.roster.forEach(function (s) { if (s.nis) nisValid[s.nis] = true; });
+    konteks = {
+      isi: isi, nisValid: nisValid, mulaiIso: mulaiIso, paksa: !!paksa,
+      kelasIdMap: petaKelasIdMateri(isi, pastikanSekolah()),
+    };
+  } catch (e) {
+    catatan.push('[GAGAL] Persiapan: ' + e.message);
+    gagal++;
+  }
+
+  if (konteks) {
+    kelasFile.forEach(function (namaKelas) {
+      if (sekarangMs() - mulaiMs > BATAS_WAKTU_MATERI_MS) { belum.push(namaKelas); return; }
+      try {
+        const h = prosesMateriKelas(namaKelas, FILE_KELAS[namaKelas], konteks);
+        catatan.push(
+          '[OK]   Materi kelas ' + namaKelas + ': ' + h.siswa + ' siswa, ' + h.terkirim +
+          ' baris' + (h.dihapus ? ', ' + h.dihapus + ' baris lama disapu' : '') +
+          (h.sapuDilewati ? ' (tidak ada baris: sapu dilewati)' : '') + '.'
+        );
+        if (h.nisDilewati.length) {
+          catatan.push('       (' + h.nisDilewati.length + ' NIS di luar roster Master dilewati: ' +
+                       ringkasDaftar(h.nisDilewati) + '.)');
+        }
+      } catch (e) {
+        catatan.push('[GAGAL] Materi kelas ' + namaKelas + ': ' + e.message);
+        gagal++;
+      }
+    });
+  }
+
+  if (belum.length) {
+    catatan.push('[GAGAL] Batas waktu: belum diproses ' + belum.join(', ') + '. Jalankan lagi.');
+    gagal++;
+  }
+
+  const durasi = Math.round((sekarangMs() - mulaiMs) / 1000);
+  const ringkasan =
+    identitasSekolah() + '\n\n' + catatan.join('\n') + '\n\nSelesai dalam ' + durasi + ' detik.';
+  Logger.log(ringkasan);
+  tampilkanRingkasan(ringkasan);
+
+  // Seperti sinkronkanSemua: tanpa lemparan, pemicu dianggap sukses dan
+  // tidak ada surel pemberitahuan.
+  if (gagal) throw new Error(ringkasan);
+  return ringkasan;
+}
+
+/**
+ * Menyusun satu temuan: judul + total (rincian per kelas dan mapel) +
+ * paling banyak MAKS_CONTOH_MATERI contoh.
+ *   item: { kelas, mapel, teks }
+ */
+function temuanDaftarMateri(judul, item) {
+  const rincian = {};
+  item.forEach(function (x) {
+    const k = 'kelas ' + x.kelas + (x.mapel ? ' ' + SHEET_MATERI[x.mapel] : '');
+    rincian[k] = (rincian[k] || 0) + 1;
+  });
+  const baris = [judul + ': ' + item.length + ' (' +
+    Object.keys(rincian).map(function (k) { return k + ' ' + rincian[k]; }).join('; ') + ')'];
+  item.slice(0, MAKS_CONTOH_MATERI).forEach(function (x) { baris.push('   - ' + x.teks); });
+  if (item.length > MAKS_CONTOH_MATERI) {
+    baris.push('   ... dan ' + (item.length - MAKS_CONTOH_MATERI) + ' lainnya');
+  }
+  return baris.join('\n');
+}
+
+/**
+ * FUNGSI MURNI: temuan Cek Kesehatan Materi dari hasil bacaan.
+ *
+ *   isi     bacaMasterRekap()
+ *   bacaan  { '<kelas>': { galat: pesan | null, hasil: bacaMateriKelas(...) } }
+ *
+ * Mengembalikan { info: [...], temuan: [...] }. `info` (jumlah baris,
+ * rekonsiliasi cocok) bukan masalah; `temuan` adalah hal yang perlu diperiksa.
+ */
+function temuanMateri(isi, bacaan, kelasFile) {
+  const info = [];
+  const temuan = [];
+  const jenis = {};
+  const catat = function (kunciJenis, judul, kelas, mapel, uraian) {
+    if (!jenis[kunciJenis]) jenis[kunciJenis] = { judul: judul, item: [] };
+    jenis[kunciJenis].item.push({ kelas: kelas, mapel: mapel, teks: uraian });
+  };
+  const urutan = [];
+  const jenisBaru = function (k) { if (urutan.indexOf(k) === -1) urutan.push(k); };
+
+  const kelasMaster = unik(Object.keys(isi.kelasMap).map(function (k) { return isi.kelasMap[k].namaKelas; }));
+  const kelasBerkas = Object.keys(kelasFile || {}).filter(function (k) { return teks(kelasFile[k]) !== ''; });
+
+  // Kelas tanpa file, dan file tanpa kelas.
+  const tanpaFile = kelasMaster.filter(function (k) { return kelasBerkas.indexOf(k) === -1; });
+  if (tanpaFile.length) {
+    temuan.push('Kelas di Master Rekap tanpa file di FILE_KELAS: ' + tanpaFile.join(', ') + '.');
+  }
+  const tanpaMaster = kelasBerkas.filter(function (k) { return kelasMaster.indexOf(k) === -1; });
+  if (tanpaMaster.length) {
+    temuan.push('Kunci FILE_KELAS yang tidak ada di Master Rekap (harus sama persis): ' + tanpaMaster.join(', ') + '.');
+  }
+
+  const rekonTotal = {
+    cocok: 0, master_kosong_padahal_ada_nilai: 0, master_tanpa_nis: 0, nilai_hilang: 0, selisih: 0,
+  };
+
+  kelasBerkas.forEach(function (kelas) {
+    const b = bacaan[kelas];
+    if (!b) return;
+    if (b.galat) {
+      catat('galat', 'Kelas yang gagal dibaca', kelas, null, 'kelas ' + kelas + ': ' + b.galat);
+      jenisBaru('galat');
+      return;
+    }
+    const hasil = b.hasil;
+    const rosterKelas = {};
+    isi.nilai.forEach(function (n) {
+      if (n.nama_kelas === kelas && n.nis) rosterKelas[n.nis] = n.nama_lengkap;
+    });
+    const nisRoster = {};
+    isi.roster.forEach(function (s) { if (s.nis) nisRoster[s.nis] = true; });
+
+    const barisPerMapel = {};
+    hasil.baris.forEach(function (x) { barisPerMapel[x.mapel] = (barisPerMapel[x.mapel] || 0) + 1; });
+    info.push(
+      'Kelas ' + kelas + ': ' + hasil.laporan.b_indo.kolomSiswa.length + ' siswa terbaca, ' +
+      hasil.baris.length + ' baris materi (' + URUTAN_MAPEL_MATERI.map(function (m) {
+        return SHEET_MATERI[m] + ' ' + (barisPerMapel[m] || 0);
+      }).join(', ') + ').'
+    );
+
+    URUTAN_MAPEL_MATERI.forEach(function (mapel) {
+      const l = hasil.laporan[mapel];
+      const lab = SHEET_MATERI[mapel];
+
+      l.tanpaNama.forEach(function (x) {
+        catat('tanpaNama', 'Baris bernilai tetapi nama materi kosong', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', baris ' + x.baris + ' (' + x.bulan + '), ' + x.jumlahNilai + ' nilai');
+        jenisBaru('tanpaNama');
+      });
+      l.tanpaBulan.filter(function (x) { return !x.nyasar; }).forEach(function (x) {
+        catat('tanpaBulan', 'Baris berisi tetapi kolom Bulan kosong (TIDAK masuk rata-rata bulan mana pun)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', baris ' + x.baris + (x.nama ? ' "' + x.nama + '"' : '') + ', ' + x.jumlahNilai + ' nilai');
+        jenisBaru('tanpaBulan');
+      });
+      l.tanpaBulan.filter(function (x) { return x.nyasar; }).forEach(function (x) {
+        catat('nyasar', 'Sel nyasar (satu isian di baris tanpa bulan dan tanpa nama)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', baris ' + x.baris);
+        jenisBaru('nyasar');
+      });
+      l.takTerbaca.forEach(function (x) {
+        catat('takTerbaca', 'Teks di sel nilai (diabaikan rata-rata sheet; ketik ulang sebagai angka)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', sel ' + x.kolom + x.baris + ': "' + x.teks + '"');
+        jenisBaru('takTerbaca');
+      });
+      l.diLuarRentang.forEach(function (x) {
+        catat('diLuarRentang', 'Nilai di luar 0-100 (tidak disimpan sebagai nilai)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', sel ' + x.kolom + x.baris + ' = ' + x.nilai);
+        jenisBaru('diLuarRentang');
+      });
+      l.bulanTakDikenal.forEach(function (x) {
+        catat('bulanTakDikenal', 'Bulan yang tidak dikenal (harus persis nama bulan tahun ajaran)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', baris ' + x.baris + ': "' + x.bulan + '"');
+        jenisBaru('bulanTakDikenal');
+      });
+      l.nisKembar.forEach(function (x) {
+        catat('nisKembar', 'NIS kembar di baris NIS (kolom pertama dipakai, sisanya diabaikan)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', NIS ' + x.nis + ' di kolom ' + x.kolomPertama + ' dan ' + x.kolom);
+        jenisBaru('nisKembar');
+      });
+      l.kolomTanpaNis.forEach(function (x) {
+        catat('kolomTanpaNis', 'Kolom bernama tetapi NIS kosong (datanya TIDAK disimpan)', kelas, mapel,
+          'kelas ' + kelas + ', ' + lab + ', kolom ' + x.kolom + ' "' + x.nama + '", ' + x.jumlahNilai + ' nilai angka');
+        jenisBaru('kolomTanpaNis');
+      });
+      if (l.judulPenutup) {
+        if (!/jumlah/i.test(l.judulPenutup.teks)) {
+          catat('judulAneh', 'Pembaca berhenti di judul yang bukan "Jumlah Siswa" (NIS bertulisan huruf?)', kelas, mapel,
+            'kelas ' + kelas + ', ' + lab + ', kolom ' + l.judulPenutup.kolom + ': "' + l.judulPenutup.teks + '"');
+          jenisBaru('judulAneh');
+        }
+      } else {
+        catat('tanpaJudul', 'Judul penutup ("Jumlah Siswa") tidak ditemukan; pembaca berhenti di kolom ke-' + KOLOM_SISWA_MAKS, kelas, mapel,
+          'kelas ' + kelas + ', ' + lab);
+        jenisBaru('tanpaJudul');
+      }
+
+      // Siswa Master tanpa kolom, dan kolom yang NIS-nya tidak ada di roster.
+      const nisKolom = {};
+      l.kolomSiswa.forEach(function (x) { nisKolom[x.nis] = true; });
+      Object.keys(rosterKelas).forEach(function (nis) {
+        if (!nisKolom[nis]) {
+          catat('tanpaKolom', 'Siswa di Master Rekap tanpa kolom di sheet mapel', kelas, mapel,
+            'kelas ' + kelas + ', ' + lab + ', NIS ' + nis + ' (' + rosterKelas[nis] + ')');
+          jenisBaru('tanpaKolom');
+        }
+      });
+      l.kolomSiswa.forEach(function (x) {
+        if (!nisRoster[x.nis]) {
+          catat('diLuarRoster', 'Kolom dengan NIS yang tidak ada di roster Master (dilewati saat sinkron)', kelas, mapel,
+            'kelas ' + kelas + ', ' + lab + ', kolom ' + x.kolom + ', NIS ' + x.nis);
+          jenisBaru('diLuarRoster');
+        }
+      });
+    });
+
+    // Rekonsiliasi dengan Master Rekap.
+    const rekon = rekonsiliasiMateri(hasil.baris, isi.nilai.filter(function (n) { return n.nama_kelas === kelas; }));
+    rekonTotal.cocok += rekon.cocok;
+    ['master_kosong_padahal_ada_nilai', 'master_tanpa_nis', 'nilai_hilang', 'selisih'].forEach(function (g) {
+      rekonTotal[g] += rekon[g].length;
+      rekon[g].forEach(function (x) {
+        catat('rekon_' + g, 'Rekonsiliasi: ' + g, kelas, x.mapel,
+          'kelas ' + kelas + ', ' + x.bulan + ', ' + SHEET_MATERI[x.mapel] + ', ' +
+          (x.nis ? 'NIS ' + x.nis : 'tanpa NIS') + (x.nama ? ' (' + x.nama + ')' : '') +
+          ': Master ' + (x.master === null ? 'kosong' : x.master) +
+          ', dari materi ' + (x.materi === null ? 'tidak ada' : x.materi));
+        jenisBaru('rekon_' + g);
+      });
+    });
+  });
+
+  info.push(
+    'Rekonsiliasi rata-rata bulanan vs Master: cocok ' + rekonTotal.cocok +
+    '; master_kosong_padahal_ada_nilai ' + rekonTotal.master_kosong_padahal_ada_nilai +
+    '; master_tanpa_nis ' + rekonTotal.master_tanpa_nis +
+    '; nilai_hilang ' + rekonTotal.nilai_hilang + '; selisih ' + rekonTotal.selisih + '.'
+  );
+
+  urutan.forEach(function (k) {
+    temuan.push(temuanDaftarMateri(jenis[k].judul, jenis[k].item));
+  });
+  return { info: info, temuan: temuan };
+}
+
+/**
+ * Cek Kesehatan Materi (menu). Hanya MEMBACA: membuka file kelas dan
+ * Master, tanpa satu pun permintaan ke /api/sync. Boleh dijalankan sebelum
+ * AKTIFKAN_MATERI dinyalakan -- itulah gunanya: melihat temuan lebih dulu.
+ */
+function cekKesehatanMateri() {
+  const kelasFile = Object.keys(FILE_KELAS).filter(function (k) { return teks(FILE_KELAS[k]) !== ''; });
+  if (!kelasFile.length) {
+    const kosong = identitasSekolah() + '\n\nFILE_KELAS kosong: isi ID file kelas di bagian konfigurasi skrip.';
+    Logger.log(kosong);
+    try {
+      SpreadsheetApp.getUi().alert('Cek Kesehatan Materi', kosong, SpreadsheetApp.getUi().ButtonSet.OK);
+    } catch (e) {
+      // Dipanggil dari pemicu, bukan dari menu.
+    }
+    return kosong;
+  }
+
+  let isi;
+  let laporan;
+  try {
+    isi = bacaMasterRekap();
+    const bacaan = {};
+    kelasFile.forEach(function (k) {
+      try {
+        bacaan[k] = { galat: null, hasil: bacaMateriKelas(k, FILE_KELAS[k]) };
+      } catch (e) {
+        bacaan[k] = { galat: e.message, hasil: null };
+      }
+    });
+    const t = temuanMateri(isi, bacaan, FILE_KELAS);
+    laporan =
+      (t.info.length ? 'Ringkasan:\n' + t.info.join('\n') + '\n\n' : '') +
+      (t.temuan.length
+        ? 'Ditemukan ' + t.temuan.length + ' hal yang perlu diperiksa:\n\n' + t.temuan.join('\n')
+        : 'Tidak ada masalah terdeteksi.');
+  } catch (e) {
+    laporan = 'Gagal membaca: ' + e.message;
+  }
+
+  laporan = identitasSekolah() + '\n\n' + laporan;
+  Logger.log(laporan);
+  try {
+    SpreadsheetApp.getUi().alert('Cek Kesehatan Materi', laporan, SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) {
+    // Dipanggil dari pemicu, bukan dari menu.
+  }
+  return laporan;
 }
