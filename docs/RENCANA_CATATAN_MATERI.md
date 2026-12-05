@@ -739,12 +739,45 @@ dinilai" hanya menambah kebisingan dan membuat orang tua cemas tanpa dasar.
 Kalimat "N materi belum dinilai" tetap boleh muncul **sebagai pelengkap**
 bila siswa punya setidaknya satu nilai atau satu izin/sakit.
 
-**R4. Gaya kalimat orang tua (menunggu pilihan pemilik di Gerbang A).**
-Versi sekarang menyebut "Ananda … materi Matematika bulan Agustus" berulang
-pada tiap kalimat, sehingga terpanjang mencapai 602 huruf. Pelaksana
-**belum boleh** mengubahnya sampai manajer menyampaikan pilihan pemilik.
+**R4. Gaya kalimat orang tua versi ringkas (B): DISETUJUI pemilik.**
+Versi lama mengulang "Ananda … materi Matematika bulan Agustus" di tiap
+kalimat (terpanjang 602 huruf). Aturan baru:
 
-### 11.3 Uji tambahan wajib untuk R1–R3
+- Nama mapel dan bulan disebut **sekali**, sebagai awalan kalimat pertama
+  (`{Mapel} bulan {Bulan}: `). Kalimat berikutnya tidak mengulang nama anak,
+  mapel, maupun bulan.
+- **Syarat pemilik: orang tua harus bisa tahu pada materi apa.** Karena itu
+  nama selalu tersedia: di dalam kalimat bila ≤ 3 nama dan tak ada yang
+  lebih dari 60 huruf (R2); jika tidak, kalimat memuat jumlah **dan** daftar
+  lengkap ada di `rincian`. Tiap entri `rincian` mendapat bidang baru
+  `terlihat` (boolean). Untuk orang tua: golongan "perlu didampingi" dan
+  izin/sakit `terlihat: true` (ditampilkan langsung sebagai daftar, tidak
+  dilipat); golongan "masih bisa lebih tinggi" `terlihat: false` (dilipat).
+  Untuk guru semua `terlihat: false` (perilaku guru tidak berubah).
+- Kalimat guru tidak berubah selain R1–R3.
+
+Bentuk kalimat orang tua (tepat seperti ini; `{nm}` = nama panggilan):
+
+| Situasi | Kalimat |
+|---|---|
+| Seluruh materi sangat baik, tanpa izin/sakit/kosong | `{nm} sudah memahami seluruh materi {Mapel} bulan {Bulan}.` (tanpa awalan) |
+| Seluruh yang dinilai sangat baik, tetapi ada izin/sakit/kosong | `{Mapel} bulan {Bulan}: {nm} sudah sangat baik pada seluruh materi yang dinilai (n dari N).` |
+| Sebagian sangat baik | `{nm} sudah sangat baik pada {sb} dari {dinilai} materi.` |
+| Sangat kurang, ≤ 3 nama pendek | `Perlu pendampingan khusus: A (50) dan B (45).` |
+| Cukup, ≤ 3 nama pendek | `Perlu didampingi di rumah: A (70).` |
+| Golongan kurang (sangat kurang + cukup) lebih dari 3 atau ada nama panjang | `Perlu didampingi di rumah pada {n} dari {N} materi, daftarnya di bawah.` + rincian `terlihat: true` |
+| Golongan baik, ≤ 3 nama pendek | `Masih bisa lebih tinggi: A (80) dan B (88).` |
+| Golongan baik, lebih dari 3 atau ada nama panjang | `Masih bisa lebih tinggi pada {n} materi.` + rincian `terlihat: false` |
+| Izin atau sakit, ≤ 3 nama pendek | `Belum mengikuti penilaian karena izin: A dan B; dapat dipelajari ulang di rumah.` (idem `sakit`) |
+| Izin atau sakit, lebih dari 3 atau ada nama panjang | `Belum mengikuti penilaian {n} materi karena izin; dapat dipelajari ulang di rumah.` + rincian `terlihat: true` |
+| Kosong (hanya sebagai pelengkap, lihat R3) | `{n} materi belum dinilai.` |
+
+Awalan `{Mapel} bulan {Bulan}: ` dipasang di depan kalimat pertama yang
+dihasilkan, apa pun bentuknya (kecuali baris pertama tabel, yang sudah memuat
+mapel dan bulan). Kata "sangat kurang" dan label golongan dalam kurung tetap
+tidak pernah muncul di versi orang tua.
+
+### 11.3 Uji tambahan wajib untuk R1–R4
 
 Fixture sintetis (tanpa data nyata) yang meniru pola di 11.1: tiga baris
 bernama sama dengan nilai 80; dua baris bernama sama dengan nilai berbeda di
@@ -752,8 +785,12 @@ dua golongan berbeda; dua baris tanpa nama dengan tanggal sama; satu daftar
 berisi nama 61 huruf (jatuh ke jumlah) dan nama tepat 60 huruf (tetap
 disebut); nama berkurung dengan spasi di dalam; semua sel kosong (tanpa
 kalimat), semua kosong ditambah teks tak terbaca (tanpa kalimat), hanya izin
-(tetap berkalimat), satu nilai dengan sisanya kosong (berkalimat). Tiap aturan
-baru harus punya setidaknya satu mutasi yang membuat ujinya gagal.
+(tetap berkalimat), satu nilai dengan sisanya kosong (berkalimat). Untuk R4: setiap
+baris tabel kalimat orang tua diuji dengan kalimat persis; nama bulan muncul
+paling banyak sekali per mapel; `terlihat` benar untuk "perlu didampingi" dan
+izin/sakit, salah untuk "masih bisa lebih tinggi"; "sangat kurang" tak pernah
+muncul. Tiap aturan baru harus punya setidaknya satu mutasi yang membuat ujinya
+gagal.
 
 ### 11.4 Dampak ke fase lain
 
@@ -765,3 +802,15 @@ baru harus punya setidaknya satu mutasi yang membuat ujinya gagal.
 - **Pertanyaan pelaksana soal "MTK" atau "Matematika":** pakai `label` lengkap
   ("Matematika") di semua kalimat, sama seperti halaman rapor yang sudah
   memakai `label`; `pendek` hanya untuk ruang sempit seperti sumbu grafik.
+
+### 11.5 Keputusan pemilik pada Gerbang A
+
+1. Kalimat guru: **disetujui** (bentuk bagian 4.1 dengan R1–R3).
+2. Kalimat orang tua: **gaya B (ringkas)** dengan syarat nama materi dapat
+   dibaca (R4).
+3. Materi kembar: **diberi nomor "ke-N"** (R1), tidak digabung.
+
+Dengan ini Gerbang A dinyatakan lulus pada tingkat kalimat. Fase 1 dinyatakan
+**selesai oleh manajer** setelah revisi R1–R4 lolos QC. Fase 2 boleh dimulai
+sekarang dan berjalan bersamaan dengan revisi, karena bentuk baris data
+(`nilai_materi`) tidak berubah.
