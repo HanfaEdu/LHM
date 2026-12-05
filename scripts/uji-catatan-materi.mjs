@@ -296,6 +296,24 @@ console.log('\n--- R2: nama panjang dan merapikan kurung ---');
   periksa('kurung dirapikan di kalimat; panjang dihitung sesudah dirapikan', kurung.kalimat.includes('Luas (segitiga dan lingkaran) (70, cukup)'), kurung.kalimat);
 }
 
+console.log('\n--- R5: kurung buka tak berpasangan ditutup ---');
+{
+  periksa('satu kurung kurang ditutup', rapikanNamaMateri('Bangun ruang (balok, kubus') === 'Bangun ruang (balok, kubus)', rapikanNamaMateri('Bangun ruang (balok, kubus'));
+  periksa('dua kurung kurang ditutup dua kali', rapikanNamaMateri('Luas (gabungan (persegi') === 'Luas (gabungan (persegi))');
+  periksa('kurung seimbang tidak berubah', rapikanNamaMateri('Luas (persegi)') === 'Luas (persegi)');
+  periksa('kurung tutup berlebih dibiarkan', rapikanNamaMateri('Luas persegi)') === 'Luas persegi)' && rapikanNamaMateri('A (b)) c)') === 'A (b)) c)');
+  periksa('tanpa kurung tidak berubah', rapikanNamaMateri('Pecahan') === 'Pecahan');
+  const kembar = mtkGuru([mt(1, 70, 'Bangun ruang (balok, kubus'), mt(2, 80, 'bangun ruang (balok, kubus')]);
+  periksa('nama kembar berkurung tak seimbang: ditutup lalu dinomori', kembar.kalimat.includes('Bangun ruang (balok, kubus), ke-1 (70, cukup)') && kembar.kalimat.includes('Bangun ruang (balok, kubus), ke-2 (80)'), kembar.kalimat);
+  const campur = mtkGuru([mt(1, 70, 'Bangun ruang (balok, kubus'), mt(2, 80, 'Bangun ruang (balok, kubus)')]);
+  periksa('versi tak seimbang dan seimbang dianggap kembar', campur.kalimat.includes('kubus), ke-1 (70, cukup)') && campur.kalimat.includes('kubus), ke-2 (80)'), campur.kalimat);
+  const al = alasanMateri([mt(1, 70, 'Bangun ruang (balok, kubus')], 'rata_mtk', 'Juli', 90);
+  periksa('alasanMateri ikut menutup kurung', al && al.teks === 'materi: Bangun ruang (balok, kubus)', al && al.teks);
+  const masukan = 'Bangun ruang (balok';
+  rapikanNamaMateri(masukan);
+  periksa('masukan tidak diubah', masukan === 'Bangun ruang (balok');
+}
+
 console.log('\n--- R3: "belum dinilai" tidak berdiri sendiri ---');
 {
   const semuaKosong = [kosong(1), kosong(2), kosong(3)].map((r) => ({ ...r, mapel: 'mtk' }));
