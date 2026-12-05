@@ -814,3 +814,28 @@ Dengan ini Gerbang A dinyatakan lulus pada tingkat kalimat. Fase 1 dinyatakan
 **selesai oleh manajer** setelah revisi R1–R4 lolos QC. Fase 2 boleh dimulai
 sekarang dan berjalan bersamaan dengan revisi, karena bentuk baris data
 (`nilai_materi`) tidak berubah.
+
+### 11.6 Status: Fase 1 SELESAI
+
+Dinyatakan selesai oleh manajer setelah revisi 1 (R1–R4) dan R5 lolos QC.
+PR Fase 1: HanfaEdu/LHM#42, commit akhir `ccf5b5d`.
+
+- 145 dari 145 pemeriksaan pelaksana lolos; mutasi manajer terhadap R1–R5
+  semuanya tertangkap (satu mutan setara, `repeat(0)`, memang tidak mengubah
+  perilaku).
+- Data nyata (865 kombinasi Juwana, 1.424 Pati): 0 galat, 0 pelanggaran;
+  kombinasi `tanpa_nilai` (24 dan 53) persis sama dengan kombinasi yang
+  seluruh selnya kosong; kalimat orang tua terpanjang turun dari 602 ke 428
+  huruf.
+- Hanya `lib/catatan-materi.js` dan `scripts/uji-catatan-materi.mjs` yang
+  berubah; `sinkronkanSemua()` tidak disentuh; tidak ada data pribadi.
+- Belum teruji pada data nyata: bulan yang seluruh namanya kosong **tetapi
+  ada nilainya** (di data nyata, bulan tanpa nama selalu juga tanpa nilai);
+  hanya diuji dengan data buatan. Perhatikan lagi di Gerbang B dan C.
+- Catatan kecil untuk Fase 3: kalimat orang tua yang diawali golongan "perlu"
+  memuat dua tanda titik dua berurutan ("B. Indonesia bulan Juli: Perlu
+  didampingi di rumah: …"). Tidak salah, hanya kurang rapi; boleh dirapikan di
+  tampilan tanpa mengubah modul.
+
+Tahap berikutnya: Fase 2 (sudah dapat berjalan), lalu Fase 3 yang memakai
+modul ini. PR #42 digabung ke `main` oleh pemilik sebelum Fase 3 dimulai.
