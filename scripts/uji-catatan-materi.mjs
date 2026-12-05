@@ -61,7 +61,7 @@ console.log('\n--- klaim seluruh materi ---');
   const gr = bIndo(susun(semua));
   periksa('guru: klaim seluruh materi', gr.kalimat === 'B. Indonesia: seluruh materi (3 dari 3) sudah sangat baik.', gr.kalimat);
   const or = bIndo(susun(semua, { pembaca: 'ortu' }));
-  periksa('ortu: klaim memahami seluruh materi', or.kalimat === 'Sinta sudah memahami seluruh materi B. Indonesia bulan Juli.', or.kalimat);
+  periksa('ortu: klaim memahami seluruh materi (tanpa awalan)', or.kalimat === 'Sinta sudah memahami seluruh materi B. Indonesia bulan Juli.', or.kalimat);
 
   for (const [nama, tambah, alasan] of [
     ['izin', izin(4), 'izin'],
@@ -72,12 +72,12 @@ console.log('\n--- klaim seluruh materi ---');
     const o = bIndo(susun([...semua, tambah], { pembaca: 'ortu' }));
     periksa(`${nama} mencegah klaim "seluruh materi" (guru)`, !/seluruh materi \(/.test(g.kalimat) && /seluruh materi yang dinilai \(3 dari 4\)/.test(g.kalimat), g.kalimat);
     periksa(`${nama} menyebut alasannya (guru)`, g.kalimat.includes(alasan), g.kalimat);
-    periksa(`${nama} mencegah "memahami seluruh materi" (ortu)`, !/memahami seluruh/.test(o.kalimat) && /yang dinilai/.test(o.kalimat), o.kalimat);
+    periksa(`${nama} mencegah "memahami seluruh materi" (ortu)`, !/memahami seluruh/.test(o.kalimat) && /seluruh materi yang dinilai \(3 dari 4\)/.test(o.kalimat), o.kalimat);
   }
   const k = bIndo(susun([...semua, izin(4), izin(5)]));
   periksa('contoh izin dua materi (guru)', k.kalimat === 'B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Materi 4 dan Materi 5.', k.kalimat);
   const ko = bIndo(susun([...semua, izin(4), izin(5)], { pembaca: 'ortu' }));
-  periksa('contoh izin dua materi (ortu)', ko.kalimat.endsWith('Sinta belum mengikuti penilaian 2 materi karena izin; materi ini dapat dipelajari ulang di rumah.'), ko.kalimat);
+  periksa('contoh izin dua materi (ortu)', ko.kalimat === 'B. Indonesia bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (3 dari 5). Belum mengikuti penilaian karena izin: Materi 4 dan Materi 5; dapat dipelajari ulang di rumah.', ko.kalimat);
 }
 
 /* ------------------------------------------ izin/sakit bukan nilai */
@@ -122,19 +122,19 @@ console.log('\n--- contoh kalimat bagian 4.1 ---');
   const g = bIndo(susun(enam));
   periksa('guru: ada yang cukup', g.kalimat === 'B. Indonesia: perlu pendampingan pada Cara membuat buku (70, cukup). 5 dari 6 materi sangat baik.', g.kalimat);
   const o = bIndo(susun(enam, { pembaca: 'ortu' }));
-  periksa('ortu: ada yang cukup', o.kalimat === 'Sinta sudah sangat baik pada 5 dari 6 materi B. Indonesia bulan Juli. Materi yang perlu didampingi di rumah: Cara membuat buku (70).', o.kalimat);
+  periksa('ortu: ada yang cukup', o.kalimat === 'B. Indonesia bulan Juli: Sinta sudah sangat baik pada 5 dari 6 materi. Perlu didampingi di rumah: Cara membuat buku (70).', o.kalimat);
 
   const mtk = (n, v, nama) => ({ mapel: 'mtk', bulan: 'Juli', baris_sheet: 6 + n, tanggal: null, nama_materi: nama, nilai: v, status: null });
   const gb = susun([mtk(1, 85, 'Desimal'), mtk(2, 88, 'Pecahan'), mtk(3, 95, 'Bilangan')]);
   const m = gb.perMapel.find((x) => x.kunci === 'rata_mtk');
   periksa('guru: hanya golongan baik', m.kalimat === 'Matematika: dapat ditingkatkan pada Desimal (85) dan Pecahan (88). 1 dari 3 materi sangat baik.', m.kalimat);
   const ob = susun([mtk(1, 85, 'Desimal'), mtk(2, 88, 'Pecahan')], { pembaca: 'ortu' }).perMapel[0];
-  periksa('ortu: hanya golongan baik', ob.kalimat.includes('Materi yang masih bisa lebih tinggi: Desimal (85) dan Pecahan (88).'), ob.kalimat);
+  periksa('ortu: hanya golongan baik', ob.kalimat === 'Matematika bulan Juli: Masih bisa lebih tinggi: Desimal (85) dan Pecahan (88).', ob.kalimat);
 
   const sk = bIndo(susun([bI(1, 55, { nama_materi: 'Pecahan' }), bI(2, 95)]));
   periksa('guru: sangat kurang disebut', sk.kalimat.includes('perlu pendampingan khusus pada Pecahan (55, sangat kurang)'), sk.kalimat);
   const sko = bIndo(susun([bI(1, 55, { nama_materi: 'Pecahan' }), bI(2, 95)], { pembaca: 'ortu' }));
-  periksa('ortu: sangat kurang dilembutkan', sko.kalimat.includes('Materi yang perlu pendampingan khusus: Pecahan (55).'), sko.kalimat);
+  periksa('ortu: sangat kurang dilembutkan', sko.kalimat === 'B. Indonesia bulan Juli: Sinta sudah sangat baik pada 1 dari 2 materi. Perlu pendampingan khusus: Pecahan (55).', sko.kalimat);
 }
 
 /* ------------------------------------------------- baris tanpa nama */
@@ -240,6 +240,153 @@ console.log('\n--- alasanMateri (Perlu Pendampingan) ---');
   periksa('data kosong -> null tanpa melempar', alasanMateri(undefined, 'rata_mtk', 'Juli', 90) === null && alasanMateri([], 'rata_mtk', 'Juli', 90) === null);
   periksa('mapel lain tidak tercampur', alasanMateri([{ ...mtk(1, 50, 'A'), mapel: 'ipa' }], 'rata_mtk', 'Juli', 90) === null);
 }
+
+/* ============================================================ R1-R4 */
+const rm = (mapel, n, nilai, nama, extra = {}) => ({
+  mapel, bulan: 'Juli', baris_sheet: 6 + n, tanggal: null, nama_materi: nama, nilai, status: null, ...extra,
+});
+const mt = (n, nilai, nama = `Materi ${n}`, extra = {}) => rm('mtk', n, nilai, nama, extra);
+const mtkOrtu = (baris) => susun(baris, { pembaca: 'ortu' }).perMapel.find((x) => x.kunci === 'rata_mtk');
+const mtkGuru = (baris) => susun(baris).perMapel.find((x) => x.kunci === 'rata_mtk');
+// Tepat n huruf, tanpa spasi di ujung (spasi tepi dibuang rapikanNamaMateri dan mengacaukan hitungan).
+const huruf = (n) => `Materi ${'p'.repeat(n - 7)}`;
+
+console.log('\n--- R1: label kembar diberi nomor ---');
+{
+  const tiga = mtkGuru([mt(1, 80, 'Penjumlahan rumpang'), mt(2, 80, 'Penjumlahan rumpang'), mt(3, 80, 'Penjumlahan rumpang')]);
+  periksa('tiga nama sama: ke-1, ke-2, ke-3', tiga.kalimat === 'Matematika: dapat ditingkatkan pada Penjumlahan rumpang, ke-1 (80), Penjumlahan rumpang, ke-2 (80), dan Penjumlahan rumpang, ke-3 (80).', tiga.kalimat);
+  const beda = mtkGuru([mt(1, 70, 'Penjumlahan rumpang tanpa menyimpan'), mt(2, 80, 'Penjumlahan rumpang tanpa menyimpan'), mt(3, 95, 'Unik')]);
+  periksa('nama sama, golongan berbeda: nomor mengikuti urutan baris', beda.kalimat.includes('Penjumlahan rumpang tanpa menyimpan, ke-1 (70, cukup)') && beda.kalimat.includes('Penjumlahan rumpang tanpa menyimpan, ke-2 (80)'), beda.kalimat);
+  periksa('label unik tidak diberi akhiran', !/Unik, ke-/.test(beda.kalimat));
+  const huruf2 = mtkGuru([mt(1, 70, 'Pecahan Desimal'), mt(2, 70, '  pecahan desimal ')]);
+  periksa('tanpa membedakan huruf besar-kecil', /Pecahan Desimal, ke-1 \(70, cukup\) dan Pecahan desimal, ke-2 \(70, cukup\)/.test(huruf2.kalimat), huruf2.kalimat);
+  const tgl = mtkGuru([mt(1, 65, null, { tanggal: 5 }), mt(2, 66, null, { tanggal: 5 }), mt(3, 95, 'Bernama')]);
+  periksa('dua baris tanpa nama bertanggal sama', tgl.kalimat.includes('penilaian tgl 5 Juli, ke-1 (65, cukup)') && tgl.kalimat.includes('penilaian tgl 5 Juli, ke-2 (66, cukup)'), tgl.kalimat);
+  const al = alasanMateri([mt(1, 70, 'Pecahan'), mt(2, 80, 'Pecahan')], 'rata_mtk', 'Juli', 90);
+  periksa('alasanMateri memakai penomoran yang sama', al && al.teks === 'materi: Pecahan, ke-1, Pecahan, ke-2', al && al.teks);
+  const nomorBeda = mtkGuru([mt(1, 95, 'Pecahan'), mt(2, 70, 'Pecahan')]);
+  periksa('nomor dihitung di antara semua baris label itu (bukan hanya yang disebut)', nomorBeda.kalimat.includes('Pecahan, ke-2 (70, cukup)'), nomorBeda.kalimat);
+  const lain = mtkGuru([mt(1, 70, 'Pecahan'), { ...mt(2, 70, 'Pecahan'), bulan: 'Agustus' }]);
+  periksa('label sama di bulan lain tidak dianggap kembar', lain.kalimat === 'Matematika: perlu pendampingan pada Pecahan (70, cukup).', lain.kalimat);
+}
+
+console.log('\n--- R2: nama panjang dan merapikan kurung ---');
+{
+  const n60 = huruf(60);
+  const n61 = huruf(61);
+  periksa('fixture panjang benar', n60.length === 60 && n61.length === 61);
+  const a = mtkGuru([mt(1, 70, n60), mt(2, 95)]);
+  periksa('nama tepat 60 huruf tetap disebut', a.kalimat.includes(n60) && !a.perluRincian, a.kalimat);
+  const b = mtkGuru([mt(1, 70, n61), mt(2, 95)]);
+  periksa('nama 61 huruf jatuh ke jumlah (guru)', !b.kalimat.includes(n61) && /perlu pendampingan pada 1 dari 2 materi/.test(b.kalimat), b.kalimat);
+  periksa('nama 61 huruf masuk rincian lengkap (guru)', b.perluRincian && b.rincian[0].butir[0] === `${n61} (70, cukup)`, JSON.stringify(b.rincian));
+  const c = mtkGuru([mt(1, 70, 'Pendek'), mt(2, 71, n61), mt(3, 72, 'Pendek lagi')]);
+  periksa('satu nama panjang di antara tiga: tidak ada yang disebut sebagian', !/Pendek/.test(c.kalimat) && c.rincian[0].butir.length === 3, c.kalimat);
+  const o = mtkOrtu([mt(1, 50, 'Pendek'), mt(2, 70, n61), mt(3, 95)]);
+  periksa('ortu: nama panjang -> satu kalimat jumlah untuk seluruh golongan kurang', o.kalimat === 'Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 3 materi. Perlu didampingi di rumah pada 2 dari 3 materi, daftarnya di bawah.'.replace('Matematika bulan Juli: ', 'Matematika bulan Juli: '), o.kalimat);
+  periksa('ortu: tidak dipecah per golongan', !/pendampingan khusus/.test(o.kalimat));
+  const al = alasanMateri([mt(1, 80, n61), mt(2, 85, 'Pendek')], 'rata_mtk', 'Juli', 90);
+  periksa('alasanMateri: nama panjang -> hanya jumlah', al && al.teks === '2 materi belum sangat baik' && al.nama.length === 2, al && al.teks);
+  const al60 = alasanMateri([mt(1, 80, n60)], 'rata_mtk', 'Juli', 90);
+  periksa('alasanMateri: 60 huruf tetap disebut', al60 && al60.teks === `materi: ${n60}`);
+  const izinPanjang = mtkGuru([mt(1, 95), mt(2, null, n61, { status: 'izin' })]);
+  periksa('daftar izin dengan nama panjang -> jumlah + rincian', /belum mengikuti 1 materi karena izin\./i.test(izinPanjang.kalimat) && izinPanjang.rincian.some((x) => x.butir.includes(n61)), izinPanjang.kalimat);
+  periksa('rapikan: spasi dalam kurung', rapikanNamaMateri('Luas ( segitiga dan lingkaran )') === 'Luas (segitiga dan lingkaran)', rapikanNamaMateri('Luas ( segitiga dan lingkaran )'));
+  const kurung = mtkGuru([mt(1, 70, 'luas  ( segitiga   dan lingkaran )'), mt(2, 95)]);
+  periksa('kurung dirapikan di kalimat; panjang dihitung sesudah dirapikan', kurung.kalimat.includes('Luas (segitiga dan lingkaran) (70, cukup)'), kurung.kalimat);
+}
+
+console.log('\n--- R3: "belum dinilai" tidak berdiri sendiri ---');
+{
+  const semuaKosong = [kosong(1), kosong(2), kosong(3)].map((r) => ({ ...r, mapel: 'mtk' }));
+  for (const pembaca of ['guru', 'ortu']) {
+    const r = susun(semuaKosong, { pembaca }).perMapel.find((x) => x.kunci === 'rata_mtk');
+    periksa(`semua kosong: tanpa_nilai tanpa kalimat (${pembaca})`, pembaca === 'ortu' ? r === undefined : r.status === 'tanpa_nilai' && r.kalimat === null);
+  }
+  const takTerbaca = [kosong(1), bI(2, null, { status: 'tak_terbaca' })].map((r) => ({ ...r, mapel: 'mtk' }));
+  for (const pembaca of ['guru', 'ortu']) {
+    const r = susun(takTerbaca, { pembaca }).perMapel.find((x) => x.kunci === 'rata_mtk');
+    periksa(`kosong + tak terbaca: tanpa kalimat (${pembaca})`, pembaca === 'ortu' ? r === undefined : r.status === 'tanpa_nilai' && r.kalimat === null);
+  }
+  const hanyaIzin = mtkOrtu([mt(1, null, 'Bab A', { status: 'izin' }), mt(2, null, 'Bab B', { status: 'izin' })]);
+  periksa('hanya izin: tetap berkalimat', hanyaIzin && hanyaIzin.kalimat === 'Matematika bulan Juli: Belum mengikuti penilaian karena izin: Bab A dan Bab B; dapat dipelajari ulang di rumah.', hanyaIzin && hanyaIzin.kalimat);
+  const satuNilai = [mt(1, 95), mt(2, null, 'Materi 2', { status: 'kosong' }), mt(3, null, 'Materi 3', { status: 'kosong' })];
+  const g = mtkGuru(satuNilai);
+  const o = mtkOrtu(satuNilai);
+  periksa('satu nilai, sisanya kosong: berkalimat (guru)', g.status === 'ok' && g.kalimat.includes('2 materi belum dinilai'), g.kalimat);
+  periksa('satu nilai, sisanya kosong: berkalimat (ortu)', o.status === 'ok' && o.kalimat === 'Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 3). 2 materi belum dinilai.', o.kalimat);
+}
+
+console.log('\n--- R4: kalimat orang tua versi ringkas (tabel 11.2, persis) ---');
+{
+  const K = (baris) => mtkOrtu(baris).kalimat;
+  periksa('1. seluruh sangat baik, tanpa awalan', K([mt(1, 95), mt(2, 90)]) === 'Sinta sudah memahami seluruh materi Matematika bulan Juli.', K([mt(1, 95), mt(2, 90)]));
+  periksa('2. seluruh yang dinilai sangat baik + izin', K([mt(1, 95), mt(2, 91), mt(3, null, 'Bab C', { status: 'izin' })]) === 'Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (2 dari 3). Belum mengikuti penilaian karena izin: Bab C; dapat dipelajari ulang di rumah.');
+  periksa('2b. seluruh yang dinilai sangat baik + kosong', K([mt(1, 95), mt(2, null, 'Bab C', { status: 'kosong' })]) === 'Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 2). 1 materi belum dinilai.');
+  periksa('3. sebagian sangat baik', K([mt(1, 95), mt(2, 92), mt(3, 80, 'Bab C')]) === 'Matematika bulan Juli: Sinta sudah sangat baik pada 2 dari 3 materi. Masih bisa lebih tinggi: Bab C (80).');
+  periksa('4. sangat kurang, <= 3 nama pendek', K([mt(1, 45, 'A'), mt(2, 50, 'B')]) === 'Matematika bulan Juli: Perlu pendampingan khusus: A (45) dan B (50).', K([mt(1, 45, 'A'), mt(2, 50, 'B')]));
+  periksa('5. cukup, <= 3 nama pendek', K([mt(1, 70, 'A'), mt(2, 95, 'B')]) === 'Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 2 materi. Perlu didampingi di rumah: A (70).');
+  periksa('4+5. sangat kurang dan cukup dipisah', K([mt(1, 45, 'A'), mt(2, 70, 'B')]) === 'Matematika bulan Juli: Perlu pendampingan khusus: A (45). Perlu didampingi di rumah: B (70).');
+  const lima = [mt(1, 45, 'A'), mt(2, 50, 'B'), mt(3, 70, 'C'), mt(4, 71, 'D'), mt(5, 95, 'E')];
+  const s6 = mtkOrtu(lima);
+  periksa('6. golongan kurang > 3: kalimat jumlah', s6.kalimat === 'Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 5 materi. Perlu didampingi di rumah pada 4 dari 5 materi, daftarnya di bawah.', s6.kalimat);
+  periksa('6. rincian terlihat true dan daftar lengkap', s6.rincian.length === 1 && s6.rincian[0].terlihat === true && s6.rincian[0].butir.join('|') === 'A (45)|B (50)|C (70)|D (71)', JSON.stringify(s6.rincian));
+  periksa('7. golongan baik, <= 3 nama pendek', K([mt(1, 80, 'A'), mt(2, 88, 'B')]) === 'Matematika bulan Juli: Masih bisa lebih tinggi: A (80) dan B (88).');
+  const baik4 = mtkOrtu([mt(1, 80, 'A'), mt(2, 81, 'B'), mt(3, 82, 'C'), mt(4, 83, 'D')]);
+  periksa('8. golongan baik > 3: jumlah', baik4.kalimat === 'Matematika bulan Juli: Masih bisa lebih tinggi pada 4 materi.', baik4.kalimat);
+  periksa('8. rincian terlihat false', baik4.rincian.length === 1 && baik4.rincian[0].terlihat === false && baik4.rincian[0].butir.length === 4);
+  periksa('9. izin <= 3 nama pendek', K([mt(1, 95), mt(2, null, 'A', { status: 'izin' }), mt(3, null, 'B', { status: 'izin' })]) === 'Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 3). Belum mengikuti penilaian karena izin: A dan B; dapat dipelajari ulang di rumah.');
+  periksa('9b. sakit memakai kata "sakit"', K([mt(1, 95), mt(2, null, 'A', { status: 'sakit' })]).endsWith('Belum mengikuti penilaian karena sakit: A; dapat dipelajari ulang di rumah.'));
+  const izin4 = mtkOrtu([mt(1, 95), ...[2, 3, 4, 5].map((n) => mt(n, null, `Bab ${n}`, { status: 'izin' }))]);
+  periksa('10. izin > 3: jumlah', izin4.kalimat === 'Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 5). Belum mengikuti penilaian 4 materi karena izin; dapat dipelajari ulang di rumah.', izin4.kalimat);
+  periksa('10. rincian izin terlihat true', izin4.rincian.length === 1 && izin4.rincian[0].terlihat === true && izin4.rincian[0].butir.length === 4);
+  periksa('11. kosong sebagai pelengkap', K([mt(1, 70, 'A'), mt(2, null, 'B', { status: 'kosong' })]) === 'Matematika bulan Juli: Perlu didampingi di rumah: A (70). 1 materi belum dinilai.');
+  const izinSaja = mtkOrtu([mt(1, null, 'A', { status: 'izin' }), mt(2, null, 'B', { status: 'sakit' })]);
+  periksa('izin dan sakit masing-masing satu kalimat', izinSaja.kalimat === 'Matematika bulan Juli: Belum mengikuti penilaian karena izin: A; dapat dipelajari ulang di rumah. Belum mengikuti penilaian karena sakit: B; dapat dipelajari ulang di rumah.', izinSaja.kalimat);
+}
+
+console.log('\n--- R4: sifat umum kalimat orang tua ---');
+{
+  const kasus = [
+    [mt(1, 95), mt(2, 90)],
+    [mt(1, 95), mt(2, 91), mt(3, null, 'Bab C', { status: 'izin' })],
+    [mt(1, 95), mt(2, 92), mt(3, 80, 'Bab C')],
+    [mt(1, 45, 'A'), mt(2, 50, 'B'), mt(3, 70, 'C'), mt(4, 71, 'D'), mt(5, 95, 'E')],
+    [mt(1, 30, 'A'), mt(2, null, 'B', { status: 'sakit' }), mt(3, null, 'C', { status: 'kosong' })],
+    [mt(1, 65, null, { tanggal: 12 }), mt(2, 95, 'Pecahan'), mt(3, 80, null)],
+    [mt(1, 80, 'A'), mt(2, 81, 'B'), mt(3, 82, 'C'), mt(4, 83, 'D')],
+  ];
+  const hasil = kasus.map((k) => mtkOrtu(k));
+  const teks = hasil.map((h) => [h.kalimat, ...h.rincian.flatMap((x) => x.butir)].join(' | '));
+  periksa('bulan paling banyak sekali per mapel (kalimat dan rincian)', teks.every((t) => (t.match(/Juli/g) || []).length <= 1), teks.map((t) => (t.match(/Juli/g) || []).length).join(','));
+  periksa('mapel disebut paling banyak sekali', hasil.every((h) => (h.kalimat.match(/Matematika/g) || []).length <= 1));
+  periksa('nama anak tidak diulang (paling banyak sekali)', hasil.every((h) => (h.kalimat.match(/Sinta/g) || []).length <= 1));
+  periksa('"sangat kurang" tak pernah muncul', teks.every((t) => !/sangat kurang/i.test(t)));
+  periksa('label golongan dalam kurung tak pernah muncul', teks.every((t) => !/\(\d+, [a-z ]+\)/.test(t)));
+  periksa('baris tanpa nama: label tanpa bulan di versi orang tua', hasil[5].kalimat.includes('penilaian tgl 12 (65)') && hasil[5].kalimat.includes('penilaian ke-3 (80)'), hasil[5].kalimat);
+  periksa('kalimat orang tua lebih ringkas dari 300 huruf pada kasus padat', hasil.every((h) => h.kalimat.length < 300), hasil.map((h) => h.kalimat.length).join(','));
+
+  // terlihat
+  const tl = (baris, pembaca) => susun(baris, { pembaca }).perMapel.find((x) => x.kunci === 'rata_mtk').rincian;
+  const semua = [mt(1, 45, 'A'), mt(2, 50, 'B'), mt(3, 70, 'C'), mt(4, 71, 'D'), mt(5, 80, 'E'), mt(6, 81, 'F'), mt(7, 82, 'G'), mt(8, 83, 'H'),
+    ...[9, 10, 11, 12].map((n) => mt(n, null, `Bab ${n}`, { status: 'izin' }))];
+  const ortuR = tl(semua, 'ortu');
+  const guruR = tl(semua, 'guru');
+  periksa('ortu: perlu didampingi dan izin terlihat true; masih bisa lebih tinggi false',
+    ortuR.length === 3 && ortuR.every((x) => x.terlihat === (/didampingi|Belum mengikuti/.test(x.judul))),
+    JSON.stringify(ortuR.map((x) => [x.judul, x.terlihat])));
+  periksa('guru: semua terlihat false', guruR.length === 3 && guruR.every((x) => x.terlihat === false), JSON.stringify(guruR.map((x) => [x.judul, x.terlihat])));
+}
+
+console.log('\n--- kalimat guru tidak berubah selain R1-R3 ---');
+{
+  periksa('bidang label berisi "Matematika" (bukan "MTK")', mtkGuru([mt(1, 70, 'A')]).label === 'Matematika' && mtkOrtu([mt(1, 70, 'A')]).label === 'Matematika');
+  periksa('kalimat orang tua memakai "Matematika", bukan "MTK"', !/MTK/.test(mtkOrtu([mt(1, 70, 'A')]).kalimat));
+  periksa('guru memakai label lengkap "Matematika", bukan "MTK"', mtkGuru([mt(1, 70, 'A')]).kalimat === 'Matematika: perlu pendampingan pada A (70, cukup).');
+  periksa('guru: label penuh B. Indonesia', bIndo(susun([bI(1, 70, { nama_materi: 'A' })])).kalimat === 'B. Indonesia: perlu pendampingan pada A (70, cukup).');
+  periksa('guru: baris tanpa nama tetap memuat bulan', mtkGuru([mt(1, 65, null, { tanggal: 12 }), mt(2, 95, 'Bernama')]).kalimat === 'Matematika: perlu pendampingan pada penilaian tgl 12 Juli (65, cukup). 1 dari 2 materi sangat baik.');
+}
+
 
 console.log(gagal ? `\n${gagal} pemeriksaan GAGAL.` : '\nSeluruh pemeriksaan lolos.');
 process.exit(gagal ? 1 : 0);
