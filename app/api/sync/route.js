@@ -8,6 +8,7 @@ import {
   kodePemilikKunci,
   pesanPelanggaran,
   periksaBaris,
+  putusanSapu,
   samaAman,
 } from '@/lib/sinkron-terikat';
 
@@ -55,6 +56,7 @@ const TABEL_DIIZINKAN = [
   'siswa',
   'penempatan',
   'nilai_bulanan',
+  'nilai_materi',
   'users_access',
 ];
 
@@ -104,7 +106,7 @@ async function ambilKonteksTerikat(db, kode, tabel, data) {
   let idKelas = [];
   let emailMilikLain = [];
 
-  if (sekolahId !== null && ['penempatan', 'nilai_bulanan'].includes(tabel)) {
+  if (sekolahId !== null && ['penempatan', 'nilai_bulanan', 'nilai_materi'].includes(tabel)) {
     const { data: kelas, error: galatKelas } = await db
       .from('kelas')
       .select('id')
@@ -133,6 +135,88 @@ async function ambilKonteksTerikat(db, kode, tabel, data) {
   return { sekolahId, idKelas, emailMilikLain };
 }
 
+/** Toleransi selisih jam antara Apps Script dan server untuk `sebelum`. */
+const TOLERANSI_JAM_SAPU_MS = 5 * 60 * 1000;
+
+/**
+ * Aksi sapu: { aksi: 'sapu_materi', kelas_id, sebelum, jumlah_baru, paksa? }.
+ *
+ * Menghapus baris nilai_materi kelas itu yang `disinkron_pada` lebih tua
+ * dari `sebelum` -- baris yang sudah tidak ada di sheet. Ini SATU-SATUNYA
+ * penghapusan otomatis di sistem. Pengecualiannya beralasan: nilai_materi
+ * turunan murni dari sheet, jadi baris yang sudah tidak ada di sheet harus
+ * ikut hilang; tabel lain tetap tidak pernah dihapus otomatis. Pengaman
+ * (lib/sinkron-terikat.js putusanSapu) menolak 409 bila penghapusan
+ * tampak seperti akibat sheet yang gagal terbaca.
+ *
+ * Mode terikat: kelas_id wajib milik sekolah pemilik kunci, selain itu 403.
+ * Gagal membaca/menghitung = 500; tidak pernah menghapus tanpa pemeriksaan.
+ */
+async function jalankanSapuMateri(body, kodeTerikat) {
+  const kelasId = Number(body.kelas_id);
+  if (!Number.isSafeInteger(kelasId) || kelasId <= 0) {
+    return NextResponse.json({ error: 'kelas_id harus bilangan bulat positif.' }, { status: 400 });
+  }
+  const jumlahBaru = body.jumlah_baru;
+  if (!Number.isSafeInteger(jumlahBaru) || jumlahBaru < 0) {
+    return NextResponse.json({ error: 'jumlah_baru harus bilangan bulat tidak negatif.' }, { status: 400 });
+  }
+  const sebelumMs = typeof body.sebelum === 'string' ? Date.parse(body.sebelum) : NaN;
+  if (Number.isNaN(sebelumMs)) {
+    return NextResponse.json({ error: 'sebelum harus berupa waktu ISO yang sah.' }, { status: 400 });
+  }
+  /* Waktu di masa depan akan ikut menghapus baris yang BARU ditulis. */
+  if (sebelumMs > Date.now() + TOLERANSI_JAM_SAPU_MS) {
+    return NextResponse.json({ error: 'sebelum tidak boleh di masa depan.' }, { status: 400 });
+  }
+  const sebelum = new Date(sebelumMs).toISOString();
+
+  try {
+    const db = supabaseServer();
+
+    if (kodeTerikat !== null) {
+      const { data: sekolah, error: galatSekolah } = await db
+        .from('sekolah')
+        .select('id')
+        .eq('kode', kodeTerikat)
+        .maybeSingle();
+      if (galatSekolah) throw galatSekolah;
+      const { data: kelas, error: galatKelas } = sekolah
+        ? await db.from('kelas').select('id').eq('id', kelasId).eq('sekolah_id', sekolah.id).maybeSingle()
+        : { data: null, error: null };
+      if (galatKelas) throw galatKelas;
+      if (!kelas) {
+        return NextResponse.json(
+          { error: 'Ditolak: kelas_id ' + kelasId + ' bukan kelas sekolah pemilik kunci sinkronisasi. Tidak ada yang dihapus.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    const { count: ada, error: galatHitung } = await db
+      .from('nilai_materi')
+      .select('id', { count: 'exact', head: true })
+      .eq('kelas_id', kelasId);
+    if (galatHitung) throw galatHitung;
+
+    const putusan = putusanSapu({ ada: ada ?? 0, jumlahBaru, paksa: body.paksa === true });
+    if (!putusan.boleh) {
+      return NextResponse.json({ error: putusan.alasan }, { status: 409 });
+    }
+
+    const { count: dihapus, error: galatHapus } = await db
+      .from('nilai_materi')
+      .delete({ count: 'exact' })
+      .eq('kelas_id', kelasId)
+      .lt('disinkron_pada', sebelum);
+    if (galatHapus) throw galatHapus;
+
+    return NextResponse.json({ dihapus: dihapus ?? 0, ada: ada ?? 0 });
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Gangguan server.' }, { status: 500 });
+  }
+}
+
 export async function POST(request) {
   const kunciRahasia = request.headers.get('x-sync-secret');
 
@@ -156,6 +240,12 @@ export async function POST(request) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Payload tidak valid.' }, { status: 400 });
+  }
+
+  /* Aksi sapu dicabangkan SEBELUM validasi tabel/data/onConflict: ia
+     tidak membawa ketiganya. Kunci sudah diperiksa di atas. */
+  if (body && body.aksi === 'sapu_materi') {
+    return jalankanSapuMateri(body, kodeTerikat);
   }
 
   const { tabel, data, onConflict } = body;
