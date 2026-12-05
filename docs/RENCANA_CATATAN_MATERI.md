@@ -839,3 +839,85 @@ PR Fase 1: HanfaEdu/LHM#42, commit akhir `ccf5b5d`.
 
 Tahap berikutnya: Fase 2 (sudah dapat berjalan), lalu Fase 3 yang memakai
 modul ini. PR #42 digabung ke `main` oleh pemilik sebelum Fase 3 dimulai.
+
+---
+
+## 12. Gerbang B (Fase 2): hasil pemeriksaan manajer
+
+PR Fase 2: HanfaEdu/LHM#43, commit `22de2e1`. Pembaca `bacaMateriDariTabel` dan
+`rekonsiliasiMateri` dijalankan pada tabel 2D hasil ubahan file kelas dan
+Master Rekap nyata Juwana dan Pati (di luar repo), lalu dibandingkan dengan
+ekstraksi independen (skrip Python terpisah milik manajer).
+
+### 12.1 Yang lulus
+
+- **Uji:** `uji-sinkron-materi` 162, `uji-sinkron-terikat` 92, `uji-sinkron` 24
+  pemeriksaan lolos, termasuk migrasi 010 di Postgres 16 sungguhan (CHECK,
+  UNIQUE, RLS per peran, pemicu lintas sekolah, hak tulis peramban, cascade).
+  `npm run build` hijau; `uji-tampilan-dasbor` (yang belum selesai di laporan
+  pelaksana) lulus; skrip uji lain yang gagal di lingkungan manajer gagal
+  juga di `main` (butuh peramban/server build), jadi bukan akibat PR ini.
+- **Mutasi manajer:** 18 kesalahan sengaja (aturan mayoritas, kolom kembar,
+  teks mirip angka, `disinkron_pada`, sapu tanpa baris / separuh / paksa /
+  cek kelas sekolah / `<` vs `<=` / masa depan, baris tanpa bulan, paket gagal
+  tetap menyapu, `nilai_materi` tak dicek baris, pembaca disalin ke PG)
+  semuanya tertangkap uji.
+- **Keterpisahan:** `sinkronkanSemua`, `sinkronkanDariMaster`, `bacaMasterRekap`,
+  `kirim` identik byte demi byte dengan `main`; `sync-pg.js` hanya bertambah
+  komentar; tidak ada data pribadi di PR.
+- **Pembaca vs ekstraksi independen:** nilai dan status identik pada seluruh
+  sel; satu-satunya perbedaan adalah yang disengaja (sel kosong di baris yang
+  bukan mayoritas tidak disimpan; kolom NIS kembar memakai kolom pertama;
+  spasi ganda pada nama dirapatkan; NIS berangka nol di depan dipertahankan).
+  Tidak ada kunci `(kelas, nis, mapel, baris_sheet)` kembar dalam satu
+  pengiriman.
+- **Juwana:** rekonsiliasi **839 cocok, nol selisih**.
+- **Pati:** 1.374 cocok, **6** `master_kosong_padahal_ada_nilai` (Kelas 2 dan 3,
+  Oktober, tiga mapel) dan **9** `master_tanpa_nis` (5A), nol `selisih`, nol
+  `nilai_hilang`. Angka cocok 1.374 = 1.365 + 9 karena siswa kembar di Master
+  5A terhitung dua kali; sebab-sebabnya sama dengan bagian 2.4.
+- **Kelas 6 Pati:** 26 siswa terbaca; judul penutup ditemukan pada semua kelas.
+- **Temuan sel** sama persis dengan bagian 2.2: 2 teks di sel nilai (AA21,
+  P32), 3 NIS kembar dan 3 kolom tanpa NIS di 5A (27 nilai angka di B. Indonesia),
+  2 sel nyasar di 5B, nama materi kosong 1 (Pati 5B) dan 4 (Juwana), baris
+  tanpa Bulan di Kelas 3 Matematika dan Kelas 6 B. Indonesia.
+
+### 12.2 Satu perbaikan wajib (R-F2-1)
+
+Cek Kesehatan Materi melaporkan **13** baris tanpa Bulan di Pati padahal
+bagian 2.2 menghitung **5**. Selisih 8 berasal dari Kelas 6 IPA baris 10-17:
+baris itu hanya berisi nama materi, tanpa satu pun nilai siswa dan tanpa
+Bulan (tampaknya daftar rencana materi), tetapi dilaporkan dengan keterangan
+"TIDAK masuk rata-rata bulan mana pun" -- menyesatkan, karena tidak ada nilai
+yang terbuang.
+
+Aturan yang benar di `bacaMateriDariTabel` (pelaporan `tanpaBulan` dan `nyasar`):
+- baris tanpa Bulan dan **tanpa satu pun sel siswa terisi** (walau bernama):
+  **tidak dilaporkan** sebagai `tanpaBulan` maupun `nyasar`;
+- baris tanpa Bulan dengan tepat satu sel siswa terisi dan tanpa nama: `nyasar`;
+- baris tanpa Bulan dengan sel siswa terisi lainnya: `tanpaBulan` (seperti sekarang).
+Tidak ada yang tersimpan dari baris tanpa Bulan, sebelum maupun sesudah
+perubahan. Tambahkan uji untuk ketiga keadaan dan satu mutasi. Setelah
+perbaikan, jumlah `tanpaBulan` Pati harus 5 (manajer memverifikasi ulang
+dengan data nyata). Perbaikan ini juga satu-satunya syarat sebelum Fase 2
+dinyatakan selesai.
+
+### 12.3 Urutan pengaktifan (tugas pemilik, setelah Fase 2 dinyatakan selesai)
+
+1. Gabungkan PR Fase 2 ke `main` (Vercel menerbitkan; aman, tabel dan aksi
+   baru belum dipakai siapa pun).
+2. Jalankan `migrasi/010-nilai-materi.sql` di Supabase SQL Editor, lalu
+   empat pemeriksaan di akhir berkas (hasil harus: `true`, `0`, `1`, `0`).
+3. Perbarui `sync.js` di Apps Script tiap sekolah (prosedur sama dengan
+   `docs/LAYANAN_WA.md` bagian 2); isi `FILE_KELAS` (ID file kelas, **tidak
+   dikomit**). Biarkan `AKTIFKAN_MATERI = false`.
+4. Jalankan menu **Cek Kesehatan Materi** (hanya membaca). Sebelum sheet
+   dibetulkan, hasil yang wajar: Juwana hanya "nama materi kosong: 4"; Pati
+   persis daftar di 12.1 (dengan 5 baris tanpa Bulan setelah R-F2-1). Betulkan
+   sheet sesuai bagian 8; ulangi sampai bersih atau sisanya dipahami.
+5. Ubah `AKTIFKAN_MATERI = true`, jalankan **Sinkronkan Materi** sekali dari
+   menu, periksa log (jumlah siswa dan baris per kelas), lalu pasang pemicu
+   harian di jam sesudah jendela `sinkronkanSemua`.
+
+Data materi belum tampil di aplikasi sampai Fase 3; mengaktifkan lebih awal
+tidak berbahaya, hanya mengisi tabel.
