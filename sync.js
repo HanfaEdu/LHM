@@ -2282,11 +2282,13 @@ function bacaMateriDariTabel(tabel, mapel, namaKelas) {
     const namaMateri = nama ? potongNamaMateri(nama) : null;
     const bulan = teks(baris[1]);
 
-    // Bulan kosong: TIDAK disimpan (bulannya tidak boleh ditebak), tetapi
-    // dilaporkan. Sel nyasar tunggal (satu isian di baris tanpa nama)
-    // ikut dilaporkan, ditandai terpisah.
+    // Bulan kosong: TIDAK disimpan (bulannya tidak boleh ditebak). Yang
+    // dilaporkan hanya baris yang memuat sel siswa terisi, karena hanya
+    // itu yang nilainya "terbuang". Baris yang cuma bernama (daftar rencana
+    // materi) tidak melaporkan apa pun. Sel nyasar tunggal (satu isian di
+    // baris tanpa nama) ditandai terpisah.
     if (!bulan) {
-      if (terisi > 0 || nama) {
+      if (terisi > 0) {
         laporan.tanpaBulan.push({
           baris: barisSheet, nama: namaMateri, jumlahNilai: jumlahAngka,
           nyasar: !nama && terisi === 1,

@@ -243,6 +243,25 @@ console.log('\n--- A. baris tanpa nama, tanpa bulan, nyasar, bulan aneh ---');
     r.laporan.tanpaBulan.some((x) => x.baris === 9 && x.nyasar === false && x.nama === 'Bernama tanpa bulan' && x.jumlahNilai === 2));
   periksa('sel nyasar tunggal dilaporkan dan ditandai nyasar',
     r.laporan.tanpaBulan.some((x) => x.baris === 10 && x.nyasar === true));
+  /* R-F2-1: tiga keadaan baris tanpa Bulan. */
+  const tanpaBulan3 = baca(ctx, sheetMapel({
+    nis,
+    baris: [
+      { bulan: '', materi: 'Hanya rencana materi', sel: ['', ''] },        // baris 7: bernama, tanpa sel terisi
+      { bulan: '', materi: '', sel: [88, ''] },                            // baris 8: satu sel, tanpa nama
+      { bulan: '', materi: 'Bernama', sel: [88, ''] },                     // baris 9: satu sel, bernama
+      { bulan: '', materi: '', sel: [88, 90] },                            // baris 10: dua sel, tanpa nama
+    ],
+  }));
+  const lapor = (n) => tanpaBulan3.laporan.tanpaBulan.find((x) => x.baris === n);
+  periksa('R-F2-1: baris tanpa Bulan, bernama, tanpa sel siswa terisi -> tidak dilaporkan sama sekali',
+    lapor(7) === undefined);
+  periksa('R-F2-1: tepat satu sel terisi dan tanpa nama -> nyasar', lapor(8) && lapor(8).nyasar === true);
+  periksa('R-F2-1: satu sel terisi tetapi bernama, dan dua sel tanpa nama -> tanpaBulan (bukan nyasar)',
+    lapor(9) && lapor(9).nyasar === false && lapor(10) && lapor(10).nyasar === false);
+  periksa('R-F2-1: tidak ada yang tersimpan dari keempat baris tanpa Bulan', tanpaBulan3.baris.length === 0);
+  periksa('R-F2-1: hanya tiga yang dilaporkan (baris 8, 9, 10)', tanpaBulan3.laporan.tanpaBulan.length === 3);
+
   periksa('baris kosong total tidak dilaporkan apa pun',
     !r.laporan.tanpaBulan.some((x) => x.baris === 15) && adaBaris(15).length === 0);
   periksa('bulan tak dikenal tidak tersimpan, dilaporkan dengan tulisannya',
