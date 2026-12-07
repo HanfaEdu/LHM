@@ -768,7 +768,7 @@ try {
 
         bagian = await pilihSiswa(page, peran, NIS_M.elvira);
         teks = await bagian.innerText();
-        periksa(`${awal}: Elvira (tanpa data materi): tidak ada kartu sama sekali`, !teks.includes('Catatan Materi') && (await page.locator('[class*="catatanMateri"]').count()) === 0);
+        periksa(`${awal}: Elvira (tanpa data materi): tidak ada kartu sama sekali`, !/catatan\s*materi/i.test(teks) && (await page.locator('[class*="catatanMateri"]').count()) === 0);
 
         bagian = await pilihSiswa(page, peran, NIS_M.faiz);
         teks = await bagian.innerText();
@@ -811,7 +811,7 @@ try {
           kartu: await page.locator('[class*="catatanMateri"], [class*="catatanMapel"], [class*="rincianMateri"]').count(),
           salah,
         };
-        periksa(`G2 ${label} [${mode}]: kartu Catatan Materi tidak ada`, !teksSemua.includes('Catatan Materi') && potret[mode].kartu === 0);
+        periksa(`G2 ${label} [${mode}]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")`, !/catatan\s*materi/i.test(teksSemua) && potret[mode].kartu === 0);
         periksa(`G2 ${label} [${mode}]: alasan tidak berubah (hanya "MTK 78 (target 90)")`,
           potret[mode].tindak.includes('MTK 78 (target 90)') && !potret[mode].tindak.includes('materi'));
         periksa(`G2 ${label} [${mode}]: tidak ada pesan galat untuk pengguna`,
