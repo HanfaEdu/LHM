@@ -12,6 +12,10 @@
  *   D. Kertas: kartu baru tercetak di laporan bulanan, tidak di laporan
  *      siswa, dan titik status tidak dibuang peramban.
  *   E. Fon dimuat dari domain sendiri (next/font), bukan Google Fonts.
+ *   G. Catatan Materi (Fase 3): fungsi murni lib/tampil-catatan-materi.js,
+ *      kartu di Telusur Satu Siswa, alasan materi di Perlu Pendampingan,
+ *      syarat tampil, tabel belum ada / galat / [] = halaman identik,
+ *      muat malas, pembacaan > 1.000 baris, ponsel 390 dan desktop 1280.
  *
  * Supabase digantikan tanggapan tiruan; tidak ada permintaan yang keluar.
  */
@@ -20,6 +24,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { KELAS_ID, NIS as NIS_M, NAMA_PANJANG, barisMateriDasar, beriId, rataBulanan } from './fixture-catatan-materi.mjs';
 
 /* Playwright bukan kebergantungan proyek ini -- ia hanya alat uji, dan
    memasukkannya ke package.json akan menyeret unduhan peramban ke tiap
@@ -139,6 +144,33 @@ function periksa(nama, syarat, keterangan = '') {
   console.log(`${syarat ? 'OK   ' : 'GAGAL'} ${nama}${keterangan ? ` — ${keterangan}` : ''}`);
 }
 
+/* Tiruan tabel nilai_materi. Mode (globalThis.__modeMateri):
+     'kosong'  -> []                      (tabel ada, belum terisi)
+     'galat'   -> 404 "relation ... does not exist" (migrasi 010 belum jalan)
+     'putus'   -> koneksi diputus
+     'data'    -> globalThis.__dataMateri, ditapis eq.* dan offset/limit seperti PostgREST
+   Setiap permintaan dicatat di globalThis.__logMateri untuk uji muat-malas. */
+globalThis.__logMateri = [];
+async function jawabMateri(rute, url) {
+  const q = url.searchParams;
+  globalThis.__logMateri.push(Object.fromEntries(q.entries()));
+  const mode = globalThis.__modeMateri || 'kosong';
+  if (mode === 'putus') { await rute.abort(); return; }
+  if (mode === 'galat') {
+    await rute.fulfill({ status: 404, contentType: 'application/json',
+      body: JSON.stringify({ code: '42P01', message: 'relation "public.nilai_materi" does not exist' }) });
+    return;
+  }
+  let data = mode === 'data' ? (globalThis.__dataMateri || []) : [];
+  for (const [k, v] of q.entries()) {
+    if (v.startsWith('eq.')) data = data.filter((r) => String(r[k]) === v.slice(3));
+  }
+  const dari = Number(q.get('offset') || 0);
+  const batas = q.get('limit') ? Number(q.get('limit')) : data.length;
+  await rute.fulfill({ status: 200, contentType: 'application/json',
+    headers: { 'content-range': '0-99/*' }, body: JSON.stringify(data.slice(dari, dari + batas)) });
+}
+
 async function siapkanHalaman(konteks, peran) {
   const page = await konteks.newPage();
 
@@ -147,6 +179,7 @@ async function siapkanHalaman(konteks, peran) {
   await page.route('**/*.supabase.co/**', async (rute) => {
     const url = new URL(rute.request().url());
     const tabel = url.pathname.split('/').pop();
+    if (tabel === 'nilai_materi') { await jawabMateri(rute, url); return; }
     let isi = TABEL[tabel];
     if (tabel === 'users_access') isi = { ...TABEL.users_access, role: peran };
     if (isi === undefined) isi = [];
@@ -194,7 +227,14 @@ import {
   tingkatKetuntasan,
   trenKetuntasan,
   mapelUntuk,
+  peringatanDini,
 } from '../lib/statistik.js';
+import {
+  KARTU_KOSONG,
+  alasanDenganMateri,
+  bulanKartuMateri,
+  susunKartuMateri,
+} from '../lib/tampil-catatan-materi.js';
 
 /* ================================================================ A */
 console.log('\n--- A. fungsi murni ---');
@@ -541,6 +581,339 @@ try {
     periksa('judul memakai Outfit dari next/font dan fonnya termuat', /__Outfit/.test(info.judul) && info.dimuat.some((f) => /Outfit/.test(f)), info.judul.slice(0, 50));
     periksa('isi memakai Inter dari next/font dan fonnya termuat', /__Inter/.test(info.isi) && info.dimuat.some((f) => /Inter/.test(f)), info.isi.slice(0, 50));
     await konteks.close();
+  }
+
+  console.log('\n--- G. Catatan Materi (Fase 3) ---');
+  {
+    const BULAN12 = ['Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni'];
+    const bulananDari = (nis) => BULAN12.map((b) => ({
+      bulan: b,
+      ...(['Juli', 'Agustus', 'September'].includes(b) ? rataBulanan(nis, b) : { rata_b_indo: null, rata_mtk: null, rata_ipa: null }),
+    }));
+    const SD = mapelUntuk('SD');
+    const materiDasar = beriId(barisMateriDasar());
+    const milik = (nis) => materiDasar.filter((r) => r.nis === nis);
+    const dasar = (nis, extra = {}) => ({ baris: milik(nis), bulanan: bulananDari(nis), mapel: SD, bulan: 'Juli', target: 90, pembaca: 'guru', namaPanggilan: 'Anak', ...extra });
+
+    console.log('  G1. fungsi murni lib/tampil-catatan-materi.js');
+    {
+      const bilal = susunKartuMateri(dasar(NIS_M.bilal));
+      const mtk = bilal.perMapel.find((m) => m.kunci === 'rata_mtk');
+      periksa('G1 guru: kartu Bilal ada dan memuat Matematika berkalimat',
+        bilal.adaData && mtk && mtk.kalimat.includes('Pecahan (55, sangat kurang)') && mtk.kalimat.includes('Desimal (70, cukup)'), mtk?.kalimat);
+      const ortu = susunKartuMateri(dasar(NIS_M.bilal, { pembaca: 'ortu', namaPanggilan: 'Bilal' }));
+      const kalimatOrtu = ortu.perMapel.map((m) => m.kalimat).join(' ');
+      periksa('G1 ortu: tidak pernah ada "sangat kurang", angka materinya tetap ada',
+        ortu.adaData && !/sangat kurang/i.test(JSON.stringify(ortu)) && kalimatOrtu.includes('Pecahan (55)'), kalimatOrtu);
+
+      const ghina = susunKartuMateri(dasar(NIS_M.ghina, { bulan: 'Agustus' }));
+      periksa('G1 materi ada tetapi rata-rata mapel itu kosong -> mapel itu tidak ada, mapel lain tetap',
+        ghina.adaData && ghina.perMapel.map((m) => m.kunci).join() === 'rata_mtk', ghina.perMapel.map((m) => m.kunci).join());
+      const tanpaRata = susunKartuMateri({ ...dasar(NIS_M.ghina, { bulan: 'Agustus' }), bulanan: bulananDari(NIS_M.ghina).map((b) => (b.bulan === 'Agustus' ? { ...b, rata_mtk: null } : b)) });
+      periksa('G1 semua rata-rata bulan itu kosong -> KOSONG (kartu tidak dirender)', tanpaRata === KARTU_KOSONG || (!tanpaRata.adaData && tanpaRata.perMapel.length === 0));
+      periksa('G1 rata-rata bulanan 0 (angka sah) dianggap terisi',
+        susunKartuMateri({ ...dasar(NIS_M.ghina), bulanan: bulananDari(NIS_M.ghina).map((b) => (b.bulan === 'Juli' ? { ...b, rata_b_indo: 0, rata_mtk: 0, rata_ipa: 0 } : b)) }).adaData === true);
+      periksa('G1 bulan tanpa baris rata-rata sama sekali -> KOSONG', !susunKartuMateri(dasar(NIS_M.bilal, { bulan: 'Maret' })).adaData);
+
+      periksa('G1 baris undefined/null/[] -> KOSONG, tanpa lemparan',
+        [undefined, null, []].every((b) => !susunKartuMateri({ ...dasar(NIS_M.bilal), baris: b }).adaData) && !susunKartuMateri().adaData);
+      periksa('G1 jenjang PG (mapel poin) -> KOSONG tanpa kasus khusus PG',
+        !susunKartuMateri({ ...dasar(NIS_M.bilal), mapel: mapelUntuk('PG') }).adaData);
+
+      const faizGuru = susunKartuMateri(dasar(NIS_M.faiz));
+      periksa('G1 guru: B. Indonesia seluruhnya tanpa nama -> tanpa kalimat, catatan tetap dibawa',
+        faizGuru.perMapel.find((m) => m.kunci === 'rata_b_indo')?.kalimat === null &&
+        faizGuru.perMapel.find((m) => m.kunci === 'rata_b_indo')?.catatan.some((c) => c.includes('belum diberi nama materi')));
+      const faizOrtu = susunKartuMateri(dasar(NIS_M.faiz, { pembaca: 'ortu', namaPanggilan: 'Faiz' }));
+      periksa('G1 ortu: mapel tanpa nama hilang, tak ada catatan guru, MTK tetap',
+        faizOrtu.perMapel.map((m) => m.kunci).join() === 'rata_mtk' && !/belum diberi nama/.test(JSON.stringify(faizOrtu)));
+      const hanyaTanpaNama = susunKartuMateri({ ...dasar(NIS_M.faiz), baris: milik(NIS_M.faiz).filter((r) => r.mapel === 'b_indo') });
+      periksa('G1 guru: bila SATU-SATUNYA mapel tanpa nama -> kartu tidak dirender', !hanyaTanpaNama.adaData);
+
+      const opsi = bulanKartuMateri({ ...dasar(NIS_M.ghina), baris: milik(NIS_M.ghina) });
+      periksa('G1 pilihan bulan: hanya bulan yang menghasilkan kartu, urut tahun ajaran, bawaan = terakhir',
+        opsi.join() === 'Juli,Agustus', opsi.join());
+      periksa('G1 pilihan bulan kosong bila tak ada data', bulanKartuMateri({ ...dasar(NIS_M.elvira) }).length === 0);
+
+      const perluAsli = peringatanDini(
+        [{ nis: NIS_M.bilal, rata_b_indo: 93, rata_mtk: 78, rata_ipa: 95, capaian_tahfidz: 3, target_tahfidz: 5 }], 90, SD);
+      const perluBaru = alasanDenganMateri(perluAsli, materiDasar, SD, 'Juli', 90);
+      periksa('G1 alasan: "MTK 78 (target 90)" ditambah " · materi: Pecahan, Desimal"; Tahfidz tidak berubah',
+        perluBaru[0].alasan[0] === 'MTK 78 (target 90) · materi: Pecahan, Desimal' && perluBaru[0].alasan[1] === perluAsli[0].alasan[1],
+        JSON.stringify(perluBaru[0].alasan));
+      periksa('G1 alasan: data materi [] / null / undefined -> daftar PERSIS sama (identik)',
+        [[], null, undefined].every((m) => alasanDenganMateri(perluAsli, m, SD, 'Juli', 90) === perluAsli));
+      periksa('G1 alasan: siswa tanpa materi tidak berubah', alasanDenganMateri(perluAsli, materiDasar.filter((r) => r.nis !== NIS_M.bilal), SD, 'Juli', 90)[0].alasan.join() === perluAsli[0].alasan.join());
+      const perluDanish = alasanDenganMateri(
+        peringatanDini([{ nis: NIS_M.danish, rata_b_indo: 95, rata_mtk: 72, rata_ipa: 95 }], 90, SD), materiDasar, SD, 'Juli', 90);
+      periksa('G1 alasan: > 3 nama -> hanya jumlah, tidak sebagian', perluDanish[0].alasan[0] === 'MTK 72 (target 90) · 8 materi belum sangat baik', perluDanish[0].alasan[0]);
+      const perluAmbilCukup = alasanDenganMateri(
+        peringatanDini([{ nis: NIS_M.aisyah, rata_b_indo: 89, rata_mtk: 95, rata_ipa: 95 }], 90, SD), materiDasar, SD, 'Juli', 90);
+      periksa('G1 alasan: alasanMateri null (semua materi sangat baik) -> alasan tidak berubah',
+        perluAmbilCukup[0].alasan[0] === 'B. Indo 89 (target 90)', perluAmbilCukup[0].alasan[0]);
+    }
+
+    /* ---- Data browser ---- */
+    nilai.length = 0;
+    siswa.forEach((s, i) => {
+      BULAN.forEach((bulan, b) => {
+        nilai.push({
+          id: nilai.length + 1, nis: s.nis, kelas_id: KELAS_ID, bulan, urutan_bulan: b + 1,
+          ...rataBulanan(s.nis, bulan),
+          target_tahfidz: 4 + b, capaian_tahfidz: 4 + b + (i % 3), target_tahsin: 3 + b, capaian_tahsin: 3 + b + (i % 4),
+        });
+      });
+    });
+    globalThis.__dataMateri = materiDasar;
+
+    const pilihBulan = async (page, bulan) => {
+      const sel = page.locator('[class*="barisPenyaring"] select').filter({ has: page.locator('option', { hasText: 'Juli' }) }).first();
+      await sel.selectOption(bulan);
+      await page.waitForTimeout(700);
+    };
+    const bukaDasbor = async (konteks, peran, jalur, bulan = 'Juli') => {
+      globalThis.__logMateri.length = 0;
+      const page = await siapkanHalaman(konteks, peran);
+      const salah = [];
+      page.on('pageerror', (e) => salah.push(String(e).slice(0, 160)));
+      await page.goto(`${ASAL}${jalur}`, { waitUntil: 'networkidle' });
+      await page.waitForTimeout(1200);
+      return { page, salah };
+    };
+    const fokusKelas = async (page, peran) => {
+      if (peran === 'kepala_sekolah') {
+        await page.locator('table button').first().click();
+        await page.waitForTimeout(500);
+      }
+    };
+    const pilihSiswa = async (page, peran, nis) => {
+      const bagian = page.locator('section[class*="bagianTelusur"]');
+      if (peran === 'kepala_sekolah') {
+        await bagian.locator('select').first().selectOption(String(KELAS_ID));
+        await page.waitForTimeout(300);
+      }
+      const sel = bagian.locator('select').filter({ has: page.locator('option', { hasText: 'pilih siswa' }) }).first();
+      await sel.selectOption(nis);
+      await page.waitForTimeout(800);
+      return bagian;
+    };
+    const tindak = (page) => page.locator('section[class*="kartuTindak"]');
+
+    for (const lebar of [390, 1280]) {
+      for (const [peran, jalur, label] of HALAMAN_UJI) {
+        const awal = `G ${label} (${lebar}px)`;
+        const konteks = await peramban.newContext({ viewport: { width: lebar, height: 900 } });
+        globalThis.__modeMateri = 'data';
+        const { page, salah } = await bukaDasbor(konteks, peran, jalur);
+        await fokusKelas(page, peran);
+        await pilihBulan(page, 'Juli');
+
+        /* Perlu Pendampingan */
+        const teksTindak = await tindak(page).innerText();
+        periksa(`${awal}: Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal"`,
+          teksTindak.includes('MTK 78 (target 90) · materi: Pecahan, Desimal'), teksTindak.replace(/\n+/g, ' | ').slice(0, 300));
+        periksa(`${awal}: Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah`,
+          teksTindak.includes('MTK 72 (target 90) · 8 materi belum sangat baik'));
+        periksa(`${awal}: Perlu Pendampingan Citra: golongan baik tetap disebut`,
+          teksTindak.includes('MTK 86 (target 90) · materi: Penjumlahan, Pengurangan'));
+        const luapTindak = await tindak(page).evaluate((el) => [...el.querySelectorAll('li')].filter((li) => li.scrollWidth > li.clientWidth + 1).length);
+        periksa(`${awal}: baris Perlu Pendampingan tidak meluber`, luapTindak === 0, `${luapTindak} baris`);
+
+        /* Telusur: tiap peran siswa */
+        let bagian = await pilihSiswa(page, peran, NIS_M.bilal);
+        let teks = await bagian.innerText();
+        periksa(`${awal}: Telusur Bilal memuat kartu "Catatan Materi · Juli"`, teks.includes('Catatan Materi · Juli'));
+        periksa(`${awal}: bahasa guru apa adanya (sangat kurang disebut, dengan angkanya)`,
+          teks.includes('Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang)') && teks.includes('Desimal (70, cukup)'), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 400).replace(/\n+/g, ' | '));
+        periksa(`${awal}: B. Indonesia Bilal bersih ("seluruh materi (2 dari 2) sudah sangat baik")`, teks.includes('B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik.'));
+        const urutan = await bagian.evaluate((el) => {
+          const h = [...el.querySelectorAll('h3')].map((x) => x.textContent.trim());
+          return { akademik: h.findIndex((t) => t.startsWith('Capaian Akademik')), materi: h.findIndex((t) => t.startsWith('Catatan Materi')), rincian: h.findIndex((t) => t.startsWith('Rincian Bulanan')) };
+        });
+        periksa(`${awal}: kartu tepat di bawah grafik Capaian Akademik, di atas Rincian Bulanan`,
+          urutan.akademik >= 0 && urutan.materi === urutan.akademik + 1 && urutan.rincian > urutan.materi, JSON.stringify(urutan));
+
+        bagian = await pilihSiswa(page, peran, NIS_M.aisyah);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Aisyah (bersih): seluruh materi sangat baik, tanpa daftar`,
+          teks.includes('B. Indonesia: seluruh materi (3 dari 3) sudah sangat baik.') && (await bagian.locator('details[class*="rincianMateri"]').count()) === 0);
+
+        bagian = await pilihSiswa(page, peran, NIS_M.citra);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Citra (izin): kalimat izin guru`, /belum mengikuti 2 materi karena izin: Membaca nyaring dan Menulis surat/i.test(teks), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 400).replace(/\n+/g, ' | '));
+
+        bagian = await pilihSiswa(page, peran, NIS_M.danish);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Danish (> 3 lemah): hanya jumlah di kalimat`, teks.includes('perlu pendampingan pada 4 dari 10 materi'));
+        const lipat = bagian.locator('details[class*="rincianMateri"]');
+        periksa(`${awal}: daftar lengkap dalam <details> TERTUTUP "Lihat daftar"`,
+          (await lipat.count()) >= 1 && (await lipat.first().evaluate((d) => !d.open)) && (await lipat.first().locator('summary').innerText()).includes('Lihat daftar'));
+        periksa(`${awal}: nama panjang tidak tampak sebelum lipatan dibuka`, !teks.includes('belah ketupat'));
+        await lipat.first().locator('summary').click();
+        await page.waitForTimeout(200);
+        const teksTerbuka = await bagian.innerText();
+        periksa(`${awal}: lipatan dibuka -> daftar lengkap (4 butir, nama panjang utuh)`,
+          teksTerbuka.includes(NAMA_PANJANG) && teksTerbuka.includes('Perlu pendampingan'));
+        const luap = await page.evaluate(() => {
+          const kartu = document.querySelector('[class*="catatanMateri"]');
+          const batas = kartu.getBoundingClientRect().right;
+          const dalam = [...kartu.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > batas + 1).length;
+          return { halaman: document.documentElement.scrollWidth - window.innerWidth, dalam, kartuMeluber: kartu.scrollWidth - kartu.clientWidth };
+        });
+        periksa(`${awal}: tidak ada teks meluber (halaman, kartu, dan butir)`, luap.halaman <= 0 && luap.dalam === 0 && luap.kartuMeluber <= 0, JSON.stringify(luap));
+        if (process.env.SIMPAN_GAMBAR) {
+          await bagian.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/materi-${peran}-${lebar}.png`, fullPage: false });
+        }
+
+        bagian = await pilihSiswa(page, peran, NIS_M.elvira);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Elvira (tanpa data materi): tidak ada kartu sama sekali`, !teks.includes('Catatan Materi') && (await page.locator('[class*="catatanMateri"]').count()) === 0);
+
+        bagian = await pilihSiswa(page, peran, NIS_M.faiz);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru`,
+          !teks.includes('B. Indonesia: seluruh') && teks.includes('B. Indonesia: 3 penilaian belum diberi nama materi.') && teks.includes('Matematika: '), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 400).replace(/\n+/g, ' | '));
+        periksa(`${awal}: grafik Capaian Akademik tetap tergambar`, (await bagian.locator('.recharts-wrapper').count()) >= 1);
+
+        bagian = await pilihSiswa(page, peran, NIS_M.ghina);
+        teks = await bagian.innerText();
+        periksa(`${awal}: Ghina Juli: B. Indonesia dan Matematika`, teks.includes('B. Indonesia: seluruh materi (2 dari 2)') && teks.includes('Matematika: seluruh materi (2 dari 2)'));
+        await pilihBulan(page, 'Agustus');
+        teks = await bagian.innerText();
+        periksa(`${awal}: Ghina Agustus: rata-rata B. Indonesia kosong -> kartu B. Indonesia tidak muncul, Matematika tetap`,
+          teks.includes('Catatan Materi · Agustus') && teks.includes('Matematika: perlu pendampingan pada Pecahan (72, cukup)') && !/B\. Indonesia: (perlu|seluruh|dapat)/.test(teks.slice(teks.indexOf('Catatan Materi'))), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 300).replace(/\n+/g, ' | '));
+        await pilihBulan(page, 'September');
+        teks = await bagian.innerText();
+        periksa(`${awal}: bulan tanpa baris materi (September) -> kartu hilang`, !teks.includes('Catatan Materi'));
+
+        periksa(`${awal}: tidak ada galat halaman`, salah.length === 0, salah.join(' | '));
+        await page.close();
+        await konteks.close();
+      }
+    }
+
+    console.log('  G2. tabel belum ada / galat / [] -> halaman identik, tanpa pesan galat');
+    for (const [peran, jalur, label] of HALAMAN_UJI) {
+      const potret = {};
+      for (const mode of ['kosong', 'galat', 'putus']) {
+        const konteks = await peramban.newContext({ viewport: { width: 390, height: 900 } });
+        globalThis.__modeMateri = mode;
+        const { page, salah } = await bukaDasbor(konteks, peran, jalur);
+        await fokusKelas(page, peran);
+        await pilihBulan(page, 'Juli');
+        const bagian = await pilihSiswa(page, peran, NIS_M.bilal);
+        const teksSemua = await page.locator('body').innerText();
+        potret[mode] = {
+          teks: teksSemua,
+          elemen: await page.evaluate(() => document.querySelectorAll('body *:not(svg *)').length),
+          tindak: await tindak(page).innerText(),
+          kartu: await page.locator('[class*="catatanMateri"], [class*="catatanMapel"], [class*="rincianMateri"]').count(),
+          salah,
+        };
+        periksa(`G2 ${label} [${mode}]: kartu Catatan Materi tidak ada`, !teksSemua.includes('Catatan Materi') && potret[mode].kartu === 0);
+        periksa(`G2 ${label} [${mode}]: alasan tidak berubah (hanya "MTK 78 (target 90)")`,
+          potret[mode].tindak.includes('MTK 78 (target 90)') && !potret[mode].tindak.includes('materi'));
+        periksa(`G2 ${label} [${mode}]: tidak ada pesan galat untuk pengguna`,
+          !/galat|gagal memuat|error|relation|nilai_materi|42P01|tidak dapat/i.test(teksSemua.replace(/Coba lagi/g, '')), teksSemua.match(/galat|gagal memuat|error|relation|nilai_materi|42P01|tidak dapat/i)?.[0]);
+        periksa(`G2 ${label} [${mode}]: tidak ada galat halaman`, salah.length === 0, salah.join(' | '));
+        await page.close();
+        await konteks.close();
+      }
+      periksa(`G2 ${label}: halaman IDENTIK antara [] / tabel belum ada / koneksi putus (teks dan jumlah elemen)`,
+        potret.kosong.teks === potret.galat.teks && potret.kosong.teks === potret.putus.teks &&
+        potret.kosong.elemen === potret.galat.elemen && potret.kosong.elemen === potret.putus.elemen,
+        `${potret.kosong.elemen}/${potret.galat.elemen}/${potret.putus.elemen} elemen`);
+    }
+
+    console.log('  G3. dimuat malas (hanya kelas, bulan, dan siswa yang dibuka)');
+    for (const [peran, jalur, label] of HALAMAN_UJI) {
+      const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+      globalThis.__modeMateri = 'data';
+      const { page } = await bukaDasbor(konteks, peran, jalur);
+      const sebelumFokus = globalThis.__logMateri.length;
+      if (peran === 'kepala_sekolah') {
+        periksa(`G3 ${label}: sebelum satu kelas dibuka, TIDAK ada permintaan materi (bukan semua kelas)`, sebelumFokus === 0, `${sebelumFokus} permintaan`);
+        await fokusKelas(page, peran);
+      }
+      await pilihBulan(page, 'Juli');
+      /* Bulan bawaan halaman (yang sedang dibuka sebelum dipilih) ikut
+         dimuat; yang penting setiap permintaan ditapis SATU kelas dan SATU
+         bulan, dan bulan yang dipilih ada di antaranya. */
+      const kelas = globalThis.__logMateri.filter((q) => q.bulan);
+      periksa(`G3 ${label}: materi kelas diminta ditapis kelas_id dan satu bulan`,
+        kelas.length >= 1 && kelas.some((q) => q.bulan === 'eq.Juli') &&
+        kelas.every((q) => q.kelas_id === `eq.${KELAS_ID}` && /^eq\.[A-Za-z]+$/.test(q.bulan)), JSON.stringify(kelas.slice(0, 3)));
+      periksa(`G3 ${label}: belum ada permintaan per siswa sebelum siswanya dibuka`, globalThis.__logMateri.every((q) => !q.nis));
+      await pilihSiswa(page, peran, NIS_M.bilal);
+      const siswaReq = globalThis.__logMateri.filter((q) => q.nis);
+      periksa(`G3 ${label}: materi siswa diminta ditapis kelas_id dan nis siswa itu saja`,
+        siswaReq.length === 1 && siswaReq[0].kelas_id === `eq.${KELAS_ID}` && siswaReq[0].nis === `eq.${NIS_M.bilal}`, JSON.stringify(siswaReq));
+      periksa(`G3 ${label}: setiap permintaan berurutan .order(id) dengan halaman 1.000 (ambilSemua)`,
+        globalThis.__logMateri.every((q) => q.order === 'id.asc' && q.limit === '1000' && q.offset === '0'), JSON.stringify(globalThis.__logMateri[0]));
+      const jumlahSebelum = globalThis.__logMateri.length;
+      await pilihBulan(page, 'Agustus');
+      const bulanBaru = globalThis.__logMateri.slice(jumlahSebelum);
+      periksa(`G3 ${label}: ganti bulan -> memuat materi bulan itu saja`, bulanBaru.length === 1 && bulanBaru[0].bulan === 'eq.Agustus', JSON.stringify(bulanBaru));
+      await page.close();
+      await konteks.close();
+    }
+
+    console.log('  G4. kelas dengan > 1.000 baris materi terbaca utuh');
+    {
+      const pengisi = (nis, mapel, bulan, jumlah, mulai) => Array.from({ length: jumlah }, (_, i) => ({
+        nis, kelas_id: KELAS_ID, mapel, baris_sheet: mulai + i, bulan, urutan_bulan: 2, tanggal: 1,
+        nama_materi: `Pengisi ${nis}-${i}`, nilai: 95, status: null,
+      }));
+      /* Baris yang menentukan sengaja diletakkan SESUDAH 1.100 baris
+         pengisi: bila hanya halaman pertama (1.000 baris) yang terbaca,
+         Danish tidak punya alasan materi dan kartunya tidak ada. */
+      globalThis.__dataMateri = beriId([
+        ...pengisi(NIS_M.danish, 'mtk', 'Agustus', 1100, 100),
+        ...pengisi('SDYFK-290', 'ipa', 'Juli', 1100, 100),
+        ...barisMateriDasar(),
+      ]);
+      for (const [peran, jalur, label] of HALAMAN_UJI) {
+        const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+        globalThis.__modeMateri = 'data';
+        const { page } = await bukaDasbor(konteks, peran, jalur);
+        await fokusKelas(page, peran);
+        await pilihBulan(page, 'Juli');
+        const teksTindak = await tindak(page).innerText();
+        periksa(`G4 ${label}: Perlu Pendampingan membaca halaman kedua (Danish: 8 materi)`, teksTindak.includes('MTK 72 (target 90) · 8 materi belum sangat baik'));
+        const offsetKelas = globalThis.__logMateri.filter((q) => q.bulan === 'eq.Juli').map((q) => q.offset);
+        periksa(`G4 ${label}: materi kelas dibaca dua halaman (offset 0 lalu 1000)`, offsetKelas.join() === '0,1000', offsetKelas.join());
+        const bagian = await pilihSiswa(page, peran, NIS_M.danish);
+        const teks = await bagian.innerText();
+        periksa(`G4 ${label}: Telusur Danish membaca >1.000 baris (kartu utuh dari halaman kedua)`, teks.includes('perlu pendampingan pada 4 dari 10 materi'));
+        const offsetSiswa = globalThis.__logMateri.filter((q) => q.nis).map((q) => q.offset);
+        periksa(`G4 ${label}: materi siswa dibaca dua halaman`, offsetSiswa.join() === '0,1000', offsetSiswa.join());
+        await page.close();
+        await konteks.close();
+      }
+      globalThis.__dataMateri = materiDasar;
+    }
+
+    console.log('  G5. Playgroup: tidak memuat dan tidak menampilkan materi');
+    {
+      TABEL.sekolah[0].jenjang = 'PG';
+      for (const [peran, jalur, label] of HALAMAN_UJI) {
+        const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+        globalThis.__modeMateri = 'data';
+        const { page } = await bukaDasbor(konteks, peran, jalur);
+        await fokusKelas(page, peran);
+        const sel = page.locator('section[class*="bagianTelusur"] select').filter({ has: page.locator('option', { hasText: 'pilih siswa' }) }).first();
+        if (peran === 'kepala_sekolah') await page.locator('section[class*="bagianTelusur"] select').first().selectOption(String(KELAS_ID));
+        await sel.selectOption(NIS_M.bilal);
+        await page.waitForTimeout(800);
+        periksa(`G5 PG ${label}: tidak ada kartu Catatan Materi`, !(await page.locator('body').innerText()).includes('Catatan Materi'));
+        periksa(`G5 PG ${label}: tidak ada permintaan nilai_materi sama sekali`, globalThis.__logMateri.length === 0, `${globalThis.__logMateri.length} permintaan`);
+        await page.close();
+        await konteks.close();
+      }
+      TABEL.sekolah[0].jenjang = 'SD';
+    }
+    globalThis.__modeMateri = 'kosong';
   }
 } finally {
   await peramban.close();

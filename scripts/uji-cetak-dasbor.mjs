@@ -19,6 +19,10 @@
  *      Siswa" sama sekali; tombol "Cetak Laporan Siswa" mencetak HANYA
  *      bagian itu, untuk siswa yang sedang dipilih.
  *
+ *   6. Catatan Materi (Fase 3): kartu di Telusur ikut sasaran cetak 'siswa'
+ *      dan TIDAK ikut laporan bulanan; lipatan "Lihat daftar" tidak
+ *      tercetak; tidak ada lembar kosong; grafik tercetak tidak rusak.
+ *
  * Supabase tidak dihubungi sama sekali: seluruh permintaannya dicegat dan
  * dijawab data contoh, dan sesi login dipalsukan lewat localStorage. Jadi
  * berkas ini aman dijalankan siapa pun tanpa kunci apa pun.
@@ -28,6 +32,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { NIS as NIS_M, NAMA_PANJANG, barisMateriDasar, beriId } from './fixture-catatan-materi.mjs';
 
 /* Playwright bukan kebergantungan proyek ini -- ia hanya alat uji, dan
    memasukkannya ke package.json akan menyeret unduhan peramban ke tiap
@@ -115,6 +120,8 @@ const TABEL = {
   }],
   penempatan: siswa.map((s) => ({ nis: s.nis, siswa: s })),
   nilai_bulanan: nilai,
+  // Catatan Materi (fixture sintetis); ditapis eq.* dan offset/limit di bawah.
+  nilai_materi: beriId(barisMateriDasar()),
 };
 
 /* ----------------------------------------------------------------
@@ -156,6 +163,15 @@ async function siapkanHalaman(konteks, peran) {
     const url = new URL(rute.request().url());
     const tabel = url.pathname.split('/').pop();
     let isi = TABEL[tabel];
+    if (tabel === 'nilai_materi') {
+      // Seperti PostgREST: tapis eq.*, lalu potong offset/limit.
+      for (const [k, v] of url.searchParams.entries()) {
+        if (v.startsWith('eq.')) isi = isi.filter((r) => String(r[k]) === v.slice(3));
+      }
+      const dari = Number(url.searchParams.get('offset') || 0);
+      const batas = Number(url.searchParams.get('limit') || isi.length);
+      isi = isi.slice(dari, dari + batas);
+    }
     if (tabel === 'users_access') isi = { ...TABEL.users_access, role: peran };
     if (isi === undefined) isi = [];
     // maybeSingle()/single() meminta objek tunggal, bukan larik.
@@ -400,6 +416,43 @@ async function bukaDanPilihSiswa(konteks, peran, jalur) {
   return page;
 }
 
+/* Seperti bukaDanPilihSiswa, tetapi memilih bulan Juli (bulan berdata
+   materi di fixture) dan siswa tertentu: kartu Catatan Materi hanya
+   muncul pada bulan yang punya baris materi DAN rata-rata bulanan. */
+async function bukaMateri(konteks, peran, jalur, nis) {
+  const page = await siapkanHalaman(konteks, peran);
+  await page.goto(`${ASAL}${jalur}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await page.locator('[class*="barisPenyaring"] select')
+    .filter({ has: page.locator('option', { hasText: 'Juli' }) }).first().selectOption('Juli');
+  await page.waitForTimeout(700);
+  if (peran === 'kepala_sekolah') {
+    await page.locator('section').filter({ hasText: 'Rincian Per Kelas' })
+      .first().locator('select').first().selectOption('1');
+    await page.waitForTimeout(500);
+    const telusur = page.locator('section').filter({ hasText: 'Telusur Satu Siswa' }).first();
+    await telusur.locator('select').first().selectOption('1');
+    await page.waitForTimeout(400);
+  }
+  await page.getByLabel('Nama Siswa').selectOption(nis);
+  await page.waitForTimeout(900);
+  return page;
+}
+
+/* Jumlah kata PER HALAMAN berkas PDF (null bila poppler tidak terpasang):
+   lembar kosong baru akibat kartu baru akan tampak sebagai halaman
+   berkata sangat sedikit (kaki berulang saja). */
+function kataTiapHalaman(pdf) {
+  try {
+    const info = execFileSync('pdfinfo', [pdf], { encoding: 'utf8' });
+    const n = Number(/Pages:\s+(\d+)/.exec(info)?.[1]);
+    if (!n) return null;
+    return Array.from({ length: n }, (_, i) =>
+      execFileSync('pdftotext', ['-f', String(i + 1), '-l', String(i + 1), pdf, '-'], { encoding: 'utf8' })
+        .split(/\s+/).filter(Boolean).length);
+  } catch { return null; }
+}
+
 /* Bidang isi A4 = 210mm - 2x12mm = 186mm = 703px pada 96dpi. */
 const BATAS = 703;
 
@@ -520,6 +573,68 @@ try {
       periksa('judul laporan bulanan TIDAK tercetak', !h.teks.includes('Laporan Bulanan'));
       periksa('tabel rincian bulanan siswa tercetak', h.teks.includes('Rincian Bulanan'));
       console.log(`     PDF: ${h.pdf}`);
+      await page.close();
+    }
+
+    /* ============================================================
+       Skenario 3 -- Catatan Materi di laporan BULANAN
+       Kartu ada di layar, tetapi TIDAK ikut tercetak (ia di dalam
+       Telusur). Yang ikut hanya "· materi: ..." di Perlu Pendampingan.
+       ============================================================ */
+    console.log(`\n=== ${label} · Catatan Materi di cetak bulanan ===`);
+    {
+      const page = await bukaMateri(konteks, peran, jalur, NIS_M.danish);
+      const layar = await page.locator('body').innerText();
+      periksa('kartu "Catatan Materi · Juli" tampil di layar', layar.includes('Catatan Materi · Juli'));
+      const h = await ukurCetak(page, `${label}-materi-bulanan`);
+      periksa('kartu Catatan Materi TIDAK ikut laporan bulanan', !h.teks.includes('Catatan Materi'));
+      periksa('kalimat materi siswa TIDAK ikut laporan bulanan',
+        !h.teks.includes('perlu pendampingan pada 4 dari 10 materi') && !h.teks.includes('seluruh materi'));
+      periksa('daftar materi siswa (nama panjang) TIDAK ikut laporan bulanan', !h.teks.includes('belah ketupat'));
+      periksa('alasan materi di Perlu Pendampingan tercetak ("materi: Pecahan, Desimal")', h.teks.includes('materi: Pecahan, Desimal'));
+      periksaBersama(h);
+      const kata = kataTiapHalaman(h.pdf);
+      if (kata === null) console.log('DILEWATI  tidak ada lembar kosong — pdfinfo/pdftotext tidak terpasang');
+      else periksa('tidak ada lembar kosong baru (tiap halaman > 30 kata)', kata.every((k) => k > 30), kata.join(','));
+      await page.close();
+    }
+
+    /* ============================================================
+       Skenario 4 -- Catatan Materi di cetak SISWA
+       Kalimatnya tercetak; lipatan "Lihat daftar" tidak (mesin cetak
+       membuka semua <details>, jadi disembunyikan lewat CSS).
+       ============================================================ */
+    console.log(`\n=== ${label} · Catatan Materi di cetak siswa ===`);
+    {
+      const page = await bukaMateri(konteks, peran, jalur, NIS_M.danish);
+      await page.evaluate(() => {
+        window.__printDipanggil = false;
+        window.print = () => { window.__printDipanggil = true; };
+      });
+      await page.getByRole('button', { name: 'Cetak Laporan Siswa' }).click();
+      await page.waitForFunction(() => window.__printDipanggil === true, null, { timeout: 5000 });
+      const h = await ukurCetak(page, `${label}-materi-siswa`, false);
+      periksa('kartu "Catatan Materi · Juli" tercetak', h.teks.includes('Catatan Materi · Juli'));
+      periksa('kalimat guru tercetak ("perlu pendampingan pada 4 dari 10 materi")', h.teks.includes('perlu pendampingan pada 4 dari 10 materi'));
+      periksa('lipatan "Lihat daftar" TIDAK tercetak (tulisan dan isinya)',
+        !h.teks.includes('Lihat daftar') && !h.teks.includes('belah ketupat') && !h.teks.includes('Bangun ruang'));
+      const lipat = await page.evaluate(() => {
+        const d = document.querySelector('details[class*="rincianMateri"]');
+        return d ? { ada: true, terlihat: d.checkVisibility(), terbuka: d.open } : { ada: false };
+      });
+      periksa('lipatan ada di DOM tetapi tidak terlihat di kertas (disembunyikan CSS, bukan sekadar ditutup)',
+        lipat.ada && lipat.terlihat === false, JSON.stringify(lipat));
+      // Dibuka paksa: tetap tak terlihat, karena yang menyembunyikannya CSS.
+      const terbukaPaksa = await page.evaluate(() => {
+        const d = document.querySelector('details[class*="rincianMateri"]');
+        d.open = true;
+        return d.checkVisibility();
+      });
+      periksa('dibuka paksa pun lipatan tetap tak terlihat di kertas', terbukaPaksa === false);
+      periksaBersama(h);
+      const kata = kataTiapHalaman(h.pdf);
+      if (kata === null) console.log('DILEWATI  tidak ada lembar kosong — pdfinfo/pdftotext tidak terpasang');
+      else periksa('tidak ada lembar kosong baru (tiap halaman > 30 kata)', kata.every((k) => k > 30), kata.join(','));
       await page.close();
     }
   }

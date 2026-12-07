@@ -20,6 +20,8 @@ import { supabase } from '@/lib/supabase';
 import { BULAN_AJARAN } from '@/quran_mapping';
 import {
   muatDaftarKelas,
+  muatMateriKelas,
+  muatMateriSiswa,
   muatNilaiKelas,
   muatProfil,
   muatDaftarSekolah,
@@ -48,6 +50,7 @@ import { poinUntuk } from '@/lib/poin';
 import { tampilKelas } from '@/lib/kelas';
 import {
   BarisAngkaKunci,
+  CatatanMateriSiswa,
   CatatanTerbaik,
   GrafikKelasAkademik,
   GrafikKelasQuran,
@@ -63,6 +66,7 @@ import {
   SelPersen,
   TabelBulananSiswa,
   TabelDistribusi,
+  useMuatMalas,
   useUkuranGrafikDasbor,
   WARNA_MAPEL,
 } from '../komponen';
@@ -361,6 +365,21 @@ export default function DasborKepalaSekolah() {
     if (!kelasSiswa || !nisSiswa) return null;
     return susunBulananSiswa(dataKelas[kelasSiswa] || {}, nisSiswa);
   }, [dataKelas, kelasSiswa, nisSiswa]);
+
+  /* Catatan Materi dimuat MALAS dan hanya untuk jenjang bernilai 0-100:
+     materi satu siswa ketika ia dibuka di Telusur, dan materi SATU kelas
+     (yang sedang difokuskan) pada bulan terpilih untuk Perlu Pendampingan --
+     bukan seluruh kelas sekolah. Gagal memuat = [] dan halaman tidak
+     berubah (lib/data-dasbor.js). Dipanggil sebelum return dini di bawah. */
+  const materiSiswa = useMuatMalas(
+    adaSkor && kelasSiswa && nisSiswa ? `siswa|${kelasSiswa}|${nisSiswa}` : '',
+    () => muatMateriSiswa(kelasSiswa, nisSiswa)
+  );
+  const idKelasFokus = kelasFokus?.kelas?.id;
+  const materiKelas = useMuatMalas(
+    adaSkor && idKelasFokus && bulan && kelasFokus.jumlah > 0 ? `kelas|${idKelasFokus}|${bulan}` : '',
+    () => muatMateriKelas(idKelasFokus, bulan)
+  );
 
   if (galat) return <LayarGalat pesan={galat} />;
 
@@ -711,7 +730,12 @@ export default function DasborKepalaSekolah() {
 
             <section className={`${gaya.kartu} ${gaya.kartuTindak}`}>
               <h2 className={gaya.judulKartu}>Perlu Pendampingan</h2>
-              <PeringatanDini baris={kelasFokus.baris} target={kelasFokus.target} />
+              <PeringatanDini
+                baris={kelasFokus.baris}
+                target={kelasFokus.target}
+                materi={materiKelas}
+                bulan={bulan}
+              />
             </section>
           </>
         )}
@@ -775,6 +799,14 @@ export default function DasborKepalaSekolah() {
                 Capaian Akademik · {siswaTerpilih?.nama_lengkap}
               </h3>
               {adaSkor && <GrafikTahunanAkademik bulanan={bulananSiswa} target={targetSiswa} />}
+              {adaSkor && (
+                <CatatanMateriSiswa
+                  materi={materiSiswa}
+                  bulanan={bulananSiswa}
+                  bulan={bulan}
+                  target={targetSiswa}
+                />
+              )}
 
               <div className={gaya.tumpuk2} style={{ marginTop: '0.5rem' }}>
                 {poin.map((p) => (

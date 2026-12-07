@@ -17,7 +17,8 @@ import {
 import { BULAN_AJARAN } from '@/quran_mapping';
 import { infoPoin, namaPoin, petaPoin, poinUntuk } from '@/lib/poin';
 import { tampilKelas } from '@/lib/kelas';
-import { bulanBawaan, bulanBerdata } from '@/lib/statistik';
+import { bulanBawaan, bulanBerdata, mapelUntuk } from '@/lib/statistik';
+import { bulanKartuMateri, susunKartuMateri } from '@/lib/tampil-catatan-materi';
 import { SEKOLAH_BAWAAN } from '@/lib/sekolah';
 import { Printer, WifiOff } from 'lucide-react';
 import KepalaSekolahan from '@/app/komponen/KepalaSekolahan';
@@ -390,6 +391,16 @@ export default function HalamanRapor({ params }) {
 
         <GrafikAkademik bulanan={data.bulanan} target={data.kelas.target_akademik} />
 
+        {/* Catatan Materi: tepat di bawah Capaian Akademik. Tidak merender
+            APA PUN bila tak ada data materi (tabel belum ada, [] , galat di
+            server, atau salinan luring lama yang belum punya `materi`). */}
+        <CatatanMateri
+          materi={data.materi}
+          bulanan={data.bulanan}
+          target={data.kelas.target_akademik}
+          namaAnak={data.anak.nama_panggilan}
+        />
+
         {/* Tahfidz & Tahsin di semua jenjang; di PG juga B. Indonesia dan
             Matematika, yang di sana berbentuk poin tahapan (lib/poin.js).
             Dihitung lewat poinUntuk(), bukan usePoin(): komponen ini yang
@@ -528,6 +539,95 @@ function GrafikAkademik({ bulanan, target }) {
       )}
 
       <p className={gaya.narasi}>{narasiAkademik(bulanan, target, mapel)}</p>
+    </section>
+  );
+}
+
+/* ================================================================
+   Catatan Materi — kalimat per mapel untuk bulan terpilih
+   ================================================================
+   Seluruh isi (kalimat, daftar, golongan) disusun lib/catatan-materi.js;
+   komponen ini hanya menyaring dan merender. Kalimat TIDAK diubah-ubah di
+   sini. Syarat tampil (RENCANA_CATATAN_MATERI 13.3): mapel hanya muncul
+   bila anak punya rata-rata bulanan terisi untuk mapel dan bulan itu --
+   disaring lib/tampil-catatan-materi.js. */
+function CatatanMateri({ materi, bulanan, target, namaAnak }) {
+  const jenjang = useJenjang();
+  const mapel = useMemo(() => mapelUntuk(jenjang), [jenjang]);
+  const baris = Array.isArray(materi) ? materi : [];
+
+  const opsiBulan = useMemo(
+    () => bulanKartuMateri({ baris, bulanan, mapel, target, pembaca: 'ortu', namaPanggilan: namaAnak }),
+    [baris, bulanan, mapel, target, namaAnak]
+  );
+  const [pilihan, setPilihan] = useState('');
+
+  if (!opsiBulan.length) return null;
+
+  // Bawaan: bulan terakhir yang berdata. Pilihan yang tak lagi ada
+  // (mis. berganti tahun ajaran) jatuh ke bawaan, tanpa efek samping.
+  const bulan = opsiBulan.includes(pilihan) ? pilihan : opsiBulan[opsiBulan.length - 1];
+  const { perMapel } = susunKartuMateri({
+    baris, bulanan, mapel, bulan, target, pembaca: 'ortu', namaPanggilan: namaAnak,
+  });
+  if (!perMapel.length) return null;
+
+  return (
+    <section className={`${gaya.kartu} ${gaya.kartuMateri}`}>
+      <h2 className={gaya.judulKartu}>Catatan Materi</h2>
+      <p className={gaya.ketKartu}>Gambaran per materi pada bulan yang dipilih.</p>
+
+      <div className={gaya.penyaring}>
+        <label>
+          Bulan
+          <select value={bulan} onChange={(e) => setPilihan(e.target.value)}>
+            {opsiBulan.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {/* Pemilih bulan tak tercetak; baris ini menggantikannya. */}
+      <p className={gaya.judulCetak}>Bulan {bulan}</p>
+
+      <div className={gaya.isiMateri}>
+        {perMapel.map((m) => {
+          const langsung = m.rincian.filter((r) => r.terlihat);
+          const lipat = m.rincian.filter((r) => !r.terlihat);
+          return (
+            <div key={m.kunci} className={gaya.blokMateri}>
+              <p className={gaya.kalimatMateri}>{m.kalimat}</p>
+              {langsung.map((r) => (
+                <div key={r.judul}>
+                  <p className={gaya.judulDaftarMateri}>{r.judul}</p>
+                  <ul className={gaya.daftarMateri}>
+                    {r.butir.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {lipat.length > 0 && (
+                <details className={gaya.lipatanMateri}>
+                  <summary>Lihat daftar materi</summary>
+                  {lipat.map((r) => (
+                    <div key={r.judul}>
+                      <p className={gaya.judulDaftarMateri}>{r.judul}</p>
+                      <ul className={gaya.daftarMateri}>
+                        {r.butir.map((t, i) => (
+                          <li key={i}>{t}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </details>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

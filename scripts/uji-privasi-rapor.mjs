@@ -15,6 +15,13 @@
  *      diurutkan menurut nilainya sendiri, sumbu hanya memuat nama anak,
  *      dan keterangan batang teman tidak memuat judul.
  *
+ *   C. Catatan Materi (Fase 3, RENCANA_CATATAN_MATERI 13.4 dan 13.7):
+ *      /api/rapor hanya memuat baris nilai_materi MILIK ANAK ITU pada kelas
+ *      terpilih, hanya kolom yang dibutuhkan modul; dua siswa sekelas tidak
+ *      saling melihat; token tidak membuka kelas lain; tabel belum ada /
+ *      galat / [] membuat rapor identik; halaman orang tua tidak pernah
+ *      memuat "sangat kurang", catatan guru, atau nama materi teman.
+ *
  * Tidak menyentuh Supabase.
  */
 import { spawn } from 'node:child_process';
@@ -66,10 +73,49 @@ const baris = [];
   target_tahfidz: 5, capaian_tahfidz: 4 + (daftarNis.indexOf(nis) % 3), target_tahsin: 4, capaian_tahsin: 3 + (daftarNis.indexOf(nis) % 2),
 })));
 
+/* ---- Catatan Materi: data sintetis, nama materi teman SENGAJA unik dan
+   mudah dicari di respons mentah ---- */
+const ROT = (nis, kelas, mapel, barisSheet, bulan, nama, nilai, extra = {}) => ({
+  id: 0, nis, kelas_id: kelas, mapel, baris_sheet: barisSheet, bulan, urutan_bulan: bulan === 'Juli' ? 1 : 2,
+  tanggal: 3, nama_materi: nama, nilai, status: nilai === null ? 'izin' : null, ...extra,
+});
+const MATERI = [
+  // Anak (A) -- kelas 7, Juli: satu sangat kurang (55), satu cukup (70).
+  ROT(NIS_ANAK, 7, 'mtk', 7, 'Juli', 'Pecahan', 55, { catatan: 'CATATAN-GURU-RAHASIA' }),
+  ROT(NIS_ANAK, 7, 'mtk', 8, 'Juli', 'Desimal', 70),
+  ROT(NIS_ANAK, 7, 'mtk', 9, 'Juli', 'Bilangan bulat', 95),
+  ROT(NIS_ANAK, 7, 'b_indo', 7, 'Juli', 'Membaca nyaring', 95),
+  ROT(NIS_ANAK, 7, 'b_indo', 8, 'Juli', 'Menulis surat', 92),
+  // Anak (A) -- kelas 7, Agustus: lebih dari 3 materi lemah (rincian terlihat) + golongan baik (rincian terlipat).
+  ...['Satuan volume', 'Satuan luas', 'Bangun ruang', 'Bangun datar'].map((n, i) => ROT(NIS_ANAK, 7, 'mtk', 7 + i, 'Agustus', n, 45 + i * 8)),
+  ...['Waktu', 'Uang', 'Jarak', 'Suhu'].map((n, i) => ROT(NIS_ANAK, 7, 'mtk', 11 + i, 'Agustus', n, 80 + i * 2)),
+  ROT(NIS_ANAK, 7, 'mtk', 15, 'Agustus', 'Penjumlahan', 95),
+  // Anak (A) -- IPA Juli seluruhnya TANPA nama: tidak boleh ada kalimat/catatan untuk orang tua.
+  ROT(NIS_ANAK, 7, 'ipa', 7, 'Juli', null, 90),
+  ROT(NIS_ANAK, 7, 'ipa', 8, 'Juli', null, 85),
+  // Anak (A) -- kelas LAMA (6): tidak boleh ikut saat kelas 7 terpilih.
+  ROT(NIS_ANAK, 6, 'mtk', 7, 'Juli', 'Materi Tahun Lalu Milik A', 60),
+  // Teman sekelas (B, C) di kelas 7 -- nama dan nilainya tidak boleh bocor.
+  ROT('SDYFK-282', 7, 'mtk', 7, 'Juli', 'Pecahan', 99),
+  ROT('SDYFK-282', 7, 'mtk', 8, 'Juli', 'Materi Rahasia Teman B', 12),
+  ROT('SDYFK-283', 7, 'b_indo', 7, 'Juli', 'Materi Rahasia Teman C', 31, { catatan: 'CATATAN-TEMAN' }),
+  ROT('SDYFK-284', 7, 'ipa', 7, 'Agustus', 'Materi Rahasia Teman D', 44),
+  // Kelas lain (8), tempat A TIDAK ditempatkan.
+  ROT('SDYFK-299', 8, 'mtk', 7, 'Juli', 'Materi Rahasia Kelas Lain', 20),
+].map((r, i) => ({ ...r, id: i + 1 }));
+const KOLOM_MATERI = ['mapel', 'baris_sheet', 'bulan', 'tanggal', 'nama_materi', 'nilai', 'status'];
+const RAHASIA = ['Materi Rahasia Teman B', 'Materi Rahasia Teman C', 'Materi Rahasia Teman D', 'Materi Rahasia Kelas Lain',
+  'CATATAN-GURU-RAHASIA', 'CATATAN-TEMAN', 'Tahun Lalu'];
+
 const tabel = {
+  nilai_materi: MATERI,
   akses_ortu: [{ nis: NIS_ANAK, token: 'tokenUjiPrivasi', pin_hash: null, aktif: true }],
   siswa: daftarNis.map((nis) => ({ nis, nama_lengkap: NAMA[nis], nama_panggilan: NAMA[nis].split(' ')[0] })),
-  penempatan: [{ nis: NIS_ANAK, kelas_id: 7, kelas: KELAS }],
+  penempatan: [
+    { nis: NIS_ANAK, kelas_id: 7, kelas: KELAS },
+    { nis: NIS_ANAK, kelas_id: 6, kelas: { id: 6, tahun_ajaran: '2025-2026', nama_kelas: '1A', wali_kelas: 'Siti Masruroh', target_akademik: 90 } },
+    { nis: 'SDYFK-299', kelas_id: 8, kelas: { id: 8, tahun_ajaran: '2027-2028', nama_kelas: '3A', wali_kelas: 'Guru Lain', target_akademik: 90 } },
+  ],
   kelas: [{ id: 7, sekolah: { nama: 'SD Yaumi Fatimah Kudus', jenjang: 'SD' } }],
   nilai_bulanan: baris,
   akses_dibuka: [],
@@ -84,8 +130,19 @@ function buatDbPalsu() {
       dibaca.push(catatan);
       const saring = [];
       let dari = null; let sampai = null; let tulis = false;
+      let kolom = '*';
+      /* Seperti PostgREST: hanya kolom yang diminta yang dikembalikan
+         (relasi bersarang ber-tanda kurung dibiarkan utuh). Tanpa ini uji
+         tidak bisa menangkap kolom yang bocor karena select terlalu lebar. */
+      const proyeksi = (r) => {
+        if (!kolom || kolom === '*' || /[()]/.test(kolom)) return r;
+        const ambil = kolom.split(',').map((k) => k.trim());
+        return Object.fromEntries(ambil.filter((k) => k in r).map((k) => [k, r[k]]));
+      };
+      const galat = () => (globalThis.__tabelGalat || new Set()).has(nama)
+        ? { data: null, error: { code: '42P01', message: `relation "public.${nama}" does not exist` } } : null;
       const api = {
-        select() { return api; },
+        select(k) { kolom = k ?? '*'; catatan.select = kolom; return api; },
         eq(k, v) { catatan.eq.push([k, String(v)]); saring.push((b) => String(b[k]) === String(v)); return api; },
         in(k, d) { saring.push((b) => d.map(String).includes(String(b[k]))); return api; },
         order() { return api; },
@@ -93,14 +150,16 @@ function buatDbPalsu() {
         update() { tulis = true; return api; },
         insert() { tulis = true; return api; },
         maybeSingle() {
+          const g = galat(); if (g) return Promise.resolve(g);
           const r = (tabel[nama] || []).filter((b) => saring.every((f) => f(b)));
-          return Promise.resolve({ data: r[0] ?? null, error: null });
+          return Promise.resolve({ data: r[0] ? proyeksi(r[0]) : null, error: null });
         },
         then(selesai, tolak) {
           if (tulis) return Promise.resolve({ data: null, error: null }).then(selesai, tolak);
+          const g = galat(); if (g) return Promise.resolve(g).then(selesai, tolak);
           let r = (tabel[nama] || []).filter((b) => saring.every((f) => f(b)));
           if (dari !== null) r = r.slice(dari, sampai + 1);
-          return Promise.resolve({ data: r, error: null }).then(selesai, tolak);
+          return Promise.resolve({ data: r.map(proyeksi), error: null }).then(selesai, tolak);
         },
       };
       return api;
@@ -156,6 +215,60 @@ periksa('daftar penempatan SELURUH kelas (sumber nama teman) tidak lagi dibaca',
 
 const h3 = await panggil('tokenSalah');
 periksa('token salah tetap ditolak 401', h3.status === 401);
+
+
+/* ================================================================ C */
+console.log('\n--- C. Catatan Materi di /api/rapor ---');
+{
+  const materi = h1.isi.materi;
+  periksa('respons memuat larik materi', Array.isArray(materi), typeof materi);
+  const milikA = MATERI.filter((r) => r.nis === NIS_ANAK && r.kelas_id === 7);
+  periksa('materi = TEPAT baris anak itu pada kelas terpilih (jumlah sama, kelas lama tidak ikut)',
+    materi.length === milikA.length, `${materi.length} dari ${milikA.length}`);
+  periksa('hanya kolom yang dibutuhkan modul (tanpa nis, id, kelas_id, catatan)',
+    materi.every((r) => Object.keys(r).every((k) => KOLOM_MATERI.includes(k))) && materi.every((r) => !('nis' in r) && !('catatan' in r) && !('id' in r) && !('kelas_id' in r)),
+    [...new Set(materi.flatMap((r) => Object.keys(r)))].join(','));
+  const mentahM = JSON.stringify(h1.isi);
+  periksa('tidak ada nama materi, nilai, atau catatan milik teman sekelas, kelas lain, atau kelas lama di respons mentah',
+    RAHASIA.every((k) => !mentahM.includes(k)), RAHASIA.filter((k) => mentahM.includes(k)).join(','));
+  const pecahan = materi.filter((r) => r.nama_materi === 'Pecahan');
+  periksa('materi bernama sama milik teman ("Pecahan" 99) tidak tercampur: hanya milik anak (55)',
+    pecahan.length === 1 && pecahan[0].nilai === 55, JSON.stringify(pecahan));
+  const bacaMateri = h1.db.dibaca.filter((q) => q.tabel === 'nilai_materi');
+  periksa('nilai_materi dibaca ditapis kelas_id terpilih DAN nis anak itu (bukan seluruh kelas)',
+    bacaMateri.length >= 1 && bacaMateri.every((q) => q.eq.some(([k, v]) => k === 'kelas_id' && v === '7') && q.eq.some(([k, v]) => k === 'nis' && v === NIS_ANAK)),
+    JSON.stringify(bacaMateri.map((q) => q.eq)));
+  periksa('select hanya memuat kolom modul', bacaMateri.every((q) => q.select === KOLOM_MATERI.join(', ')), bacaMateri[0]?.select);
+
+  // Token A tidak bisa membaca kelas lain: tahun ajaran kelas 8 (milik siswa lain) jatuh kembali ke kelas A sendiri.
+  globalThis.__dbPalsu = buatDbPalsu();
+  const lain = await POST({ json: async () => ({ token: 'tokenUjiPrivasi', tahunAjaran: '2027-2028' }) });
+  periksa('minta tahun ajaran kelas lain (8): kelas yang dilayani tetap milik A, tanpa materi kelas itu',
+    lain.status === 200 && lain.isi.kelas.nama_kelas === '2A' && !JSON.stringify(lain.isi).includes('Kelas Lain') && lain.isi.materi.length === milikA.length);
+  globalThis.__dbPalsu = buatDbPalsu();
+  const lama = await POST({ json: async () => ({ token: 'tokenUjiPrivasi', tahunAjaran: '2025-2026' }) });
+  periksa('minta tahun ajaran lama milik A sendiri (kelas 6): hanya materi A di kelas 6',
+    lama.isi.kelas.nama_kelas === '1A' && lama.isi.materi.length === 1 && lama.isi.materi[0].nama_materi === 'Materi Tahun Lalu Milik A' &&
+    !JSON.stringify(lama.isi).includes('Rahasia'));
+
+  // Tabel belum ada / galat basis data / [] -> rapor identik, tanpa pesan galat.
+  const tanpaMateri = (isi) => { const { materi: _, ...sisa } = isi; return JSON.stringify(sisa); };
+  globalThis.__tabelGalat = new Set(['nilai_materi']);
+  const galat = await panggil('tokenUjiPrivasi');
+  globalThis.__tabelGalat = new Set();
+  const asliMateri = tabel.nilai_materi;
+  tabel.nilai_materi = [];
+  const kosong = await panggil('tokenUjiPrivasi');
+  tabel.nilai_materi = asliMateri;
+  periksa('tabel belum ada (galat 42P01): rapor tetap 200 dengan materi []',
+    galat.status === 200 && Array.isArray(galat.isi.materi) && galat.isi.materi.length === 0, `status ${galat.status}`);
+  periksa('tabel kosong: materi []', kosong.status === 200 && kosong.isi.materi.length === 0);
+  periksa('selain materi, isi rapor IDENTIK dengan keadaan bertabel (galat / kosong)',
+    tanpaMateri(galat.isi) === tanpaMateri(h1.isi) && tanpaMateri(kosong.isi) === tanpaMateri(h1.isi));
+  periksa('tidak ada pesan galat di respons saat tabel belum ada', !/relation|42P01|nilai_materi|error/i.test(JSON.stringify(galat.isi)));
+  globalThis.__materiAsli = h1.isi;
+  globalThis.__materiGalat = galat.isi;
+}
 
 /* ================================================================ B */
 console.log('\n--- B. halaman rapor di peramban ---');
@@ -233,6 +346,125 @@ try {
     const elJudul = await wadah.$('.recharts-tooltip-label');
     const judul = elJudul ? await elJudul.innerText() : '';
     periksa('judul keterangan batang teman kosong', judul.trim() === '', JSON.stringify(judul));
+  }
+
+  /* ---------------- C. kartu Catatan Materi di halaman orang tua ---------------- */
+  console.log('\n--- C. halaman: kartu Catatan Materi ---');
+  {
+    const buka = async (isi, lebar = 390) => {
+      const ktx = await peramban.newContext({ viewport: { width: lebar, height: 1000 } });
+      const pg = await ktx.newPage();
+      const salah = [];
+      pg.on('pageerror', (e) => salah.push(String(e).slice(0, 160)));
+      await pg.route('**/api/rapor', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(isi) }));
+      await pg.goto(`http://127.0.0.1:${PORT}/rapor/tokenUjiPrivasi`, { waitUntil: 'networkidle' });
+      await pg.waitForTimeout(1200);
+      return { ktx, pg, salah };
+    };
+    const kartuMateri = (pg) => pg.locator('section').filter({ has: pg.locator('h2', { hasText: 'Catatan Materi' }) });
+
+    const { ktx, pg, salah } = await buka(h1.isi);
+    const kartu = kartuMateri(pg);
+    periksa('kartu "Catatan Materi" ada (tepat satu)', (await kartu.count()) === 1);
+    const urutan = await pg.evaluate(() => {
+      const h = [...document.querySelectorAll('section h2')].map((e) => e.textContent.trim());
+      return { akademik: h.indexOf('Capaian Akademik'), materi: h.indexOf('Catatan Materi') };
+    });
+    periksa('kartu tepat di bawah Capaian Akademik', urutan.akademik >= 0 && urutan.materi === urutan.akademik + 1, JSON.stringify(urutan));
+    const opsi = await kartu.locator('select option').allInnerTexts();
+    periksa('pilihan bulan hanya bulan berdata materi dan nilai bulanan (Juli, Agustus), bawaan = terakhir',
+      opsi.join() === 'Juli,Agustus' && (await kartu.locator('select').inputValue()) === 'Agustus', opsi.join());
+
+    // Agustus (bawaan): > 3 materi lemah -> daftar terlihat langsung; golongan baik terlipat.
+    let teks = await kartu.innerText();
+    const langsung = await kartu.locator('ul li').allInnerTexts();
+    periksa('Agustus: butir "terlihat: true" tampil langsung sebagai daftar (4 butir lemah)',
+      langsung.length >= 4 && langsung.some((t) => t.includes('Satuan volume (45)')) && teks.includes('daftarnya di bawah'), langsung.join(' | '));
+    const lipat = kartu.locator('details');
+    periksa('butir "terlihat: false" dalam <details> "Lihat daftar materi", tertutup',
+      (await lipat.count()) === 1 && (await lipat.first().evaluate((d) => !d.open)) && (await lipat.first().locator('summary').innerText()) === 'Lihat daftar materi');
+    periksa('butir terlipat (golongan baik) tidak tampak sebelum dibuka', !(await lipat.first().evaluate((d) => d.innerText.includes('Waktu (80)') && d.open)));
+
+    // Juli: kalimat, tanpa kata "sangat kurang".
+    await kartu.locator('select').selectOption('Juli');
+    await pg.waitForTimeout(300);
+    teks = await kartu.innerText();
+    periksa('Juli: kalimat orang tua memuat materi dan angkanya ("Pecahan (55)")',
+      teks.includes('Perlu pendampingan khusus: Pecahan (55)') && teks.includes('Perlu didampingi di rumah: Desimal (70)'), teks.replace(/\n+/g, ' | ').slice(0, 400));
+    periksa('Juli: IPA seluruhnya tanpa nama -> tak ada kalimat IPA dan tak ada catatan guru untuk orang tua',
+      !teks.includes('IPA') && !/belum diberi nama/i.test(await pg.locator('body').innerHTML()));
+
+    const badan = await pg.locator('body').innerText();
+    const html = await pg.content();
+    periksa('kata "sangat kurang" TIDAK ada di halaman orang tua (teks terlihat, lipatan, maupun HTML)',
+      !/sangat kurang/i.test(badan) && !/sangat kurang/i.test(html));
+    periksa('"sangat kurang" tidak ada pula di respons /api/rapor yang disajikan', !/sangat kurang/i.test(JSON.stringify(h1.isi)));
+    periksa('tidak ada nama/nilai materi teman, kelas lain, atau catatan guru di halaman',
+      RAHASIA.every((k) => !badan.includes(k) && !html.includes(k)), RAHASIA.filter((k) => badan.includes(k) || html.includes(k)).join(','));
+    periksa('tidak ada galat halaman', salah.length === 0, salah.join(' | '));
+    await ktx.close();
+
+    // Lebar desktop: tidak meluber.
+    const d = await buka(h1.isi, 1280);
+    const luap = await d.pg.evaluate(() => {
+      const k = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.trim() === 'Catatan Materi');
+      const batas = k.getBoundingClientRect().right;
+      return { halaman: document.documentElement.scrollWidth - window.innerWidth, dalam: [...k.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > batas + 1).length };
+    });
+    periksa('desktop 1280: kartu tidak meluber', luap.halaman <= 0 && luap.dalam === 0, JSON.stringify(luap));
+    await d.ktx.close();
+    const hp = await buka(h1.isi, 390);
+    const luapHp = await hp.pg.evaluate(() => {
+      const k = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.trim() === 'Catatan Materi');
+      const batas = k.getBoundingClientRect().right;
+      return { halaman: document.documentElement.scrollWidth - window.innerWidth, dalam: [...k.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > batas + 1).length };
+    });
+    periksa('ponsel 390: kartu tidak meluber', luapHp.halaman <= 0 && luapHp.dalam === 0, JSON.stringify(luapHp));
+    if (process.env.SIMPAN_GAMBAR) {
+      await kartuMateri(hp.pg).scrollIntoViewIfNeeded();
+      await hp.pg.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/rapor-materi-390.png` });
+    }
+    await hp.ktx.close();
+
+    // Tidak ada materi: tabel belum ada / [] / salinan lama tanpa kunci materi -> halaman identik.
+    const potret = {};
+    const variasi = {
+      tabelBelumAda: globalThis.__materiGalat,
+      kosong: { ...globalThis.__materiAsli, materi: [] },
+      tanpaKunci: (() => { const { materi: _, ...sisa } = globalThis.__materiAsli; return sisa; })(),
+    };
+    for (const [nama, isi] of Object.entries(variasi)) {
+      const v = await buka(isi);
+      potret[nama] = {
+        teks: await v.pg.locator('body').innerText(),
+        elemen: await v.pg.evaluate(() => document.querySelectorAll('body *:not(svg *)').length),
+        kartu: await kartuMateri(v.pg).count(),
+        salah: v.salah,
+      };
+      periksa(`tanpa materi [${nama}]: tidak ada kartu, tidak ada pesan galat, tidak ada galat halaman`,
+        potret[nama].kartu === 0 && !/Catatan Materi|galat|relation|nilai_materi|42P01/i.test(potret[nama].teks) && potret[nama].salah.length === 0);
+      await v.ktx.close();
+    }
+    periksa('halaman IDENTIK antara tabel belum ada / [] / tanpa kunci materi (teks dan jumlah elemen)',
+      potret.tabelBelumAda.teks === potret.kosong.teks && potret.kosong.teks === potret.tanpaKunci.teks &&
+      potret.tabelBelumAda.elemen === potret.kosong.elemen && potret.kosong.elemen === potret.tanpaKunci.elemen,
+      `${potret.tabelBelumAda.elemen}/${potret.kosong.elemen}/${potret.tanpaKunci.elemen} elemen`);
+
+    // Materi ada tetapi nilai bulanan mapel itu kosong -> kartu mapel itu tidak muncul; mapel lain tetap.
+    const tanpaRata = JSON.parse(JSON.stringify(globalThis.__materiAsli));
+    tanpaRata.bulanan.forEach((b) => { if (b.bulan === 'Juli') b.rata_mtk = null; });
+    const tr = await buka(tanpaRata);
+    await kartuMateri(tr.pg).locator('select').selectOption('Juli');
+    await tr.pg.waitForTimeout(300);
+    const teksTr = await kartuMateri(tr.pg).innerText();
+    periksa('Juli: nilai bulanan Matematika kosong -> kalimat Matematika hilang, B. Indonesia tetap',
+      teksTr.includes('B. Indonesia bulan Juli') && !teksTr.includes('Matematika'), teksTr.replace(/\n+/g, ' | ').slice(0, 300));
+    await tr.ktx.close();
+    const semuaKosong = JSON.parse(JSON.stringify(globalThis.__materiAsli));
+    semuaKosong.bulanan.forEach((b) => { b.rata_b_indo = null; b.rata_mtk = null; b.rata_ipa = null; });
+    const sk = await buka(semuaKosong);
+    periksa('seluruh nilai bulanan kosong -> seluruh kartu tidak dirender', (await kartuMateri(sk.pg).count()) === 0);
+    await sk.ktx.close();
   }
   await peramban.close();
 } finally {
