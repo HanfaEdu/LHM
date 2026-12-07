@@ -921,3 +921,138 @@ dinyatakan selesai.
 
 Data materi belum tampil di aplikasi sampai Fase 3; mengaktifkan lebih awal
 tidak berbahaya, hanya mengisi tabel.
+
+### 12.4 Status: Fase 2 SELESAI
+
+Dinyatakan selesai oleh manajer setelah R-F2-1 lolos QC. PR Fase 2:
+HanfaEdu/LHM#43, commit akhir `e05506b`, digabung ke `main` (commit
+gabungan `228179a`).
+
+- **Uji pelaksana, dihitung ulang manajer:** `uji-sinkron-materi` 167,
+  `uji-sinkron` 24, `uji-sinkron-terikat` 92, `uji-sinkron-pg` 18, nol gagal.
+  Pada `main` hasil gabungan, ditambah `uji-catatan-materi` 145: semuanya
+  lolos.
+- **Perubahan R-F2-1:** satu syarat di `bacaMateriDariTabel`
+  (`terisi > 0 || nama` menjadi `terisi > 0`) beserta lima pemeriksaan baru.
+  Hanya `sync.js` dan `scripts/uji-sinkron-materi.mjs` yang berubah.
+- **Mutasi manajer:** mengembalikan syarat lama (2 pemeriksaan merah),
+  melepas `!nama` dari penanda nyasar (1 merah), dan melepas `continue`
+  setelah laporan tanpa Bulan (1 merah). Semuanya tertangkap.
+- **Data nyata:** Pati `tanpaBulan` turun dari 13 menjadi **5**, sel nyasar
+  tetap 2, dan semua angka lain tidak bergeser (rekonsiliasi 1.374 cocok / 6 /
+  9 / 0 / 0; teks di sel 2; NIS kembar 3; kolom tanpa NIS 3; nama materi kosong
+  1). Juwana tetap **839 dari 839**, nama materi kosong 4.
+- **Belum dapat diuji di sini:** waktu jalan sebenarnya di Apps Script
+  (penjaga 270 detik sudah ada) dan rumus Master Kelas 6 Pati yang memakai
+  IMPORTRANGE. Keduanya dibuktikan pemilik pada langkah 4 dan 5 bagian 12.3,
+  dengan membaca log.
+
+Tahap berikutnya: **Fase 3 (bagian 13)**. Langkah pengaktifan pemilik
+(bagian 12.3) tidak menghalangi Fase 3, tetapi tampilan baru terlihat bila
+tabel sudah terisi.
+
+---
+
+## 13. Fase 3 (tampilan): ketentuan rinci dari manajer
+
+Bagian ini **mengikat** dan melengkapi bagian 4.5 dan 5 (Fase 3). Bila
+bertentangan, bagian 13 menang.
+
+### 13.1 Titik awal
+
+- Cabang baru dari `main` yang sudah memuat PR #42 (modul) dan #43 (jalur data)
+  serta dokumen ini. Jangan menyentuh `lib/catatan-materi.js`, `sync.js`,
+  `sync-pg.js`, `migrasi/`, `app/api/sync/route.js`. Bila modul ternyata
+  perlu diubah, **berhenti dan laporkan**; manajer yang memutuskan.
+- Di produksi tabel `nilai_materi` mungkin **belum ada** (migrasi 010 dijalankan
+  pemilik belakangan) atau **kosong**. Fase 3 harus aman pada keduanya:
+  galat "relation does not exist" atau hasil `[]` berarti kartu tidak
+  tampil dan halaman tidak berubah sedikit pun, tanpa pesan galat untuk
+  pengguna. Ada uji untuk dua keadaan itu.
+
+### 13.2 Masukan modul
+
+- `baris` = baris `nilai_materi` apa adanya milik **satu siswa** (kolom
+  `mapel`, `baris_sheet`, `bulan`, `tanggal`, `nama_materi`, `nilai`,
+  `status`). Modul yang menyaring mapel dan bulan; jangan menyaring ulang
+  dengan aturan sendiri.
+- `bulan` memakai tulisan bulan yang sama dengan `nilai_bulanan`; `target` =
+  target kelas bulan itu, dari sumber yang sama dengan grafik Capaian
+  Akademik (`ambangSangatBaik` dihitung modul); `namaPanggilan` = nama
+  panggilan anak yang sudah dipakai halaman rapor.
+- `mapel` = `mapelUntuk(jenjang)`. PG otomatis tidak menghasilkan apa pun
+  (`adaData: false`); jangan menambah kasus khusus PG.
+
+### 13.3 Syarat tampil (bagian 11.4, dipertegas)
+
+Modul tidak mengetahui `nilai_bulanan`; **tampilan yang menyaring**. Kartu
+mapel tertentu hanya muncul bila siswa itu punya rata-rata bulanan **terisi**
+untuk mapel dan bulan yang sama (kunci `rata_b_indo`, `rata_mtk`, `rata_ipa`
+pada `perMapel[].kunci`). Bulan tanpa nilai bulanan tidak muncul di pilihan
+bulan. Bila setelah penyaringan tidak ada mapel tersisa, **seluruh kartu
+tidak dirender**.
+
+### 13.4 Rapor orang tua
+
+- Pembaca `'ortu'`. Satu kartu "Catatan Materi" tepat di bawah Capaian
+  Akademik; satu paragraf per mapel (`kalimat` apa adanya).
+- `rincian[]`: butir dengan `terlihat: true` **ditampilkan langsung** sebagai
+  daftar di bawah kalimat (kalimat memang menunjuk "daftarnya di bawah").
+  Butir `terlihat: false` ada dalam lipatan `<details>` bertulisan "Lihat
+  daftar materi".
+- **Cetak:** hanya butir `terlihat: true` ikut tercetak; lipatan
+  `terlihat: false` tidak dicetak. Tidak ada lembar kosong baru dan grafik
+  tercetak tidak rusak (uji cetak rapor yang sudah ada tetap hijau).
+- Pilihan bulan: hanya bulan yang punya baris materi **dan** nilai bulanan
+  (bagian 13.3); bawaan = bulan terakhir yang memenuhi.
+- **Privasi (wajib diuji):** `app/api/rapor/route.js` hanya mengembalikan
+  baris `nilai_materi` untuk NIS anak itu pada kelas yang dipilih, hanya
+  kolom yang dibutuhkan modul. Tidak ada jumlah atau nama materi dari teman
+  sekelas dalam bentuk apa pun. Kata "sangat kurang" tidak boleh ada
+  di halaman orang tua (modul sudah menjamin untuk `'ortu'`; tetap diuji pada
+  halaman jadi). `catatan` (urusan guru) tidak pernah ditampilkan ke orang tua.
+- Kalimat tidak diubah-ubah di tampilan. Dua tanda titik dua berurutan pada
+  beberapa kalimat (bagian 11.6) **dibiarkan**; tidak wajib dirapikan.
+
+### 13.5 Telusur Satu Siswa (wali kelas dan kepala sekolah)
+
+- Pembaca `'guru'`; `bulan` mengikuti bulan yang sedang dipilih di halaman.
+  `catatan` (mis. "belum diberi nama") **ditampilkan** untuk guru.
+- Data dimuat **malas**: hanya saat siswa dibuka, lewat `ambilSemua` dengan
+  `.order('id')`, ditapis `kelas_id` dan `nis` siswa itu. Tidak ada
+  pemuatan semua kelas saat halaman dibuka.
+- Cetak: ikut sasaran cetak `siswa`; **tidak** ikut laporan bulanan.
+
+### 13.6 Perlu Pendampingan
+
+- Alasan sekarang mis. "MTK 85 (target 90)" ditambah " · " lalu `teks` dari
+  `alasanMateri(...)` (mis. "materi: Pecahan, Desimal" atau "5 materi belum
+  sangat baik"). Bila `alasanMateri` mengembalikan `null`, **alasan tidak
+  berubah**.
+- Data materi dimuat malas per kelas dan bulan yang sedang dibuka, lewat
+  `ambilSemua`. Gagal memuat = alasan tetap seperti semula, tanpa pesan galat.
+- Hanya tambahan di baris alasan; jangan mengubah aturan siapa yang masuk
+  daftar.
+
+### 13.7 Uji tambahan wajib (di luar daftar bagian 5 Fase 3)
+
+1. Tabel belum ada / galat basis data / `[]` -> halaman identik dengan
+   sebelum Fase 3 (kartu tidak ada, tidak ada pesan galat).
+2. Materi ada tetapi nilai bulanan mapel itu kosong -> kartu mapel itu tidak
+   muncul; mapel lain tetap.
+3. `terlihat: true` tampil langsung, `terlihat: false` dalam lipatan;
+   tercetak sesuai bagian 13.4.
+4. `/api/rapor`: dengan dua siswa sekelas berisi materi, respons siswa A tidak
+   memuat satu pun baris atau nama milik siswa B; token siswa A tidak bisa
+   membaca kelas lain.
+5. Pada tiap uji baru: sebuah mutasi (aturan dirusak sengaja) yang membuatnya
+   merah, dilaporkan.
+
+### 13.8 Bukti untuk Gerbang C
+
+Pelaksana melampirkan tangkapan layar halaman jadi dari fixture sintetis
+(ponsel 390 dan desktop 1280) untuk rapor orang tua, Telusur Satu Siswa,
+Perlu Pendampingan, dan hasil cetak rapor; fixture memuat siswa bersih,
+siswa dengan materi lemah, siswa dengan izin, dan siswa dengan lebih dari 3
+materi lemah (supaya `rincian` terpakai). Tangkapan tidak memuat data nyata.
+Manajer menjalankan Gerbang C sendiri sesudahnya.
