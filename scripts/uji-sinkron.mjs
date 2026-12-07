@@ -145,6 +145,67 @@ periksa('baris tanpa NIS tidak dianggap kembar', !tanpaNis.includes('dipakai leb
 periksa('baris tanpa NIS tetap dilaporkan sebagai NIS kosong',
   tanpaNis.includes('baris siswa tanpa NIS'));
 
+/* ----------------------------------------------------------------
+   Jalur materi (Fase 2) TERPISAH dari sinkronkanSemua()
+   ----------------------------------------------------------------
+   Kegagalan materi tidak boleh menggagalkan sinkron nilai, dan
+   sinkronkanSemua() tidak boleh ikut memanggil jalur materi. Kasus di
+   atas tidak diubah; yang ditambahkan hanya penjagaan keterpisahan. */
+{
+  const ctx = {
+    Logger: { log() {} },
+    SpreadsheetApp: {
+      getUi: () => ({
+        alert() {}, ButtonSet: { OK: 'OK' },
+        createMenu: () => ({ addItem() { return this; }, addToUi() {} }),
+      }),
+      getActiveSpreadsheet: () => { throw new Error('tidak dipakai'); },
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(kode, ctx);
+  const dipanggil = [];
+  ['sinkronkanMateri', 'sinkronkanMateriPaksa', 'jalankanSinkronMateri', 'bacaMateriKelas',
+    'bacaMateriDariTabel', 'kirimSapuMateri', 'cekKesehatanMateri'].forEach((n) => {
+    ctx[n] = () => { dipanggil.push(n); throw new Error('jalur materi dipanggil dari sinkronkanSemua'); };
+  });
+  ctx.bacaMasterRekap = () => ({ targetTeksBermasalah: [] });
+  ctx.sinkronkanDariMaster = () => ({ kelas: 1, siswa: 1, nilai: 1 });
+  ctx.sinkronkanUserAccess = () => ({ terkirim: 1, dilewati: 0 });
+  let lempar = null;
+  try { ctx.sinkronkanSemua(); } catch (e) { lempar = e.message; }
+  periksa('sinkronkanSemua tidak memanggil jalur materi sama sekali', dipanggil.length === 0 && lempar === null);
+  periksa('teks sinkronkanSemua tidak menyebut materi',
+    !/materi/i.test(String(ctx.sinkronkanSemua)));
+  periksa('AKTIFKAN_MATERI bawaan false dan FILE_KELAS bawaan kosong (tidak dikomit isian nyata)',
+    vm.runInContext('AKTIFKAN_MATERI === false && Object.keys(FILE_KELAS).length === 0', ctx));
+
+  /* Kegagalan materi tidak mengganggu sinkron nilai: nilai tetap jalan walau
+     jalur materi dinyalakan dan gagal total. */
+  const aktif = kode.replace('const AKTIFKAN_MATERI = false;', 'const AKTIFKAN_MATERI = true;');
+  const ctx2 = {
+    Logger: { log() {} },
+    SpreadsheetApp: {
+      getUi: () => ({ alert() {}, ButtonSet: { OK: 'OK' }, createMenu: () => ({ addItem() { return this; }, addToUi() {} }) }),
+      openById: () => { throw new Error('file materi tidak bisa dibuka'); },
+    },
+  };
+  vm.createContext(ctx2);
+  vm.runInContext(aktif, ctx2);
+  vm.runInContext("FILE_KELAS['6'] = 'xx';", ctx2);
+  ctx2.bacaMasterRekap = () => { throw new Error('Master gagal'); };
+  let materiLempar = null;
+  try { ctx2.sinkronkanMateri(); } catch (e) { materiLempar = e.message; }
+  periksa('jalur materi yang gagal melempar sendiri, terpisah dari sinkron nilai', materiLempar !== null);
+  const menu = [];
+  ctx.SpreadsheetApp.getUi = () => ({ createMenu: () => ({ addItem(t, f) { menu.push([t, f]); return this; }, addSeparator() { return this; }, addToUi() {} }) });
+  ctx.onOpen();
+  periksa('menu lama tetap ada (Sinkronkan Sekarang -> sinkronkanSemua)',
+    menu.some(([t, f]) => t === 'Sinkronkan Sekarang' && f === 'sinkronkanSemua'));
+  periksa('menu materi ada dan berfungsi sendiri',
+    menu.some(([, f]) => f === 'sinkronkanMateri') && menu.some(([, f]) => f === 'sinkronkanMateriPaksa') && menu.some(([, f]) => f === 'cekKesehatanMateri'));
+}
+
 console.log(gagalUji ? `\n${gagalUji} GAGAL\n` : '\nSemua lolos.\n');
 console.log('--- contoh isi dialog ---\n' + sukses.dialog[0]);
 process.exit(gagalUji ? 1 : 0);

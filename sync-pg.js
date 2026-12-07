@@ -11,6 +11,16 @@
  * berjenjang SD atau TK dan Master Rekap-nya masih memakai kolom
  * "Rata B. Indo"/"Rata MTK"/"Rata IPA", pakai `sync.js`, BUKAN file ini.
  *
+ * PENGECUALIAN TERTULIS: JALUR MATERI TIDAK ADA DI SINI
+ * ------------------------------------------------------
+ * Biasanya sync.js dan sync-pg.js kembar. Fitur Catatan Materi
+ * (sinkronkanMateri, bacaMateriDariTabel, tabel nilai_materi; lihat
+ * docs/RENCANA_CATATAN_MATERI.md) adalah pengecualian: hanya sync.js
+ * (SD/TK) yang memuatnya, karena B. Indonesia dan Matematika di PG
+ * berbentuk poin tahapan, bukan nilai 0-100 per materi. JANGAN menyalinnya
+ * ke sini; scripts/uji-sinkron-materi.mjs menjaga agar berkas ini tetap
+ * tanpa pembaca materi.
+ *
  * CARA PASANG
  * -----------
  * 1. Buka file Master Rekap di Google Sheets.
