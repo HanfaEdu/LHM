@@ -579,7 +579,7 @@ try {
     /* ============================================================
        Skenario 3 -- Catatan Materi di laporan BULANAN
        Kartu ada di layar, tetapi TIDAK ikut tercetak (ia di dalam
-       Telusur). Yang ikut hanya "· materi: ..." di Perlu Pendampingan.
+       Telusur). Yang ikut hanya "— materi: ..." di Perlu Pendampingan.
        ============================================================ */
     console.log(`\n=== ${label} · Catatan Materi di cetak bulanan ===`);
     {

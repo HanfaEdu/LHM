@@ -922,7 +922,7 @@ export function RekapQuran({ jenis, baris }) {
 export function PeringatanDini({ baris, target, materi, bulan }) {
   const mapel = useMapel();
   /* `materi` (Catatan Materi seluruh kelas pada `bulan`) hanya menambah
-     "· materi: ..." di ujung alasan mapel. Kosong, null, atau gagal dimuat:
+     "— materi: ..." di ujung alasan mapel. Kosong, null, atau gagal dimuat:
      alasan persis seperti sebelumnya. Aturan siapa yang masuk daftar tidak
      disentuh -- yang dihitung ulang hanya teks alasannya. */
   const perlu = alasanDenganMateri(peringatanDini(baris, target, mapel), materi, mapel, bulan, target);

@@ -1844,3 +1844,47 @@ Seluruh pemeriksaan lolos.
 [exit=0]
 
 SELESAI
+
+================================================================
+R-F3-1 (13.10): npm run build + uji-tampilan-dasbor setelah perubahan
+================================================================
+$ npm run build
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+build-exit=0
+$ node scripts/uji-tampilan-dasbor.mjs  (G3b dan pemisah baru)
+OK    G1 alasan: "MTK 78 (target 90)" ditambah " — materi: Pecahan, Desimal"; Tahfidz tidak berubah — ["MTK 78 (target 90) — materi: Pecahan, Desimal","Tahfidz 3 (target 5)"]
+OK    G1 alasan: pemisah antaralasan tetap " · " (hanya sambungan materi memakai " — ") — MTK 78 (target 90) — materi: Pecahan, Desimal · Tahfidz 3 (target 5)
+OK    G kepala sekolah (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) — materi: Pecahan, Desimal | Citra | MTK 86 (target 90) �
+OK    G wali kelas (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanjut
+OK    G kepala sekolah (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) — materi: Pecahan, Desimal | Citra | MTK 86 (target 90) 
+OK    G wali kelas (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanju
+  G3b. jawaban terlambat tidak pernah tampil di bawah judul siswa/bulan lain
+OK    G3b kepala sekolah: prasyarat, kartu Bilal tampil sebelum pindah
+OK    G3b kepala sekolah: permintaan Danish benar-benar tertahan (uji tidak kosong) — 1
+OK    G3b kepala sekolah: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish
+OK    G3b kepala sekolah: sesudah jawaban Danish datang, kartu Danish tampil (tanpa sisa Bilal)
+OK    G3b kepala sekolah: jawaban Danish yang terlambat tidak menimpa kartu Bilal — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecah
+OK    G3b kepala sekolah: prasyarat, alasan materi Juli tampil
+OK    G3b kepala sekolah: selama materi Agustus ditahan, alasan tanpa nama/jumlah materi bulan Juli — Perlu Pendampingan | Ghina | MTK 72 (target 90) | 1 siswa memerlukan pendampingan. Daftar ini disusun menurut banyak
+OK    G3b kepala sekolah: sesudah materi Agustus datang, alasan Agustus tampil ("— materi: Pecahan") — Perlu Pendampingan | Ghina | MTK 72 (target 90) — materi: Pecahan | 1 siswa memerlukan pendampingan. Daftar ini
+OK    G3b wali kelas: prasyarat, kartu Bilal tampil sebelum pindah
+OK    G3b wali kelas: permintaan Danish benar-benar tertahan (uji tidak kosong) — 1
+OK    G3b wali kelas: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish
+OK    G3b wali kelas: sesudah jawaban Danish datang, kartu Danish tampil (tanpa sisa Bilal)
+OK    G3b wali kelas: jawaban Danish yang terlambat tidak menimpa kartu Bilal — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (
+OK    G3b wali kelas: prasyarat, alasan materi Juli tampil
+OK    G3b wali kelas: selama materi Agustus ditahan, alasan tanpa nama/jumlah materi bulan Juli — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Agustus, beserta aspek yang perlu ditindaklanjuti. | G
+OK    G3b wali kelas: sesudah materi Agustus datang, alasan Agustus tampil ("— materi: Pecahan") — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Agustus, beserta aspek yang perlu ditindaklanjuti. 
+Seluruh pemeriksaan lolos.
+exit=0
+RINGKAS: OK=306 GAGAL=0
+
+Mutasi R-F3-1
+MA useMuatMalas: return hasil.baris (tanpa banding kunci): GAGAL=2
+GAGAL G3b kepala sekolah: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish — Catatan Materi · Juli | B. Indonesia: se
+GAGAL G3b wali kelas: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish — Catatan Materi · Juli | B. Indonesia: seluru
+MB useMuatMalas: tanpa pembuangan jawaban basi (!batal): GAGAL=2
+GAGAL G3b kepala sekolah: jawaban Danish yang terlambat tidak menimpa kartu Bilal
+GAGAL G3b wali kelas: jawaban Danish yang terlambat tidak menimpa kartu Bilal

@@ -471,7 +471,7 @@
 .alasan {
   color: var(--tinta-lembut);
   font-size: 0.82rem;
-  /* Alasan kini bisa memuat nama materi panjang ("· materi: ..."): boleh
+  /* Alasan kini bisa memuat nama materi panjang ("— materi: ..."): boleh
      membungkus di mana pun, tidak melebarkan baris di ponsel. */
   overflow-wrap: anywhere;
 }

@@ -155,6 +155,15 @@ async function jawabMateri(rute, url) {
   const q = url.searchParams;
   globalThis.__logMateri.push(Object.fromEntries(q.entries()));
   const mode = globalThis.__modeMateri || 'kosong';
+  /* Penahan jawaban (uji jawaban terlambat): permintaan yang cocok dengan
+     globalThis.__tahan = { cocok: (q) => boolean, gerbang: Promise } baru
+     dijawab setelah `gerbang` dilepas. Permintaan yang ditahan dicatat di
+     __tahan.tertahan supaya uji tahu bahwa penahannya sungguh terjadi. */
+  const tahan = globalThis.__tahan;
+  if (tahan && tahan.cocok(Object.fromEntries(q.entries()))) {
+    tahan.tertahan = (tahan.tertahan || 0) + 1;
+    await tahan.gerbang;
+  }
   if (mode === 'putus') { await rute.abort(); return; }
   if (mode === 'galat') {
     await rute.fulfill({ status: 404, contentType: 'application/json',
@@ -638,15 +647,17 @@ try {
       const perluAsli = peringatanDini(
         [{ nis: NIS_M.bilal, rata_b_indo: 93, rata_mtk: 78, rata_ipa: 95, capaian_tahfidz: 3, target_tahfidz: 5 }], 90, SD);
       const perluBaru = alasanDenganMateri(perluAsli, materiDasar, SD, 'Juli', 90);
-      periksa('G1 alasan: "MTK 78 (target 90)" ditambah " · materi: Pecahan, Desimal"; Tahfidz tidak berubah',
-        perluBaru[0].alasan[0] === 'MTK 78 (target 90) · materi: Pecahan, Desimal' && perluBaru[0].alasan[1] === perluAsli[0].alasan[1],
+      periksa('G1 alasan: "MTK 78 (target 90)" ditambah " — materi: Pecahan, Desimal"; Tahfidz tidak berubah',
+        perluBaru[0].alasan[0] === 'MTK 78 (target 90) — materi: Pecahan, Desimal' && perluBaru[0].alasan[1] === perluAsli[0].alasan[1],
         JSON.stringify(perluBaru[0].alasan));
       periksa('G1 alasan: data materi [] / null / undefined -> daftar PERSIS sama (identik)',
         [[], null, undefined].every((m) => alasanDenganMateri(perluAsli, m, SD, 'Juli', 90) === perluAsli));
       periksa('G1 alasan: siswa tanpa materi tidak berubah', alasanDenganMateri(perluAsli, materiDasar.filter((r) => r.nis !== NIS_M.bilal), SD, 'Juli', 90)[0].alasan.join() === perluAsli[0].alasan.join());
       const perluDanish = alasanDenganMateri(
         peringatanDini([{ nis: NIS_M.danish, rata_b_indo: 95, rata_mtk: 72, rata_ipa: 95 }], 90, SD), materiDasar, SD, 'Juli', 90);
-      periksa('G1 alasan: > 3 nama -> hanya jumlah, tidak sebagian', perluDanish[0].alasan[0] === 'MTK 72 (target 90) · 8 materi belum sangat baik', perluDanish[0].alasan[0]);
+      periksa('G1 alasan: pemisah antaralasan tetap " · " (hanya sambungan materi memakai " — ")',
+        perluBaru[0].alasan.join(' · ').includes(`Desimal · ${perluAsli[0].alasan[1]}`) && !perluBaru[0].alasan[0].includes(' · '), perluBaru[0].alasan.join(' · '));
+      periksa('G1 alasan: > 3 nama -> hanya jumlah, tidak sebagian', perluDanish[0].alasan[0] === 'MTK 72 (target 90) — 8 materi belum sangat baik', perluDanish[0].alasan[0]);
       const perluAmbilCukup = alasanDenganMateri(
         peringatanDini([{ nis: NIS_M.aisyah, rata_b_indo: 89, rata_mtk: 95, rata_ipa: 95 }], 90, SD), materiDasar, SD, 'Juli', 90);
       periksa('G1 alasan: alasanMateri null (semua materi sangat baik) -> alasan tidak berubah',
@@ -710,12 +721,12 @@ try {
 
         /* Perlu Pendampingan */
         const teksTindak = await tindak(page).innerText();
-        periksa(`${awal}: Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal"`,
-          teksTindak.includes('MTK 78 (target 90) · materi: Pecahan, Desimal'), teksTindak.replace(/\n+/g, ' | ').slice(0, 300));
+        periksa(`${awal}: Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal"`,
+          teksTindak.includes('MTK 78 (target 90) — materi: Pecahan, Desimal'), teksTindak.replace(/\n+/g, ' | ').slice(0, 300));
         periksa(`${awal}: Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah`,
-          teksTindak.includes('MTK 72 (target 90) · 8 materi belum sangat baik'));
+          teksTindak.includes('MTK 72 (target 90) — 8 materi belum sangat baik'));
         periksa(`${awal}: Perlu Pendampingan Citra: golongan baik tetap disebut`,
-          teksTindak.includes('MTK 86 (target 90) · materi: Penjumlahan, Pengurangan'));
+          teksTindak.includes('MTK 86 (target 90) — materi: Penjumlahan, Pengurangan'));
         const luapTindak = await tindak(page).evaluate((el) => [...el.querySelectorAll('li')].filter((li) => li.scrollWidth > li.clientWidth + 1).length);
         periksa(`${awal}: baris Perlu Pendampingan tidak meluber`, luapTindak === 0, `${luapTindak} baris`);
 
@@ -859,6 +870,107 @@ try {
       await konteks.close();
     }
 
+    console.log('  G3b. jawaban terlambat tidak pernah tampil di bawah judul siswa/bulan lain');
+    {
+      const tunda = () => { let lepas; const gerbang = new Promise((r) => { lepas = r; }); return { gerbang, lepas }; };
+      const tungguTertahan = async (page, tahan) => {
+        for (let i = 0; i < 40 && !tahan.tertahan; i += 1) await page.waitForTimeout(100);
+      };
+      const KALIMAT_BILAL = ['Pecahan (55', 'Desimal (70', 'sangat kurang'];
+      for (const [peran, jalur, label] of HALAMAN_UJI) {
+        globalThis.__modeMateri = 'data';
+        const pilih = async (page, nis) => {
+          const bagian = page.locator('section[class*="bagianTelusur"]');
+          await bagian.locator('select').filter({ has: page.locator('option', { hasText: 'pilih siswa' }) }).first().selectOption(nis);
+          return bagian;
+        };
+
+        /* (a) Pindah Bilal -> Danish, jawaban Danish DITAHAN. Selama itu
+           Telusur Danish tidak boleh memuat kalimat/nama materi Bilal (data
+           milik kunci lain); sesudah jawaban datang, kartu Danish tampil. */
+        {
+          const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+          const { page } = await bukaDasbor(konteks, peran, jalur);
+          await fokusKelas(page, peran);
+          await pilihBulan(page, 'Juli');
+          let bagian = await pilihSiswa(page, peran, NIS_M.bilal);
+          const awal = await bagian.innerText();
+          periksa(`G3b ${label}: prasyarat, kartu Bilal tampil sebelum pindah`, KALIMAT_BILAL.every((k) => awal.includes(k)));
+          const tahan = { ...tunda(), cocok: (q) => q.nis === `eq.${NIS_M.danish}`, tertahan: 0 };
+          globalThis.__tahan = tahan;
+          bagian = await pilih(page, NIS_M.danish);
+          await tungguTertahan(page, tahan);
+          await page.waitForTimeout(500);
+          const selama = await bagian.innerText();
+          periksa(`G3b ${label}: permintaan Danish benar-benar tertahan (uji tidak kosong)`, tahan.tertahan === 1, `${tahan.tertahan}`);
+          periksa(`G3b ${label}: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish`,
+            KALIMAT_BILAL.every((k) => !selama.includes(k)) && !selama.includes('Catatan Materi'),
+            selama.slice(selama.indexOf('Catatan Materi'), selama.indexOf('Catatan Materi') + 200).replace(/\n+/g, ' | '));
+          tahan.lepas();
+          await page.waitForTimeout(700);
+          const sesudah = await bagian.innerText();
+          periksa(`G3b ${label}: sesudah jawaban Danish datang, kartu Danish tampil (tanpa sisa Bilal)`,
+            sesudah.includes('perlu pendampingan pada 4 dari 10 materi') && KALIMAT_BILAL.every((k) => !sesudah.includes(k)));
+          globalThis.__tahan = null;
+          await page.close();
+          await konteks.close();
+        }
+
+        /* (b) Jawaban LAMA datang terlambat: Danish diminta (ditahan),
+           pengguna pindah ke Bilal (dijawab segera), baru jawaban Danish
+           dilepas. Kartu Bilal harus tetap tampil, tanpa tertimpa Danish. */
+        {
+          const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+          const { page } = await bukaDasbor(konteks, peran, jalur);
+          await fokusKelas(page, peran);
+          await pilihBulan(page, 'Juli');
+          const tahan = { ...tunda(), cocok: (q) => q.nis === `eq.${NIS_M.danish}`, tertahan: 0 };
+          globalThis.__tahan = tahan;
+          await pilihSiswa(page, peran, NIS_M.danish);   // memilih kelas (kepala sekolah) lalu siswa
+          await tungguTertahan(page, tahan);
+          const bagian = await pilih(page, NIS_M.bilal);
+          await page.waitForTimeout(700);
+          tahan.lepas();
+          await page.waitForTimeout(700);
+          const teks = await bagian.innerText();
+          periksa(`G3b ${label}: jawaban Danish yang terlambat tidak menimpa kartu Bilal`,
+            tahan.tertahan === 1 && KALIMAT_BILAL.every((k) => teks.includes(k)) && !teks.includes('4 dari 10 materi'),
+            teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 200).replace(/\n+/g, ' | '));
+          globalThis.__tahan = null;
+          await page.close();
+          await konteks.close();
+        }
+
+        /* (c) Perlu Pendampingan, bulan lama -> baru dengan materi kelas
+           bulan baru ditahan: alasan tidak boleh memuat nama materi bulan
+           lama; sesudah jawaban datang, alasan bulan baru tampil. */
+        {
+          const konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+          const { page } = await bukaDasbor(konteks, peran, jalur);
+          await fokusKelas(page, peran);
+          await pilihBulan(page, 'Juli');
+          const awal = await tindak(page).innerText();
+          periksa(`G3b ${label}: prasyarat, alasan materi Juli tampil`, awal.includes('— materi: Pecahan, Desimal'));
+          const tahan = { ...tunda(), cocok: (q) => q.bulan === 'eq.Agustus' && !q.nis, tertahan: 0 };
+          globalThis.__tahan = tahan;
+          await pilihBulan(page, 'Agustus');
+          await tungguTertahan(page, tahan);
+          const selama = await tindak(page).innerText();
+          periksa(`G3b ${label}: selama materi Agustus ditahan, alasan tanpa nama/jumlah materi bulan Juli`,
+            tahan.tertahan >= 1 && !selama.includes('Pecahan, Desimal') && !selama.includes('materi belum sangat baik') && !selama.includes('Penjumlahan'),
+            selama.replace(/\n+/g, ' | ').slice(0, 240));
+          tahan.lepas();
+          await page.waitForTimeout(700);
+          const sesudah = await tindak(page).innerText();
+          periksa(`G3b ${label}: sesudah materi Agustus datang, alasan Agustus tampil ("— materi: Pecahan")`,
+            sesudah.includes('MTK 72 (target 90) — materi: Pecahan'), sesudah.replace(/\n+/g, ' | ').slice(0, 240));
+          globalThis.__tahan = null;
+          await page.close();
+          await konteks.close();
+        }
+      }
+    }
+
     console.log('  G4. kelas dengan > 1.000 baris materi terbaca utuh');
     {
       const pengisi = (nis, mapel, bulan, jumlah, mulai) => Array.from({ length: jumlah }, (_, i) => ({
@@ -880,7 +992,7 @@ try {
         await fokusKelas(page, peran);
         await pilihBulan(page, 'Juli');
         const teksTindak = await tindak(page).innerText();
-        periksa(`G4 ${label}: Perlu Pendampingan membaca halaman kedua (Danish: 8 materi)`, teksTindak.includes('MTK 72 (target 90) · 8 materi belum sangat baik'));
+        periksa(`G4 ${label}: Perlu Pendampingan membaca halaman kedua (Danish: 8 materi)`, teksTindak.includes('MTK 72 (target 90) — 8 materi belum sangat baik'));
         const offsetKelas = globalThis.__logMateri.filter((q) => q.bulan === 'eq.Juli').map((q) => q.offset);
         periksa(`G4 ${label}: materi kelas dibaca dua halaman (offset 0 lalu 1000)`, offsetKelas.join() === '0,1000', offsetKelas.join());
         const bagian = await pilihSiswa(page, peran, NIS_M.danish);
