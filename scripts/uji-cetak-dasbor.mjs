@@ -19,6 +19,10 @@
  *      Siswa" sama sekali; tombol "Cetak Laporan Siswa" mencetak HANYA
  *      bagian itu, untuk siswa yang sedang dipilih.
  *
+ *   7. Materi yang Perlu Diperkuat Sekelas (Fase 5): kartu tampil di layar,
+ *      tetapi TIDAK tercetak -- bukan di laporan bulanan, bukan di cetak
+ *      siswa -- dan tidak memakan tempat (membuangnya dari halaman tidak
+ *      mengubah isi maupun tinggi lembar); tidak ada lembar kosong baru.
  *   6. Catatan Materi (Fase 3): kartu di Telusur ikut sasaran cetak 'siswa'
  *      dan TIDAK ikut laporan bulanan; lipatan "Lihat daftar" tidak
  *      tercetak; tidak ada lembar kosong; grafik tercetak tidak rusak.
@@ -32,7 +36,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { NIS as NIS_M, NAMA_PANJANG, barisMateriDasar, beriId } from './fixture-catatan-materi.mjs';
+import { NIS as NIS_M, NAMA_PANJANG, barisMateriDasar, barisMateriSekelas, beriId } from './fixture-catatan-materi.mjs';
 
 /* Playwright bukan kebergantungan proyek ini -- ia hanya alat uji, dan
    memasukkannya ke package.json akan menyeret unduhan peramban ke tiap
@@ -637,6 +641,81 @@ try {
       else periksa('tidak ada lembar kosong baru (tiap halaman > 30 kata)', kata.every((k) => k > 30), kata.join(','));
       await page.close();
     }
+
+    /* ============================================================
+       Skenario 5 dan 6 -- Materi yang Perlu Diperkuat Sekelas (Fase 5)
+       Kartu terlihat di layar, tetapi TIDAK tercetak: bukan di laporan
+       bulanan, bukan di cetak siswa. Dibuktikan dua cara: (a) teksnya
+       tidak ada di lembar cetak dan elemennya tidak terlihat (juga bila
+       lipatannya dibuka paksa), dan (b) membuang kartu dari halaman TIDAK
+       mengubah isi maupun tinggi lembar cetak -- kartu tidak memakan
+       tempat sama sekali, sehingga tidak ada lembar kosong baru.
+       ============================================================ */
+    const aslinya = TABEL.nilai_materi;
+    TABEL.nilai_materi = beriId(barisMateriSekelas());
+    const KALIMAT_KARTU = ['Diperkuat Sekelas', 'Bangun ruang: 15 dari 24', 'Pecahan, ke-1: 14 dari 24', 'Lihat semua (9)', 'Membaca nyaring: 11 dari 24', 'belum sangat baik, '];
+    const periksaKartuTakTercetak = async (page, h, jenis) => {
+      const layar = await page.evaluate(() => {
+        const k = document.querySelector('section[class*="kartuMateriKelas"]');
+        return k ? { ada: true, teks: k.textContent } : { ada: false };
+      });
+      periksa(`${jenis}: kartu ada di halaman (uji tidak kosong)`, layar.ada && layar.teks.includes('Bangun ruang: 15 dari 24'));
+      const lembar = await page.evaluate(() => {
+        const k = document.querySelector('section[class*="kartuMateriKelas"]');
+        const det = k.querySelector('details');
+        const sebelum = det.open;
+        det.open = true; // mesin cetak membuka semua <details>
+        const terlihat = k.checkVisibility();
+        const terlihatLipat = det.checkVisibility();
+        det.open = sebelum;
+        return { terlihat, terlihatLipat, tinggiDenganKartu: document.documentElement.scrollHeight, teksDenganKartu: document.body.innerText };
+      });
+      periksa(`${jenis}: kartu TIDAK terlihat di kertas (juga bila lipatan dibuka paksa)`, lembar.terlihat === false && lembar.terlihatLipat === false, JSON.stringify({ k: lembar.terlihat, l: lembar.terlihatLipat }));
+      periksa(`${jenis}: teks kartu TIDAK ada di lembar cetak`, KALIMAT_KARTU.every((k) => !h.teks.includes(k)), KALIMAT_KARTU.filter((k) => h.teks.includes(k)).join(' | '));
+      const tanpa = await page.evaluate(() => {
+        document.querySelector('section[class*="kartuMateriKelas"]').remove();
+        return { tinggi: document.documentElement.scrollHeight, teks: document.body.innerText };
+      });
+      periksa(`${jenis}: membuang kartu tidak mengubah isi lembar cetak (kartu tidak menyumbang apa pun)`, tanpa.teks === lembar.teksDenganKartu);
+      periksa(`${jenis}: membuang kartu tidak mengubah tinggi lembar (kartu tidak memakan tempat)`, tanpa.tinggi === lembar.tinggiDenganKartu, `${lembar.tinggiDenganKartu} -> ${tanpa.tinggi}`);
+    };
+
+    console.log(`\n=== ${label} · Materi Sekelas di cetak bulanan ===`);
+    {
+      const page = await bukaMateri(konteks, peran, jalur, NIS_M.danish);
+      const layar = await page.locator('body').innerText();
+      periksa('kartu "Materi yang Perlu Diperkuat Sekelas · Juli" tampil di layar', layar.includes('Materi yang Perlu Diperkuat Sekelas · Juli'));
+      const h = await ukurCetak(page, `${label}-materi-sekelas-bulanan`);
+      periksa('laporan bulanan: judul laporan tetap tercetak', h.teks.includes('Laporan Bulanan'));
+      periksa('laporan bulanan: Perlu Pendampingan tetap tercetak', h.teks.includes('Perlu Pendampingan'));
+      await periksaKartuTakTercetak(page, h, 'laporan bulanan');
+      periksaBersama(h);
+      const kata = kataTiapHalaman(h.pdf);
+      if (kata === null) console.log('DILEWATI  tidak ada lembar kosong — pdfinfo/pdftotext tidak terpasang');
+      else periksa('laporan bulanan: tidak ada lembar kosong baru (tiap halaman > 30 kata)', kata.every((k) => k > 30), kata.join(','));
+      await page.close();
+    }
+
+    console.log(`\n=== ${label} · Materi Sekelas di cetak siswa ===`);
+    {
+      const page = await bukaMateri(konteks, peran, jalur, NIS_M.danish);
+      await page.evaluate(() => {
+        window.__printDipanggil = false;
+        window.print = () => { window.__printDipanggil = true; };
+      });
+      await page.getByRole('button', { name: 'Cetak Laporan Siswa' }).click();
+      await page.waitForFunction(() => window.__printDipanggil === true, null, { timeout: 5000 });
+      const h = await ukurCetak(page, `${label}-materi-sekelas-siswa`, false);
+      periksa('cetak siswa: judul "Laporan Capaian Siswa" tetap tercetak', h.teks.includes('Laporan Capaian Siswa'));
+      periksa('cetak siswa: Catatan Materi siswa tetap tercetak (tidak ikut terhapus)', h.teks.includes('Catatan Materi · Juli'));
+      await periksaKartuTakTercetak(page, h, 'cetak siswa');
+      periksaBersama(h);
+      const kata = kataTiapHalaman(h.pdf);
+      if (kata === null) console.log('DILEWATI  tidak ada lembar kosong — pdfinfo/pdftotext tidak terpasang');
+      else periksa('cetak siswa: tidak ada lembar kosong baru (tiap halaman > 30 kata)', kata.every((k) => k > 30), kata.join(','));
+      await page.close();
+    }
+    TABEL.nilai_materi = aslinya;
   }
 } finally {
   await peramban.close();

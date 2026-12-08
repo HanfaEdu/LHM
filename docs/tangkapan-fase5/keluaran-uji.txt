@@ -1,0 +1,22 @@
+# Keluaran uji Fase 5 (ringkasan: hitungan baris OK/GAGAL per uji; semua exit=0)
+uji-ringkasan-materi-kelas: OK=100 GAGAL=0
+uji-catatan-materi: OK=145 GAGAL=0
+uji-sinkron-materi: OK=167 GAGAL=0
+uji-sinkron-pg: OK=18 GAGAL=0
+uji-sinkron-terikat: OK=92 GAGAL=0
+uji-sinkron: OK=24 GAGAL=0
+uji-statistik: OK=34 GAGAL=0
+uji-jenjang: OK=49 GAGAL=0
+uji-cakupan-jenjang: OK=31 GAGAL=0
+uji-ketahanan-data: OK=74 GAGAL=0
+uji-tampilan-dasbor: OK=398 GAGAL=0
+uji-privasi-rapor: OK=65 GAGAL=0
+uji-cetak-dasbor: OK=239 GAGAL=0
+uji-cetak-rapor: OK=20 GAGAL=0
+
+# Mutasi berbasis build (semua merah)
+### M17 kartu ikut tercetak (aturan @media print dibuang): exit=1 merah=16
+### M18 kartu muncul pada [] (kartu kosong dirender): exit=1 merah=16
+### M19 useMuatMalas tanpa pembanding kunci (saja): exit=1 merah=2
+### M20 useMuatMalas tanpa kunci + filter bulan dibuang di fungsi murni: exit=1 merah=6
+### M21 kartu di atas Perlu Pendampingan: merah=2 (H wali kelas 390 dan 1280)

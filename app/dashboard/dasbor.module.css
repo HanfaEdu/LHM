@@ -180,6 +180,7 @@
 .kartuPengMtk   { --aksen: var(--seri-2); }
 .kartuRingkas  { --aksen: var(--emas); }
 .kartuTindak   { --aksen: var(--kritis); }
+.kartuMateriKelas { --aksen: var(--perhatian); }
 .kartuAlat     { --aksen: var(--tinta-samar); }
 
 /* Penanda bagian "Telusur Satu Siswa". Tidak ada gaya di layar -- di sana
@@ -1509,6 +1510,52 @@
   overflow-wrap: anywhere;
 }
 
+/* ----------------------------------------------------------------
+   Materi yang Perlu Diperkuat Sekelas (Fase 5)
+   ----------------------------------------------------------------
+   Nama materi ditulis guru dengan panjang sembarang: kalimat boleh
+   membungkus di mana pun supaya satu nama panjang tidak melebarkan
+   kartu di ponsel 390px. Kartu ini tidak pernah tercetak (aturannya di
+   blok @media print paling bawah). */
+.mapelMateriKelas {
+  min-width: 0;
+  padding: 0.7rem 0 0;
+  border-top: 1px solid var(--garis);
+}
+
+.mapelMateriKelas:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.daftarMateriKelas {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+
+.daftarMateriKelas li + li {
+  margin-top: 0.3rem;
+}
+
+.lipatMateriKelas {
+  margin-top: 0.5rem;
+}
+
+.lipatMateriKelas > summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--tinta-lembut);
+}
+
+.lipatMateriKelas > .daftarMateriKelas {
+  margin-top: 0.4rem;
+}
+
 /* ================================================================
    CETAK / SIMPAN PDF  —  BLOK INI HARUS TETAP PALING BAWAH
    ================================================================
@@ -1971,5 +2018,16 @@
   .catatanMapel {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  /* ----------------------------------------------------------------
+     Materi yang Perlu Diperkuat Sekelas (Fase 5)
+     ----------------------------------------------------------------
+     Kartu ini tidak ikut tercetak pada versi pertama (RENCANA_CATATAN_
+     MATERI 14.1): bukan di laporan bulanan, bukan di lembar siswa.
+     Ditulis .kartu.kartuMateriKelas supaya menang atas aturan .kartu
+     di atas yang kekhususannya hanya satu kelas. */
+  .kartu.kartuMateriKelas {
+    display: none !important;
   }
 }

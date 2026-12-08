@@ -60,6 +60,7 @@ import {
   KerangkaMemuat,
   KeteranganQuran,
   LayarGalat,
+  MateriPerluDiperkuat,
   MeterKetuntasan,
   PeringatanDini,
   RekapQuran,
@@ -737,6 +738,11 @@ export default function DasborKepalaSekolah() {
                 bulan={bulan}
               />
             </section>
+
+            {/* Fase 5: materi yang paling banyak belum sangat baik sekelas.
+                Memakai materiKelas yang sama (tanpa permintaan baru); tidak
+                merender apa pun bila kosong, gagal, atau belum memenuhi syarat. */}
+            <MateriPerluDiperkuat materi={materiKelas} bulan={bulan} target={kelasFokus.target} />
           </>
         )}
 
