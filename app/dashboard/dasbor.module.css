@@ -471,6 +471,9 @@
 .alasan {
   color: var(--tinta-lembut);
   font-size: 0.82rem;
+  /* Alasan kini bisa memuat nama materi panjang ("— materi: ..."): boleh
+     membungkus di mana pun, tidak melebarkan baris di ponsel. */
+  overflow-wrap: anywhere;
 }
 
 .tumpuk2 {
@@ -1442,6 +1445,70 @@
   color: var(--tinta-lembut);
 }
 
+/* ----------------------------------------------------------------
+   Catatan Materi (Telusur Satu Siswa)
+   ----------------------------------------------------------------
+   Nama materi ditulis guru dengan panjang sembarang: semua teks boleh
+   membungkus di mana pun (overflow-wrap: anywhere) supaya satu nama
+   panjang tidak melebarkan kartu di ponsel 390px. */
+.catatanMateri {
+  min-width: 0;
+}
+
+.catatanMapel {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--garis);
+}
+
+.catatanMapel:first-of-type {
+  border-top: none;
+}
+
+.kalimatMateri {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+
+/* Catatan khusus guru (nama materi kosong, sel tak terbaca): lebih pelan
+   dari kalimat utama. */
+.catatanGuru {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--tinta-samar);
+  overflow-wrap: anywhere;
+}
+
+.rincianMateri {
+  margin-top: 0.5rem;
+}
+
+.rincianMateri > summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--tinta-lembut);
+}
+
+.judulDaftarMateri {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--tinta-lembut);
+}
+
+.daftarMateri {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--tinta-lembut);
+  overflow-wrap: anywhere;
+}
+
 /* ================================================================
    CETAK / SIMPAN PDF  —  BLOK INI HARUS TETAP PALING BAWAH
    ================================================================
@@ -1887,5 +1954,22 @@
   /* 6.5: baris penyaring tidak tercetak, termasuk bingkainya. */
   .barisPenyaring {
     display: none !important;
+  }
+
+  /* ----------------------------------------------------------------
+     Catatan Materi
+     ----------------------------------------------------------------
+     Kartu ini berada di dalam .bagianTelusur, jadi ia ikut sasaran cetak
+     'siswa' dan TIDAK ikut laporan bulanan tanpa aturan tambahan. Yang
+     disembunyikan hanya lipatan "Lihat daftar": mesin cetak membuka
+     semua <details>, jadi lipatan ini dibuang seluruhnya, bukan
+     sekadar ditutup. Satu mapel tidak dipenggal di tengah kalimatnya. */
+  .rincianMateri {
+    display: none !important;
+  }
+
+  .catatanMapel {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   CartesianGrid,
@@ -30,6 +30,7 @@ import {
   selisihAngka,
   tingkatKetuntasan,
 } from '@/lib/statistik';
+import { alasanDenganMateri, susunKartuMateri } from '@/lib/tampil-catatan-materi';
 import LegendaGrafik from '@/app/komponen/LegendaGrafik';
 import TombolKeluar from '@/app/komponen/TombolKeluar';
 import PenandaTarget, { LEGENDA_PENANDA_TARGET } from '@/app/komponen/PenandaTarget';
@@ -918,8 +919,13 @@ export function RekapQuran({ jenis, baris }) {
 /* ================================================================
    Peringatan dini
    ================================================================ */
-export function PeringatanDini({ baris, target }) {
-  const perlu = peringatanDini(baris, target, useMapel());
+export function PeringatanDini({ baris, target, materi, bulan }) {
+  const mapel = useMapel();
+  /* `materi` (Catatan Materi seluruh kelas pada `bulan`) hanya menambah
+     "— materi: ..." di ujung alasan mapel. Kosong, null, atau gagal dimuat:
+     alasan persis seperti sebelumnya. Aturan siapa yang masuk daftar tidak
+     disentuh -- yang dihitung ulang hanya teks alasannya. */
+  const perlu = alasanDenganMateri(peringatanDini(baris, target, mapel), materi, mapel, bulan, target);
 
   if (!perlu.length) {
     return (
@@ -944,6 +950,87 @@ export function PeringatanDini({ baris, target }) {
         banyaknya aspek yang di bawah target, bukan menurut nilai terendah.
       </p>
     </>
+  );
+}
+
+/* ================================================================
+   Catatan Materi
+   ================================================================ */
+
+/**
+ * Memuat data secara MALAS: `muat()` dipanggil hanya ketika `kunci` tidak
+ * kosong dan berubah, dan hasilnya hanya berlaku untuk kunci yang sedang
+ * dibuka -- jawaban terlambat milik bulan/kelas/siswa sebelumnya dibuang,
+ * bukan ditampilkan di bawah judul yang baru. Pemuat di lib/data-dasbor.js
+ * tidak pernah melempar (gagal = []), jadi tak ada keadaan galat di sini.
+ */
+export function useMuatMalas(kunci, muat) {
+  const [hasil, setHasil] = useState({ kunci: '', baris: [] });
+  useEffect(() => {
+    if (!kunci) return undefined;
+    let batal = false;
+    muat().then(
+      (baris) => !batal && setHasil({ kunci, baris: Array.isArray(baris) ? baris : [] }),
+      () => !batal && setHasil({ kunci, baris: [] })
+    );
+    return () => {
+      batal = true;
+    };
+    // `muat` adalah penutup baru tiap render; yang menentukan hanya `kunci`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunci]);
+  return hasil.kunci === kunci ? hasil.baris : EMPTY;
+}
+const EMPTY = [];
+
+/**
+ * Kartu "Catatan Materi" di Telusur Satu Siswa (bahasa guru). Mengikuti
+ * `bulan` yang sedang dipilih di halaman. Tidak merender apa pun bila siswa
+ * tak punya rata-rata bulanan terisi untuk mapel itu pada bulan tersebut,
+ * atau data materinya kosong/gagal dimuat.
+ *
+ * Catatan guru (mis. "3 penilaian belum diberi nama materi") ditampilkan di
+ * sini dan tidak pernah di rapor orang tua. Daftar lengkap (4 materi atau
+ * lebih) ada di <details>, tidak ikut tercetak.
+ */
+export function CatatanMateriSiswa({ materi, bulanan, bulan, target }) {
+  const mapel = useMapel();
+  const { perMapel } = susunKartuMateri({
+    baris: materi, bulanan, mapel, bulan, target, pembaca: 'guru',
+  });
+  if (!perMapel.length) return null;
+
+  return (
+    <div className={gaya.catatanMateri}>
+      <h3 className={gaya.subJudulKartu} style={{ marginTop: '1.25rem' }}>
+        Catatan Materi · {bulan}
+      </h3>
+      {perMapel.map((m) => (
+        <div key={m.kunci} className={gaya.catatanMapel}>
+          {m.kalimat && <p className={gaya.kalimatMateri}>{m.kalimat}</p>}
+          {m.catatan.map((c, i) => (
+            <p key={i} className={gaya.catatanGuru}>
+              {m.kalimat ? c : `${m.label}: ${c}`}
+            </p>
+          ))}
+          {m.rincian.length > 0 && (
+            <details className={gaya.rincianMateri}>
+              <summary>Lihat daftar</summary>
+              {m.rincian.map((r) => (
+                <div key={r.judul}>
+                  <p className={gaya.judulDaftarMateri}>{r.judul}</p>
+                  <ul className={gaya.daftarMateri}>
+                    {r.butir.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 

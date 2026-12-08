@@ -221,6 +221,34 @@ export async function POST(request) {
     };
   }));
 
+  /* --- Catatan Materi (nilai per materi) anak ini saja ---
+     Privasi: query ditapis kelas_id DAN nis anak itu di basis data, jadi
+     baris teman sekelas tidak pernah sampai ke server ini, apalagi ke
+     respons -- berbeda dari nilaiKelas di atas yang memang berisi satu
+     kelas dan disamarkan sesudahnya. Nama materi bersama nilai teman
+     adalah kebocoran yang tidak bisa disamarkan belakangan. `nis` sengaja
+     tidak ikut dipilih: modul tidak membutuhkannya, dan tiap baris di sini
+     sudah pasti milik anak ini. Kolomnya hanya yang dibaca
+     lib/catatan-materi.js; `catatan` guru dan kolom internal tidak ada.
+
+     Tabel belum ada (migrasi 010 belum dijalankan), galat apa pun, atau
+     hasil kosong semuanya menjadi []: kartu tidak tampil, rapor tidak
+     berubah, dan galatnya tidak sampai ke orang tua. Ini TIDAK boleh
+     menggagalkan rapor, jadi berbeda dari nilaiKelas yang melempar. */
+  let materi = [];
+  try {
+    materi = await ambilSemua(() =>
+      db
+        .from('nilai_materi')
+        .select('mapel, baris_sheet, bulan, tanggal, nama_materi, nilai, status')
+        .eq('kelas_id', kelas.id)
+        .eq('nis', nis)
+        .order('id', { ascending: true })
+    );
+  } catch {
+    materi = [];
+  }
+
   // --- Perbandingan kelas per bulan: teman sekelas tanpa identitas ---
   const perbandingan = {};
   BULAN_AJARAN.forEach((bulan) => {
@@ -275,6 +303,7 @@ export async function POST(request) {
     tahunAjaranTersedia: [...new Set(daftarKelas.map((k) => k.tahun_ajaran))],
     bulanan,
     perbandingan,
+    materi,
   });
 }
 
