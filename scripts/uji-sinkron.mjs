@@ -91,7 +91,7 @@ periksa('dua-duanya gagal: kedua sebab tercatat',
    pemeriksaannya sendiri harus dijaga -- kalau ia diam, tidak ada
    lapis lain di belakangnya.
    ---------------------------------------------------------------- */
-function temuanKesehatan(nilai) {
+function temuanKesehatan(nilai, kapasitasKhusus = {}) {
   const ctx = {
     Logger: { log() {} },
     SpreadsheetApp: {
@@ -101,6 +101,11 @@ function temuanKesehatan(nilai) {
   };
   vm.createContext(ctx);
   vm.runInContext(kode, ctx);
+  // const tingkat-atas tidak menjadi properti ctx, tetapi objeknya bisa
+  // diisi dari dalam VM -- persis cara pemilik mengisinya di skrip.
+  Object.entries(kapasitasKhusus).forEach(([k, v]) => {
+    vm.runInContext(`KAPASITAS_KELAS_KHUSUS[${JSON.stringify(k)}] = ${JSON.stringify(v)};`, ctx);
+  });
   ctx.bacaMasterRekap = () => ({ nilai, targetTeksBermasalah: [] });
 
   let temuan = [];
@@ -144,6 +149,67 @@ const tanpaNis = temuanKesehatan([
 periksa('baris tanpa NIS tidak dianggap kembar', !tanpaNis.includes('dipakai lebih dari satu'));
 periksa('baris tanpa NIS tetap dilaporkan sebagai NIS kosong',
   tanpaNis.includes('baris siswa tanpa NIS'));
+
+/* ----------------------------------------------------------------
+   Kapasitas kelas (Fase 4)
+   ----------------------------------------------------------------
+   Template baku memuat 25 siswa per blok bulan. Kelas yang sudah
+   dilebarkan tangan (KAPASITAS_KELAS_KHUSUS) tidak boleh terus dikatai
+   "dari kapasitas 25", dan kelas yang MELEBIHI kapasitasnya harus
+   dilaporkan sebagai KESALAHAN, bukan peringatan: spreadsheet-nya
+   rusak diam-diam, dan hanya pemeriksaan ini yang akan menangkapnya.
+   Siswa sintetis; tidak ada data nyata. */
+const siswaKelas = (kelas, jumlah) => Array.from({ length: jumlah }, (_, i) =>
+  barisUji(`SDYFK-9${String(i).padStart(2, '0')}`, `Siswa Uji ${i + 1}`, kelas)).flat();
+const barisKapasitas = (nilai, kapasitasKhusus) => temuanKesehatan(nilai, kapasitasKhusus)
+  .split('\n').filter((b) => b.includes('dari kapasitas')).join('\n');
+
+{
+  const k22 = barisKapasitas(siswaKelas('6', 22));
+  periksa('baku, 22 siswa: tidak ada temuan kapasitas', k22 === '');
+
+  const k23 = barisKapasitas(siswaKelas('6', 23));
+  periksa('baku, 23 siswa (K-2): peringatan "23 dari kapasitas 25 siswa"',
+    k23.includes('Kelas 6: 23 dari kapasitas 25 siswa'));
+  periksa('baku, 23 siswa: peringatan, bukan kesalahan', !k23.includes('KESALAHAN'));
+
+  const k25 = barisKapasitas(siswaKelas('6', 25));
+  periksa('baku, 25 siswa (tepat penuh): masih peringatan, bukan kesalahan',
+    k25.includes('Kelas 6: 25 dari kapasitas 25 siswa') && !k25.includes('KESALAHAN'));
+
+  const k26 = barisKapasitas(siswaKelas('6', 26));
+  periksa('baku, 26 siswa: KESALAHAN "26 dari kapasitas 25 siswa"',
+    k26.includes('KESALAHAN') && k26.includes('Kelas 6: 26 dari kapasitas 25 siswa'));
+  periksa('kesalahan menunjuk docs/KELAS_LEBIH_25.md', k26.includes('docs/KELAS_LEBIH_25.md'));
+
+  // Kelas yang dilebarkan: kapasitas 26.
+  const khusus = { '6': 26 };
+  periksa('khusus 26, 23 siswa: tidak ada temuan (K-2 = 24)',
+    barisKapasitas(siswaKelas('6', 23), khusus) === '');
+  const s24 = barisKapasitas(siswaKelas('6', 24), khusus);
+  periksa('khusus 26, 24 siswa (K-2): peringatan "dari kapasitas 26"',
+    s24.includes('Kelas 6: 24 dari kapasitas 26 siswa') && !s24.includes('KESALAHAN'));
+  const s26 = barisKapasitas(siswaKelas('6', 26), khusus);
+  periksa('khusus 26, 26 siswa: peringatan, BUKAN kesalahan, dan tidak menyebut kapasitas 25',
+    s26.includes('Kelas 6: 26 dari kapasitas 26 siswa') && !s26.includes('KESALAHAN') && !s26.includes('kapasitas 25'));
+  const s27 = barisKapasitas(siswaKelas('6', 27), khusus);
+  periksa('khusus 26, 27 siswa: KESALAHAN "27 dari kapasitas 26 siswa"',
+    s27.includes('KESALAHAN') && s27.includes('Kelas 6: 27 dari kapasitas 26 siswa'));
+
+  // Kapasitas khusus satu kelas tidak bocor ke kelas lain.
+  const lain = barisKapasitas([...siswaKelas('4', 26), ...siswaKelas('6', 26)], khusus);
+  periksa('kelas lain tetap 25: kelas 4 (26 siswa) KESALAHAN',
+    lain.includes('KESALAHAN — Kelas 4: 26 dari kapasitas 25 siswa'));
+  periksa('kelas 6 di pengujian yang sama tetap bukan kesalahan',
+    !lain.includes('KESALAHAN — Kelas 6'));
+
+  // Isian ngawur tidak boleh mematikan pemeriksaan.
+  ['26', 0, -3, 25.5].forEach((ngawur) => {
+    const t = barisKapasitas(siswaKelas('6', 26), { '6': ngawur });
+    periksa(`isian ${JSON.stringify(ngawur)} jatuh ke 25 dan 26 siswa tetap kesalahan`,
+      t.includes('KESALAHAN') && t.includes('dari kapasitas 25 siswa'));
+  });
+}
 
 /* ----------------------------------------------------------------
    Jalur materi (Fase 2) TERPISAH dari sinkronkanSemua()
