@@ -1304,7 +1304,7 @@ try {
           const mtk = langsung.find((d) => d.judul === 'Matematika');
           const bi = langsung.find((d) => d.judul === 'B. Indonesia');
           periksa(`${awal}: Matematika menampilkan 5 teratas, persis`, JSON.stringify(mtk.butir) === JSON.stringify(MTK_TAMPIL), mtk.butir.join(' | '));
-          periksa(`${awal}: Matematika: sisanya dalam <details> "Lihat semua (9)", TERTUTUP`, mtk.ringkasan === 'Lihat semua (9)' && mtk.terbuka === false, `${mtk.ringkasan} ${mtk.terbuka}`);
+          periksa(`${awal}: Matematika: sisanya dalam <details> "Lihat 4 lainnya", TERTUTUP`, mtk.ringkasan === 'Lihat 4 lainnya' && mtk.terbuka === false, `${mtk.ringkasan} ${mtk.terbuka}`);
           periksa(`${awal}: isi lipatan persis 4 butir sisanya`, JSON.stringify(mtk.lipat) === JSON.stringify(MTK_LIPAT), mtk.lipat.join(' | '));
           periksa(`${awal}: B. Indonesia dua butir tanpa lipatan`, JSON.stringify(bi.butir) === JSON.stringify(BINDO) && bi.ringkasan === null);
           const teksKartu = await kartu.innerText();
@@ -1390,7 +1390,7 @@ try {
         const tungguTertahan = async (page, tahan) => {
           for (let i = 0; i < 40 && !tahan.tertahan; i += 1) await page.waitForTimeout(100);
         };
-        const SISA_JULI = ['Bangun ruang', 'Pecahan, ke-1', 'Waktu', 'Membaca nyaring', 'Lihat semua (9)', 'penilaian tgl 20'];
+        const SISA_JULI = ['Bangun ruang', 'Pecahan, ke-1', 'Waktu', 'Membaca nyaring', 'Lihat 4 lainnya', 'penilaian tgl 20'];
         for (const [peran, jalur, label] of HALAMAN_UJI) {
           globalThis.__modeMateri = 'data';
           globalThis.__dataMateri = SEKELAS;

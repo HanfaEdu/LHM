@@ -653,7 +653,7 @@ try {
        ============================================================ */
     const aslinya = TABEL.nilai_materi;
     TABEL.nilai_materi = beriId(barisMateriSekelas());
-    const KALIMAT_KARTU = ['Diperkuat Sekelas', 'Bangun ruang: 15 dari 24', 'Pecahan, ke-1: 14 dari 24', 'Lihat semua (9)', 'Membaca nyaring: 11 dari 24', 'belum sangat baik, '];
+    const KALIMAT_KARTU = ['Diperkuat Sekelas', 'Bangun ruang: 15 dari 24', 'Pecahan, ke-1: 14 dari 24', 'Lihat 4 lainnya', 'Membaca nyaring: 11 dari 24', 'belum sangat baik, '];
     const periksaKartuTakTercetak = async (page, h, jenis) => {
       const layar = await page.evaluate(() => {
         const k = document.querySelector('section[class*="kartuMateriKelas"]');
