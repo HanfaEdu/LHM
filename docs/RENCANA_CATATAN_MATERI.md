@@ -1418,9 +1418,10 @@ Catatan:
    kelas-bulan di data nyata, karena 40% siswa di bawah 90 mudah tercapai.
    Itu akibat aturan yang disepakati, bukan galat; bila terlalu ramai di
    lapangan, ambang 40% adalah satu konstanta (`AMBANG_SULIT_PERSEN`).
-4. Dua uji build-berbasis `useMuatMalas` tanpa kunci saja tidak merah di
-   kartu ini karena fungsi murni sudah menyaring bulan; penjagaan ganda itu
-   disengaja.
+4. Menghapus pembanding kunci di `useMuatMalas` saja tidak membuat uji kartu
+   ini merah, karena fungsi murni sudah menyaring bulan; mutasi gabungan
+   (pembanding kunci dan filter bulan sama-sama dibuang) merah. Penjagaan
+   ganda itu disengaja.
 5. Pemeriksaan visual pada data nyata di peramban hidup belum bisa dilakukan
    (tabel produksi masih kosong); itu bagian dari pemeriksaan satu rapor nyata
    dan dasbor oleh pemilik setelah sinkron materi pertama (bagian 12.3 dan
