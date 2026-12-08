@@ -1059,8 +1059,9 @@ Manajer menjalankan Gerbang C sendiri sesudahnya.
 
 ### 13.9 Gerbang C (Fase 3): hasil pemeriksaan manajer
 
-PR Fase 3: HanfaEdu/LHM#44, commit `34db214`. **Belum dinyatakan selesai**
-dan belum digabung: menunggu R-F3-1 (bagian 13.10).
+PR Fase 3: HanfaEdu/LHM#44. Pemeriksaan pertama pada commit `34db214`;
+satu mutasi lolos dan satu pemisah perlu diperbaiki, keduanya diselesaikan
+lewat R-F3-1 (bagian 13.10, commit `b60bbeb`; hasil verifikasi di 13.11).
 
 **Lulus**
 - `npm run build` hijau. Uji pelaksana dihitung ulang manajer: tampilan 289,
@@ -1125,3 +1126,38 @@ dan belum digabung: menunggu R-F3-1 (bagian 13.10).
 Setelah R-F3-1 lolos, manajer menyatakan Fase 3 selesai dan menggabungkan
 PR #44. Tangkapan layar yang dikomit di `docs/tangkapan-fase3/` boleh tetap
 (2,8 MB, dapat dibuat ulang lewat `scripts/buat-tangkapan-catatan-materi.mjs`).
+
+### 13.11 Status: Fase 3 SELESAI
+
+Dinyatakan selesai oleh manajer setelah R-F3-1 lolos QC. PR Fase 3:
+HanfaEdu/LHM#44, commit akhir `b60bbeb`, digabung ke `main` (commit gabungan
+`6fa2d89`).
+
+- **Uji, dihitung ulang manajer pada commit akhir:** tampilan dasbor 306
+  (sebelumnya 289; tambahan 17 untuk penjaga jawaban terlambat dan pemisah),
+  privasi rapor 58, cetak dasbor 157, cetak rapor 20 (390) dan 20 (1280);
+  regresi `catatan-materi` 145, `sinkron-materi` 167, `sinkron-pg` 18,
+  `sinkron-terikat` 92, `sinkron` 24, `statistik` 34, `jenjang` 49,
+  `cakupan-jenjang` 31, `ketahanan-data` 74. Build hijau. Nol gagal.
+- **Mutasi yang dulu lolos kini tertangkap:** `useMuatMalas` mengembalikan
+  `hasil.baris` tanpa membandingkan `kunci` membuat 2 pemeriksaan merah
+  (wali kelas dan kepala sekolah). Uji menahan jawaban di peramban, memastikan
+  penahanan benar terjadi, lalu memeriksa isi halaman selama dan sesudah
+  jawaban datang. Mutasi tambahan (pemisah kembali ke " · ") membuat 21
+  pemeriksaan merah.
+- **Data nyata, ulang:** Juwana 839 dan Pati 1.365 kartu mapel-bulan, sama
+  dengan rekonsiliasi; Perlu Pendampingan Juwana 202 dan Pati 419 alasan
+  diperkaya, seluruhnya berbentuk "... — materi: ..." dan nol yang memuat " · "
+  di dalam satu alasan; 96 siswa Pati dengan dua alasan atau lebih kini
+  terbaca jelas ("B. Indo 84 (target 90) — 6 materi belum sangat baik ·
+  MTK 88 (target 90) — materi: ...").
+- Hanya enam berkas yang berubah pada R-F3-1 (tiga kode/komentar, dua uji,
+  tangkapan layar dan log); tidak ada perubahan perilaku lain.
+
+**Yang belum teruji dan menjadi tugas pemilik:** kartu belum pernah dilihat
+dengan data nyata di peramban sungguhan (tabel produksi masih kosong sampai
+bagian 12.3 dijalankan). Sesuai Gerbang C, pemilik meninjau satu rapor nyata
+di Juwana sesudah sinkron materi pertama dan sebelum Pati diaktifkan.
+
+Tahap berikutnya: **Fase 4** (kapasitas kelas, wajib sebelum Pati diaktifkan)
+dan pengaktifan data (bagian 12.3). Fase 5 menunggu keputusan manajer.
