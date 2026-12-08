@@ -20,6 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { BULAN_AJARAN } from '@/quran_mapping';
 import {
   muatDaftarKelas,
+  muatKerangkaMateri,
   muatMateriKelas,
   muatMateriSiswa,
   muatNilaiKelas,
@@ -47,6 +48,7 @@ import {
   trenKetuntasan,
 } from '@/lib/statistik';
 import { poinUntuk } from '@/lib/poin';
+import { susunKerangka } from '@/lib/catatan-materi';
 import { tampilKelas } from '@/lib/kelas';
 import {
   BarisAngkaKunci,
@@ -380,6 +382,21 @@ export default function DasborKepalaSekolah() {
   const materiKelas = useMuatMalas(
     adaSkor && idKelasFokus && bulan && kelasFokus.jumlah > 0 ? `kelas|${idKelasFokus}|${bulan}` : '',
     () => muatMateriKelas(idKelasFokus, bulan)
+  );
+  /* Kerangka penilaian kelas SISWA YANG DIBUKA (F6-1). Bila kelas itu sama
+     dengan kelas fokus, diturunkan dari materiKelas tanpa permintaan baru;
+     bila berbeda, dimuat malas (lima kolom, tanpa nis/nilai/status). */
+  // String(): kelasSiswa datang dari <select> (teks), idKelasFokus dari basis data (angka).
+  const sekelasFokus = !!kelasSiswa && !!idKelasFokus && String(kelasSiswa) === String(idKelasFokus);
+  const kerangkaLain = useMuatMalas(
+    adaSkor && kelasSiswa && nisSiswa && bulan && !sekelasFokus
+      ? `kerangka|${kelasSiswa}|${bulan}`
+      : '',
+    () => muatKerangkaMateri(kelasSiswa, bulan)
+  );
+  const kerangkaMateri = useMemo(
+    () => susunKerangka(sekelasFokus ? materiKelas : kerangkaLain),
+    [sekelasFokus, materiKelas, kerangkaLain]
   );
 
   if (galat) return <LayarGalat pesan={galat} />;
@@ -811,6 +828,7 @@ export default function DasborKepalaSekolah() {
                   bulanan={bulananSiswa}
                   bulan={bulan}
                   target={targetSiswa}
+                  kerangka={kerangkaMateri}
                 />
               )}
 

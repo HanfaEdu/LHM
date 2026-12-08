@@ -116,8 +116,29 @@ const KOLOM_MATERI = ['mapel', 'baris_sheet', 'bulan', 'tanggal', 'nama_materi',
 const RAHASIA = ['Materi Rahasia Teman B', 'Materi Rahasia Teman C', 'Materi Rahasia Teman D', 'Materi Rahasia Kelas Lain',
   'CATATAN-GURU-RAHASIA', 'CATATAN-TEMAN', 'Tahun Lalu'];
 
+/* ---- Kerangka penilaian kelas (F6-1): isi view kerangka_materi (migrasi
+   011). Daftar PENILAIAN, bukan nilai: satu baris per (kelas, mapel, bulan,
+   baris_sheet). Diturunkan dari barisan anak itu (supaya kalimat uji lama
+   tidak berubah) ditambah satu penilaian susulan yang anak itu TIDAK punya,
+   ditambah penilaian kelas lain dan kelas lama yang tidak boleh ikut.
+   Baris view sengaja membawa kolom `nis`, `nilai`, `status` pada
+   BERKAS fixture ini; yang membuktikan privasi adalah select rute (lima
+   kolom) dan saringan bentuk susunKerangka, bukan kerapian fixture. */
+const KERANGKA_VIEW = [
+  ...MATERI.filter((r) => r.kelas_id === 7 && r.nis === NIS_ANAK).map((r) => ({
+    kelas_id: 7, mapel: r.mapel, bulan: r.bulan, urutan_bulan: r.urutan_bulan,
+    baris_sheet: r.baris_sheet, nama_materi: r.nama_materi, tanggal: r.tanggal,
+    nis: 'SDYFK-282', nilai: 12, status: null,
+  })),
+  { kelas_id: 7, mapel: 'mtk', bulan: 'Agustus', urutan_bulan: 2, baris_sheet: 30, nama_materi: 'Penilaian susulan kelas', tanggal: 21, nis: 'SDYFK-283', nilai: 31, status: null },
+  { kelas_id: 8, mapel: 'mtk', bulan: 'Juli', urutan_bulan: 1, baris_sheet: 7, nama_materi: 'Kerangka Kelas Lain', tanggal: 5, nis: 'SDYFK-299', nilai: 20, status: null },
+  { kelas_id: 6, mapel: 'mtk', bulan: 'Juli', urutan_bulan: 1, baris_sheet: 7, nama_materi: 'Kerangka Tahun Lalu', tanggal: 5, nis: 'SDYFK-281', nilai: 60, status: null },
+];
+const LIMA_KOLOM = ['mapel', 'bulan', 'baris_sheet', 'nama_materi', 'tanggal'];
+
 const tabel = {
   nilai_materi: MATERI,
+  kerangka_materi: KERANGKA_VIEW,
   akses_ortu: [{ nis: NIS_ANAK, token: 'tokenUjiPrivasi', pin_hash: null, aktif: true }],
   siswa: daftarNis.map((nis) => ({ nis, nama_lengkap: NAMA[nis], nama_panggilan: NAMA[nis].split(' ')[0] })),
   penempatan: [
@@ -144,6 +165,7 @@ function buatDbPalsu() {
          (relasi bersarang ber-tanda kurung dibiarkan utuh). Tanpa ini uji
          tidak bisa menangkap kolom yang bocor karena select terlalu lebar. */
       const proyeksi = (r) => {
+        if (globalThis.__tanpaProyeksi?.has(nama)) return r;
         if (!kolom || kolom === '*' || /[()]/.test(kolom)) return r;
         const ambil = kolom.split(',').map((k) => k.trim());
         return Object.fromEntries(ambil.filter((k) => k in r).map((k) => [k, r[k]]));
@@ -154,7 +176,7 @@ function buatDbPalsu() {
         select(k) { kolom = k ?? '*'; catatan.select = kolom; return api; },
         eq(k, v) { catatan.eq.push([k, String(v)]); saring.push((b) => String(b[k]) === String(v)); return api; },
         in(k, d) { saring.push((b) => d.map(String).includes(String(b[k]))); return api; },
-        order() { return api; },
+        order(k) { (catatan.order ||= []).push(k); return api; },
         range(a, z) { dari = a; sampai = z; return api; },
         update() { tulis = true; return api; },
         insert() { tulis = true; return api; },
@@ -290,9 +312,17 @@ console.log('\n--- D. Fase 5: rapor tidak memuat ringkasan sekelas ---');
      bersama keputusan manajernya; di Fase 5 ia TIDAK BOLEH berubah. */
   const SIDIK_JARI_RESPONS = 'b50a1ad7349a0ef04855f8030d7292d0c00b44de6d1b22f2d2b17d46ebd8e28b';
   const sidik = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
-  periksa('respons /api/rapor IDENTIK dengan sebelum Fase 5 (sidik jari sha256)', sidik(h1.isi) === SIDIK_JARI_RESPONS, sidik(h1.isi));
-  periksa('kunci tingkat atas respons tidak bertambah',
-    Object.keys(h1.isi).sort().join() === 'anak,bulanan,kelas,materi,perbandingan,sekolah,tahunAjaranTersedia', Object.keys(h1.isi).sort().join());
+  /* Fase 6 (F6-1) menambah SATU bidang, `kerangkaMateri`. Uji Fase 5 semula
+     meminta respons identik mutlak; kini yang diminta identik KECUALI bidang
+     itu. Alasannya: label materi harus dinomori dari daftar penilaian kelas,
+     dan hanya server yang boleh membacanya (rapor tidak boleh membaca baris
+     teman). Isi bidang baru diperiksa ketat di bagian E, jadi pelonggaran ini
+     tidak membuka apa pun yang tidak diuji. Sidik jari di atas tidak berubah:
+     tanpa bidang itu respons tetap byte demi byte sama dengan sebelum Fase 5. */
+  const tanpaKerangka = (isi) => { const { kerangkaMateri: _, ...sisa } = isi; return sisa; };
+  periksa('respons /api/rapor IDENTIK dengan sebelum Fase 5 kecuali bidang kerangkaMateri (sidik jari sha256)', sidik(tanpaKerangka(h1.isi)) === SIDIK_JARI_RESPONS, sidik(tanpaKerangka(h1.isi)));
+  periksa('kunci tingkat atas respons: yang lama + kerangkaMateri, tidak ada lagi',
+    Object.keys(h1.isi).sort().join() === 'anak,bulanan,kelas,kerangkaMateri,materi,perbandingan,sekolah,tahunAjaranTersedia', Object.keys(h1.isi).sort().join());
   const mentahD = JSON.stringify(h1.isi);
   periksa('respons tidak memuat agregat kelas ("dari N siswa", persentase kelas, ringkasan, sulit)',
     !/\d+ dari \d+ siswa|belum sangat baik|diperkuat|ringkasan|sekelas|sulit/i.test(mentahD), mentahD.match(/\d+ dari \d+ siswa|belum sangat baik|diperkuat|ringkasan|sekelas|sulit/i)?.[0]);
@@ -311,6 +341,82 @@ console.log('\n--- D. Fase 5: rapor tidak memuat ringkasan sekelas ---');
   periksa(`tak satu berkas rapor orang tua merujuk kartu/fungsi ringkasan sekelas (${berkasOrtu.length} berkas diperiksa)`, berkasOrtu.length >= 3 && rujukan.length === 0, rujukan.join(','));
   const modulRapor = readFileSync(join(akar, 'lib/tampil-catatan-materi.js'), 'utf8') + readFileSync(join(akar, 'lib/catatan-materi.js'), 'utf8').split('\n').filter((l) => /^import/.test(l)).join('\n');
   periksa('modul Catatan Materi yang dipakai rapor tidak mengimpor ringkasan sekelas', !/ringkasan-materi-kelas/.test(modulRapor));
+}
+
+/* ================================================================ E */
+console.log('\n--- E. F6-1: kerangkaMateri di /api/rapor ---');
+{
+  const k = h1.isi.kerangkaMateri;
+  const mentahK = JSON.stringify(k);
+  periksa('kerangkaMateri berupa larik tak kosong', Array.isArray(k) && k.length > 0, typeof k);
+  periksa('tiap butir HANYA berisi lima kolom: mapel, bulan, baris_sheet, nama_materi, tanggal',
+    k.every((r) => Object.keys(r).sort().join() === [...LIMA_KOLOM].sort().join()),
+    [...new Set(k.flatMap((r) => Object.keys(r)))].join(','));
+  periksa('tidak ada nis, nilai, status, kelas_id, urutan_bulan, id, catatan di kerangka',
+    k.every((r) => ['nis', 'nilai', 'status', 'kelas_id', 'urutan_bulan', 'id', 'catatan'].every((x) => !(x in r))));
+  periksa('tidak ada NIS siapa pun dan tidak ada nilai teman di kerangka mentah (SDYFK-, 12, 31 sebagai nilai)',
+    !mentahK.includes('SDYFK-') && !/"nilai"/.test(mentahK));
+  periksa('tidak ada penghitung kelas di kerangka (kunci jumlah/siswa/persen/dinilai/hadir, "dari N siswa")',
+    !k.some((r) => Object.keys(r).some((x) => /jumlah|siswa|persen|dinilai|hadir/i.test(x))) && !/\d+ dari \d+ siswa/.test(mentahK));
+  periksa('kerangka memuat penilaian susulan yang anak itu TIDAK punya (dasar nomor label)',
+    k.some((r) => r.nama_materi === 'Penilaian susulan kelas' && r.baris_sheet === 30 && r.mapel === 'mtk' && r.bulan === 'Agustus'));
+  periksa('kerangka memuat penilaian milik anak (Pecahan, baris 7, Juli)',
+    k.some((r) => r.nama_materi === 'Pecahan' && r.baris_sheet === 7 && r.mapel === 'mtk' && r.bulan === 'Juli'));
+  periksa('kerangka kelas LAIN dan kelas LAMA tidak ikut (anak ditempatkan di kelas 7)',
+    !mentahK.includes('Kerangka Kelas Lain') && !mentahK.includes('Kerangka Tahun Lalu'));
+  periksa('tidak ada duplikat (mapel, bulan, baris_sheet) di kerangka',
+    new Set(k.map((r) => `${r.mapel}|${r.bulan}|${r.baris_sheet}`)).size === k.length);
+
+  const bacaK = h1.db.dibaca.filter((q) => q.tabel === 'kerangka_materi');
+  periksa('rute membaca view kerangka_materi, bukan nilai_materi sekelas', bacaK.length === 1 &&
+    h1.db.dibaca.filter((q) => q.tabel === 'nilai_materi').every((q) => q.eq.some(([kk]) => kk === 'nis')), String(bacaK.length));
+  periksa('view dibaca ditapis kelas_id kelas anak itu (7)', bacaK.length === 1 && bacaK[0].eq.some(([kk, v]) => kk === 'kelas_id' && v === '7'), JSON.stringify(bacaK.map((q) => q.eq)));
+  periksa('select view PERSIS lima kolom (tanpa nis/nilai/status)',
+    bacaK.length === 1 && bacaK[0].select.split(',').map((x) => x.trim()).sort().join() === [...LIMA_KOLOM].sort().join(), bacaK[0]?.select);
+  periksa('urutan pembacaan view menentukan (urutan_bulan, mapel, baris_sheet, ...)',
+    JSON.stringify(bacaK[0]?.order?.slice(0, 3)) === JSON.stringify(['urutan_bulan', 'mapel', 'baris_sheet']), JSON.stringify(bacaK[0]?.order));
+
+  // Pertahanan lapis dua: bila view kelak membawa kolom lain, rute tetap hanya mengirim lima.
+  globalThis.__tanpaProyeksi = new Set(['kerangka_materi']);
+  const bocor = await panggil('tokenUjiPrivasi');
+  globalThis.__tanpaProyeksi = new Set();
+  const kb = bocor.isi.kerangkaMateri;
+  periksa('view yang (hipotetis) membawa nis/nilai/status: respons tetap hanya lima kolom',
+    kb.length > 0 && kb.every((r) => Object.keys(r).sort().join() === [...LIMA_KOLOM].sort().join()) && !JSON.stringify(kb).includes('SDYFK-'),
+    [...new Set(kb.flatMap((r) => Object.keys(r)))].join(','));
+
+  // Minta tahun ajaran kelas lain: kerangka tetap milik kelas yang dilayani, bukan kelas 8.
+  const lainK = await (async () => {
+    globalThis.__dbPalsu = buatDbPalsu();
+    const h = await POST({ json: async () => ({ token: 'tokenUjiPrivasi', tahunAjaran: '2027-2028' }) });
+    return { ...h, db: globalThis.__dbPalsu };
+  })();
+  periksa('minta tahun ajaran kelas lain: kerangka kelas itu tidak terkirim',
+    lainK.status === 200 && !JSON.stringify(lainK.isi.kerangkaMateri).includes('Kerangka Kelas Lain'));
+  const lamaK = await (async () => {
+    globalThis.__dbPalsu = buatDbPalsu();
+    const h = await POST({ json: async () => ({ token: 'tokenUjiPrivasi', tahunAjaran: '2025-2026' }) });
+    return { ...h, db: globalThis.__dbPalsu };
+  })();
+  periksa('tahun ajaran lama milik anak: kerangka kelas lama saja (kelas 6)',
+    lamaK.isi.kerangkaMateri.length === 1 && lamaK.isi.kerangkaMateri[0].nama_materi === 'Kerangka Tahun Lalu', JSON.stringify(lamaK.isi.kerangkaMateri));
+
+  // View belum ada (migrasi 011 belum dijalankan) / kosong: rapor 200, kerangkaMateri [], sisanya IDENTIK.
+  globalThis.__tabelGalat = new Set(['kerangka_materi']);
+  const tanpaView = await panggil('tokenUjiPrivasi');
+  globalThis.__tabelGalat = new Set();
+  const asliK = tabel.kerangka_materi;
+  tabel.kerangka_materi = [];
+  const viewKosong = await panggil('tokenUjiPrivasi');
+  tabel.kerangka_materi = asliK;
+  const tanpaKerangka = (isi) => { const { kerangkaMateri: _, ...sisa } = isi; return JSON.stringify(sisa); };
+  periksa('view belum ada (42P01): rapor tetap 200 dengan kerangkaMateri []',
+    tanpaView.status === 200 && Array.isArray(tanpaView.isi.kerangkaMateri) && tanpaView.isi.kerangkaMateri.length === 0, `status ${tanpaView.status}`);
+  periksa('view kosong: kerangkaMateri []', viewKosong.status === 200 && viewKosong.isi.kerangkaMateri.length === 0);
+  periksa('selain kerangkaMateri, isi rapor IDENTIK (view ada / tidak ada / kosong)',
+    tanpaKerangka(tanpaView.isi) === tanpaKerangka(h1.isi) && tanpaKerangka(viewKosong.isi) === tanpaKerangka(h1.isi));
+  periksa('tidak ada pesan galat di respons saat view belum ada', !/relation|42P01|kerangka_materi|error/i.test(JSON.stringify(tanpaView.isi)));
+  globalThis.__tanpaView = tanpaView.isi;
 }
 
 /* ================================================================ B */
@@ -471,6 +577,38 @@ try {
       await hp.pg.screenshot({ path: `${process.env.SIMPAN_GAMBAR}/rapor-materi-390.png` });
     }
     await hp.ktx.close();
+
+    /* F6-1: label memakai kerangka kelas. Kerangka dengan "Pecahan" susulan
+       (baris 20) yang anak itu tidak punya membuat "Pecahan" miliknya
+       bernomor ke-1, sama seperti di kartu teman yang ikut keduanya. Tanpa
+       kerangka (view belum ada / salinan luring lama) halaman kembali
+       seperti sebelum Fase 6. */
+    {
+      const dengan = { ...h1.isi, kerangkaMateri: [...h1.isi.kerangkaMateri,
+        { mapel: 'mtk', bulan: 'Juli', baris_sheet: 20, nama_materi: 'Pecahan', tanggal: 17 }] };
+      const a = await buka(dengan);
+      await kartuMateri(a.pg).locator('select').selectOption('Juli');
+      await a.pg.waitForTimeout(300);
+      const tA = await kartuMateri(a.pg).innerText();
+      periksa('kerangka dengan "Pecahan" susulan: kalimat Juli memakai "Pecahan, ke-1 (55)"',
+        tA.includes('Pecahan, ke-1 (55)') && !tA.includes('Pecahan (55)'), tA.replace(/\n+/g, ' | ').slice(0, 300));
+      periksa('...dan tidak ada nama atau nilai teman di halaman itu',
+        RAHASIA.every((x) => !tA.includes(x)) && a.salah.length === 0);
+      await a.ktx.close();
+      for (const [nama, isi] of Object.entries({
+        'view belum ada': globalThis.__tanpaView,
+        'salinan lama tanpa kunci': (() => { const { kerangkaMateri: _, ...sisa } = h1.isi; return sisa; })(),
+        'kerangka bukan larik': { ...h1.isi, kerangkaMateri: 'rusak' },
+      })) {
+        const b = await buka(isi);
+        await kartuMateri(b.pg).locator('select').selectOption('Juli');
+        await b.pg.waitForTimeout(300);
+        const tB = await kartuMateri(b.pg).innerText();
+        periksa(`tanpa kerangka [${nama}]: label lama ("Pecahan (55)"), kartu tetap tampil, tanpa galat`,
+          tB.includes('Perlu pendampingan khusus: Pecahan (55)') && b.salah.length === 0, tB.replace(/\n+/g, ' | ').slice(0, 200));
+        await b.ktx.close();
+      }
+    }
 
     // Tidak ada materi: tabel belum ada / [] / salinan lama tanpa kunci materi -> halaman identik.
     const potret = {};

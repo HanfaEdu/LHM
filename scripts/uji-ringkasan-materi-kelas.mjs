@@ -13,7 +13,7 @@ import {
   MIN_DINILAI,
   ringkasMateriKelas,
 } from '../lib/ringkasan-materi-kelas.js';
-import { alasanMateri, susunCatatanSiswa } from '../lib/catatan-materi.js';
+import { alasanMateri, susunCatatanSiswa, susunKerangka } from '../lib/catatan-materi.js';
 import { mapelUntuk } from '../lib/statistik.js';
 
 let gagal = 0;
@@ -306,6 +306,48 @@ console.log('\n--- kelas dengan >= 26 siswa ---');
   }
   const besar = semuaButir(mtk(ringkas(penilaian([...ulang(11, 50), ...ulang(15, 95)]))))[0];
   periksa('26 siswa, 11 lemah: 42% (kalimat memuat 11 dari 26)', besar.kalimat === 'Pecahan: 11 dari 26 siswa (42%) belum sangat baik, 11 di antaranya di bawah 60', besar.kalimat);
+}
+
+/* ---------------------------------------- F6-1: kasus C1 (RENCANA 17.1) */
+console.log('\n--- F6-1 C1: label kartu sekelas = label kartu siswa mana pun ---');
+{
+  /* Kelas 12 siswa, semua bernilai 50 supaya tiap penilaian "sulit" dan masuk
+     kartu. Baris 10 "Pecahan" dan baris 31 tanpa nama: seluruh kelas. Susulan
+     "Pecahan" baris 20: 6 siswa. Baris 30 tanpa nama: 5 siswa (batas
+     MIN_DINILAI). Siswa ke-12 hanya punya baris 10 dan 31: sebelum F6-1 ia
+     melihat "Pecahan" dan "penilaian ke-2" untuk penilaian yang di kartu
+     sekelas berlabel "Pecahan, ke-1" dan "penilaian ke-4". */
+  const baris = [];
+  const tambah = (bs, nama, jumlah) => {
+    for (let i = 1; i <= jumlah; i++) baris.push({ nis: nis(i), mapel: 'mtk', bulan: 'Juli', baris_sheet: bs, tanggal: null, nama_materi: nama, nilai: 50, status: null });
+  };
+  tambah(10, 'Pecahan', 12); tambah(31, null, 12); tambah(20, 'Pecahan', 6); tambah(30, null, 5);
+  const harapan = { 10: 'Pecahan, ke-1', 20: 'Pecahan, ke-2', 30: 'penilaian ke-3 bulan Juli', 31: 'penilaian ke-4 bulan Juli' };
+
+  const kartu = (b) => Object.fromEntries(semuaButir(mtk(ringkas(b))).map((x) => [x.baris, x.label]));
+  periksa('kartu sekelas memuat keempat penilaian dengan label dari kerangka kelas',
+    JSON.stringify(kartu(baris)) === JSON.stringify(harapan) || Object.keys(harapan).every((k) => kartu(baris)[k] === harapan[k]), JSON.stringify(kartu(baris)));
+
+  // Urutan baris masukan (menurun, acak) tidak mengubah label.
+  const turun = [...baris].sort((a, b) => b.baris_sheet - a.baris_sheet);
+  const acak = [...baris].sort((a, b) => ((a.nis + a.baris_sheet).length * 7 + a.baris_sheet % 3) - ((b.nis + b.baris_sheet).length * 7 + b.baris_sheet % 3) || a.nis.localeCompare(b.nis));
+  periksa('urutan baris masukan menurun / acak: label kartu sama',
+    Object.keys(harapan).every((k) => kartu(turun)[k] === harapan[k] && kartu(acak)[k] === harapan[k]));
+
+  // Kerangka dari baris kelas yang sama dipakai tiap siswa (seperti dasbor): label siswa = label kartu.
+  const kerangka = susunKerangka(baris);
+  const salah = [];
+  for (let i = 1; i <= 12; i++) {
+    const milik = baris.filter((b) => b.nis === nis(i)).sort((a, b) => a.baris_sheet - b.baris_sheet);
+    const nama = alasanMateri(milik, 'rata_mtk', 'Juli', 90, kerangka).nama;
+    // Semua penilaian bernilai sama (50), jadi alasanMateri mendaftar semuanya urut baris_sheet.
+    milik.forEach((b, j) => { if (nama[j] !== harapan[b.baris_sheet]) salah.push(`${nis(i)}/${b.baris_sheet}: ${nama[j]}`); });
+  }
+  periksa('seluruh 12 siswa: label tiap baris_sheet = label kartu sekelas', salah.length === 0, salah.slice(0, 3).join(' | '));
+  const s12 = alasanMateri(baris.filter((b) => b.nis === nis(12)), 'rata_mtk', 'Juli', 90, kerangka).nama;
+  periksa('siswa ke-12 (hanya baris 10 dan 31): "Pecahan, ke-1" dan "penilaian ke-4 bulan Juli"', s12.join('|') === 'Pecahan, ke-1|penilaian ke-4 bulan Juli', s12.join('|'));
+  const lama = alasanMateri(baris.filter((b) => b.nis === nis(12)), 'rata_mtk', 'Juli', 90).nama;
+  periksa('tanpa kerangka (perilaku lama) siswa ke-12 melihat label lain: pembuktian cacat tetap terdokumentasi', lama.join('|') === 'Pecahan|penilaian ke-2 bulan Juli', lama.join('|'));
 }
 
 console.log(gagal ? `\n${gagal} pemeriksaan GAGAL.` : '\nSeluruh pemeriksaan lolos.');

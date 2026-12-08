@@ -5,6 +5,7 @@ import { BULAN_AJARAN } from '@/quran_mapping';
 import { namaPoin } from '@/lib/poin';
 import { adaIsiBulan, bulanBerdata, potongTargetBulanKosong } from '@/lib/statistik';
 import { ambilSemua } from '@/lib/ambil-semua';
+import { susunKerangka } from '@/lib/catatan-materi';
 
 export const dynamic = 'force-dynamic';
 
@@ -249,6 +250,43 @@ export async function POST(request) {
     materi = [];
   }
 
+  /* --- Kerangka penilaian kelas (F6-1): hanya untuk menomori label ---
+     Label "..., ke-N" / "penilaian ke-N" harus sama untuk satu penilaian,
+     siswa mana pun yang membukanya. Siswa yang tak ikut penilaian susulan
+     tidak punya barisnya (sel kosong hanya disimpan pada baris yang
+     mayoritas terisi), jadi nomornya hanya bisa dihitung dari DAFTAR
+     PENILAIAN kelas.
+
+     Privasi, ketat: kerangka hanya berisi lima kolom (mapel, bulan,
+     baris_sheet, nama_materi, tanggal) dari view kerangka_materi
+     (migrasi 011) -- tanpa nis, nilai, status, ataupun jumlah siswa.
+     Satu penilaian bernilai sama di sheet semua siswa, sehingga daftar ini
+     tidak membocorkan nilai maupun kehadiran siapa pun. susunKerangka
+     dipakai di sini sebagai SARINGAN BENTUK, bukan hanya penyusun: apa pun
+     kolom lain yang kelak muncul di view tidak ikut terkirim.
+
+     View belum ada (migrasi 011 belum dijalankan) atau galat apa pun = []:
+     rapor berperilaku persis seperti sebelum Fase 6 dan galatnya tidak
+     sampai ke orang tua. Hanya kelas anak ini yang dibaca (kelas_id). */
+  let kerangkaMateri = [];
+  try {
+    kerangkaMateri = susunKerangka(
+      await ambilSemua(() =>
+        db
+          .from('kerangka_materi')
+          .select('mapel, bulan, baris_sheet, nama_materi, tanggal')
+          .eq('kelas_id', kelas.id)
+          .order('urutan_bulan', { ascending: true })
+          .order('mapel', { ascending: true })
+          .order('baris_sheet', { ascending: true })
+          .order('nama_materi', { ascending: true })
+          .order('tanggal', { ascending: true })
+      )
+    );
+  } catch {
+    kerangkaMateri = [];
+  }
+
   // --- Perbandingan kelas per bulan: teman sekelas tanpa identitas ---
   const perbandingan = {};
   BULAN_AJARAN.forEach((bulan) => {
@@ -304,6 +342,7 @@ export async function POST(request) {
     bulanan,
     perbandingan,
     materi,
+    kerangkaMateri,
   });
 }
 

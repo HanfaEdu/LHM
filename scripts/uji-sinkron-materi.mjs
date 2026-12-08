@@ -1015,6 +1015,118 @@ console.log('\n--- D. migrasi/010-nilai-materi.sql di Postgres sungguhan ---');
       }
       periksa('hapus kelas ikut menghapus baris (ON DELETE CASCADE)',
         pg.sql(`DELETE FROM kelas WHERE id = 11; SELECT count(*) FROM nilai_materi WHERE kelas_id = 11;`).split('\n').pop().trim() === '0');
+
+      /* ---- migrasi 011: view kerangka_materi (F6-1) ----
+         Ditambahkan di blok yang sama karena memakai tabel, peran, dan RLS
+         yang sudah dibangun di atas. Kasus 010 di atas tidak diubah. */
+      const SQL011 = readFileSync(new URL('../migrasi/011-kerangka-materi.sql', import.meta.url), 'utf8');
+      pg.sql(SQL011);
+      const ulang011 = pg.sql(SQL011, { galat: true });
+      periksa('migrasi 011 berhasil dan aman diulang', ulang011.ok, ulang011.ok ? '' : ulang011.keluar.slice(0, 120));
+
+      const kolomView = pg.sql(`SELECT string_agg(column_name, ',' ORDER BY ordinal_position)
+        FROM information_schema.columns WHERE table_schema='public' AND table_name='kerangka_materi';`);
+      periksa('view kerangka_materi: persis tujuh kolom, tanpa nis/nilai/status',
+        kolomView === 'kelas_id,mapel,bulan,urutan_bulan,baris_sheet,nama_materi,tanggal', kolomView);
+      periksa('view memakai security_invoker',
+        pg.sql(`SELECT coalesce(reloptions::text,'') FROM pg_class WHERE oid='public.kerangka_materi'::regclass;`).includes('security_invoker=true'));
+      periksa('tidak ada hak anon/authenticated/PUBLIC atas view (0 baris)',
+        pg.sql(`SELECT count(*) FROM information_schema.role_table_grants
+                 WHERE table_schema='public' AND table_name='kerangka_materi'
+                   AND grantee IN ('anon','authenticated','PUBLIC');`) === '0');
+      for (const peran of ['anon', 'authenticated']) {
+        const h = pg.sql(`SET ROLE ${peran}; SET uji.email = 'kepsek.a@x'; SELECT * FROM kerangka_materi;`, { galat: true });
+        periksa(`peramban (${peran}) tidak bisa membaca view`, !h.ok && /permission denied/.test(h.keluar), h.keluar.slice(0, 60));
+      }
+
+      /* Satu penilaian = satu baris view, berapa pun siswanya. */
+      // Kelas 11 dihapus oleh uji CASCADE di atas; dibuat lagi untuk uji RLS view.
+      pg.sql(`INSERT INTO kelas (id, sekolah_id, tahun_ajaran, nama_kelas) VALUES (11, 1, '2026-2027', '1B');
+              INSERT INTO nilai_materi (nis,kelas_id,mapel,baris_sheet,bulan,urutan_bulan,nilai)
+              VALUES ('SDA-2',10,'b_indo',7,'Juli',1,60), ('SDA-2',11,'mtk',8,'Juli',1,50);`);
+      const hitung = (kelas, mapel, baris) => pg.sql(
+        `SELECT count(*) FROM kerangka_materi WHERE kelas_id=${kelas} AND mapel='${mapel}' AND baris_sheet=${baris};`);
+      periksa('dua siswa menilai baris yang sama: kerangka tetap SATU baris', hitung(10, 'b_indo', 7) === '1', hitung(10, 'b_indo', 7));
+      pg.sql(`UPDATE nilai_materi SET nama_materi='Pecahan' WHERE nis='SDA-2' AND kelas_id=10 AND mapel='b_indo' AND baris_sheet=7;`);
+      periksa('nama beda di satu sel: dua baris view (disatukan aplikasi, nama pertama menang)', hitung(10, 'b_indo', 7) === '2', hitung(10, 'b_indo', 7));
+
+      /* Isi view tidak boleh memuat kolom lain apa pun yang bernilai. */
+      const bentuk = pg.sql(`SELECT row_to_json(k)::text FROM kerangka_materi k WHERE kelas_id=10 AND mapel='b_indo' AND baris_sheet=7 LIMIT 1;`);
+      periksa('baris view tidak membawa nis, nilai, status', !/"nis"|"nilai"|"status"/.test(bentuk), bentuk);
+
+      /* Sabuk kedua: bila suatu hari view diberi GRANT, RLS tabel tetap
+         berlaku atas nama pemanggil (security_invoker). */
+      pg.sql(`GRANT SELECT ON kerangka_materi TO authenticated;`);
+      const lihatKerangka = (email) => pg.sql(
+        `SET ROLE authenticated; SET uji.email = '${email}';\n` +
+        `SELECT coalesce(string_agg(DISTINCT kelas_id::text, ',' ORDER BY kelas_id::text), '') FROM kerangka_materi;`
+      ).split('\n').pop().trim();
+      periksa('security_invoker: wali kelas 1A hanya melihat kerangka kelas 10', lihatKerangka('wali.a@x') === '10', lihatKerangka('wali.a@x'));
+      periksa('security_invoker: wali kelas 1B hanya melihat kerangka kelas 11', lihatKerangka('wali.b@x') === '11', lihatKerangka('wali.b@x'));
+      periksa('security_invoker: kepala sekolah B tidak melihat kerangka sekolah A', lihatKerangka('kepsek.b@x') === '20', lihatKerangka('kepsek.b@x'));
+      periksa('security_invoker: pengguna tak dikenal tidak melihat apa pun', lihatKerangka('orang.asing@x') === '');
+      pg.sql(`REVOKE ALL ON kerangka_materi FROM authenticated;`);
+
+      /* ---- F6-4: perawatan/periksa-nilai-materi.sql dan hapus-nilai-materi-sekolah.sql ----
+         Dijalankan di Postgres sungguhan pada data uji yang dibangun di atas
+         (dua sekolah, tiga kelas). Berkas dibaca apa adanya; hanya
+         ISI_KODE_SEKOLAH yang diganti, seperti yang dilakukan pemilik. */
+      const PERIKSA = readFileSync(new URL('../perawatan/periksa-nilai-materi.sql', import.meta.url), 'utf8');
+      const HAPUS = readFileSync(new URL('../perawatan/hapus-nilai-materi-sekolah.sql', import.meta.url), 'utf8');
+      const tanpaKomentar = (t) => t.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n').replace(/--.*$/gm, '');
+      const kata = (t) => tanpaKomentar(t).toLowerCase();
+      periksa('periksa-nilai-materi.sql hanya SELECT (tanpa insert/update/delete/drop/create/alter/truncate/grant/revoke)',
+        !/\b(insert|update|delete|drop|create|alter|truncate|grant|revoke|begin|commit)\b/.test(kata(PERIKSA)) && /^\s*with\b/.test(kata(PERIKSA)));
+      periksa('periksa-nilai-materi.sql: kode sekolah di SATU tempat (satu penanda GANTI)', (PERIKSA.match(/<== GANTI/g) || []).length === 1);
+      periksa('hapus-nilai-materi-sekolah.sql: berakhir ROLLBACK secara bawaan, COMMIT hanya ada di komentar',
+        /\nROLLBACK;\s*$/.test(HAPUS) && !/^\s*COMMIT;/m.test(HAPUS) && !/^\s*TRUNCATE/im.test(HAPUS));
+      periksa('hapus-nilai-materi-sekolah.sql: memuat peringatan "setelah AKTIFKAN_MATERI = false"', /AKTIFKAN_MATERI = false/.test(HAPUS));
+
+      pg.sql(`CREATE TABLE nilai_bulanan (nis VARCHAR(50), kelas_id BIGINT, bulan TEXT, rata_b_indo NUMERIC, rata_mtk NUMERIC, rata_ipa NUMERIC);
+              INSERT INTO nilai_bulanan VALUES
+                ('SDA-1', 10, 'Juli', 85, 70, NULL),        -- materi b_indo/mtk Juli SDA-1 bernilai: cocok
+                ('SDA-2', 10, 'Juli', NULL, NULL, NULL);    -- SDA-2: materi bernilai, rata-rata kosong: selisih`);
+      const jalankanPeriksa = (kode) => pg.sql(PERIKSA.replaceAll('ISI_KODE_SEKOLAH', kode), { galat: true });
+      const barisPeriksa = (keluar) => keluar.split('\n').filter((l) => l.includes('|')).map((l) => l.split('|'));
+      const hitungLangsung = (sql) => Number(pg.sql(sql).split('\n').pop());
+
+      const hasil = jalankanPeriksa('SDA');
+      const br = barisPeriksa(hasil.keluar);
+      periksa('periksa: berjalan tanpa galat pada Postgres sungguhan', hasil.ok, hasil.ok ? '' : hasil.keluar.slice(0, 200));
+      periksa('periksa: bagian 0 menemukan kode sekolah', br.some((b) => b[0] === '0. sekolah' && b[3] === '1' && /ok/.test(b[4])));
+      const barisA = br.filter((b) => b[0].startsWith('A.'));
+      periksa('periksa A: hanya kelas milik sekolah itu (2 kelas, bukan kelas sekolah lain)', barisA.length === 2, String(barisA.length));
+      periksa('periksa A: jumlah baris kelas 1A sama dengan hitungan langsung',
+        Number(barisA.find((b) => b[1] === '1A')?.[3]) === hitungLangsung(`SELECT count(*) FROM nilai_materi WHERE kelas_id = 10;`));
+      periksa('periksa C: sebaran status memuat "ada nilai" dan "izin"', br.some((b) => b[0].startsWith('C.') && b[2] === 'ada nilai') && br.some((b) => b[0].startsWith('C.') && b[2] === 'izin'));
+      periksa('periksa D: siswa berbeda kelas 1A = 2', Number(br.find((b) => b[0].startsWith('D.') && b[1] === '1A')?.[3]) === hitungLangsung(`SELECT count(DISTINCT nis) FROM nilai_materi WHERE kelas_id = 10;`));
+      periksa('periksa E: sinkron terbaru terisi dan segar (bukan basi)', br.some((b) => b[0].startsWith('E.') && b[1] === '1A' && /segar/.test(b[4])));
+      periksa('periksa F: selisih rata-rata bulanan terdeteksi (SDA-2 b_indo Juli), siswa SDA-1 tidak',
+        br.some((b) => b[0].startsWith('F.') && b[1] === '1A' && b[2] === 'b_indo / Juli' && b[3] === '1'), br.filter((b) => b[0].startsWith('F.')).map((b) => b.join('/')).join(' ; '));
+      periksa('periksa G dan H: nol baris lintas sekolah', br.find((b) => b[0].startsWith('G.'))?.[3] === '0' && br.find((b) => b[0].startsWith('H.'))?.[3] === '0');
+      periksa('periksa: keluaran tidak memuat NIS atau nama siswa', !/SDA-\d|SDB-\d|Siswa (Satu|Dua|Tiga)/.test(hasil.keluar));
+      const salahKode = jalankanPeriksa('KODE_TAK_ADA');
+      periksa('periksa: kode salah -> bagian 0 menyatakan TIDAK DITEMUKAN dan tidak ada baris kelas',
+        salahKode.ok && /TIDAK DITEMUKAN/.test(salahKode.keluar) && !barisPeriksa(salahKode.keluar).some((b) => b[0].startsWith('A.')));
+      periksa('periksa: penanda ISI_KODE_SEKOLAH yang belum diganti = tidak ditemukan', /TIDAK DITEMUKAN/.test(pg.sql(PERIKSA, { galat: true }).keluar));
+
+      const jumlahSemua = () => hitungLangsung(`SELECT count(*) FROM nilai_materi;`);
+      const jumlahKelas = (k) => hitungLangsung(`SELECT count(*) FROM nilai_materi WHERE kelas_id = ${k};`);
+      const awalSemua = jumlahSemua(); const awal20 = jumlahKelas(20);
+      const belumDiganti = pg.sql(HAPUS, { galat: true });
+      periksa('hapus: kode belum diganti -> gagal dengan pesan jelas dan tidak ada yang terhapus',
+        !belumDiganti.ok && /tidak ditemukan/.test(belumDiganti.keluar) && jumlahSemua() === awalSemua, belumDiganti.keluar.slice(0, 100));
+      const kering = pg.sql(HAPUS.replaceAll('ISI_KODE_SEKOLAH', 'SDA'), { galat: true });
+      periksa('hapus (apa adanya, ROLLBACK): tidak ada yang berubah di basis data', kering.ok && jumlahSemua() === awalSemua, kering.keluar.slice(0, 120));
+      const bk = barisPeriksa(kering.keluar);
+      periksa('hapus (ROLLBACK): melaporkan SEBELUM dan SESUDAH; sekolah ini 0 sesudahnya, sekolah lain tetap',
+        bk.some((b) => b[0] === 'SEBELUM' && b[1] === 'SDA' && Number(b[2]) > 0) && bk.some((b) => b[0] === 'SESUDAH' && b[1] === 'SDA' && b[2] === '0') &&
+        bk.some((b) => b[0] === 'SESUDAH' && b[1] === 'SDB' && Number(b[2]) === awal20), bk.map((b) => b.join('/')).join(' ; '));
+      const nyata = pg.sql(HAPUS.replaceAll('ISI_KODE_SEKOLAH', 'SDA').replace(/\nROLLBACK;\s*$/, '\nCOMMIT;\n'), { galat: true });
+      periksa('hapus (COMMIT): seluruh materi sekolah itu hilang', nyata.ok && jumlahKelas(10) === 0 && jumlahKelas(11) === 0, nyata.keluar.slice(0, 120));
+      periksa('hapus (COMMIT): sekolah lain tidak tersentuh', jumlahKelas(20) === awal20);
+      const sisaStruktur = pg.sql(`SELECT (SELECT count(*) FROM kelas WHERE sekolah_id = 1) || ',' || (SELECT count(*) FROM siswa WHERE sekolah_id = 1) || ',' || (SELECT count(*) FROM kerangka_materi WHERE kelas_id = 20);`);
+      periksa('hapus (COMMIT): struktur tetap ada (2 kelas dan 2 siswa sekolah itu, kerangka sekolah lain masih terbaca)', sisaStruktur === '2,2,1', sisaStruktur);
     } finally {
       pg.matikan();
     }

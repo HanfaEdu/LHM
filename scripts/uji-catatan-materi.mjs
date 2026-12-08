@@ -6,11 +6,14 @@
  * Semua fixture SINTETIS -- tidak ada nama, NIS, atau nomor WA nyata.
  * Node murni, tanpa peramban, tanpa jaringan.
  */
+import { createHash } from 'node:crypto';
 import {
   alasanMateri,
   golongkanNilai,
   rapikanNamaMateri,
+  siapkanBaris,
   susunCatatanSiswa,
+  susunKerangka,
 } from '../lib/catatan-materi.js';
 import { mapelUntuk } from '../lib/statistik.js';
 
@@ -405,6 +408,213 @@ console.log('\n--- kalimat guru tidak berubah selain R1-R3 ---');
   periksa('guru: baris tanpa nama tetap memuat bulan', mtkGuru([mt(1, 65, null, { tanggal: 12 }), mt(2, 95, 'Bernama')]).kalimat === 'Matematika: perlu pendampingan pada penilaian tgl 12 Juli (65, cukup). 1 dari 2 materi sangat baik.');
 }
 
+
+/* ====================================================================
+   FASE 6 / F6-1: kerangka kelas (cacat C1, docs/RENCANA_CATATAN_MATERI.md 17.1)
+   ====================================================================
+   Sebelum F6-1, label "…, ke-N" dan "penilaian ke-N" dihitung dari baris
+   milik SATU siswa. Sel kosong hanya disimpan pada baris yang mayoritas
+   terisi (4.3 langkah 4), jadi siswa yang tidak ikut penilaian susulan tidak
+   punya baris itu dan nomornya bergeser: penilaian yang sama berlabel lain
+   di kartu dua siswa. `kerangkaOracle` di bawah SENGAJA ditulis ulang di
+   uji ini (bukan memanggil lib) supaya menjadi pembanding yang bebas dari
+   kode yang diuji. */
+const kerangkaOracle = (baris, mapel, bulan) => {
+  const peta = new Map();
+  for (const b of baris) {
+    if (b.mapel !== mapel || String(b.bulan).trim().toLowerCase() !== bulan.toLowerCase()) continue;
+    const e = peta.get(b.baris_sheet) || { mapel, bulan, baris_sheet: b.baris_sheet, nama_materi: null, tanggal: null };
+    if (e.nama_materi === null && b.nama_materi) e.nama_materi = b.nama_materi;
+    if (e.tanggal === null && b.tanggal) e.tanggal = b.tanggal;
+    peta.set(b.baris_sheet, e);
+  }
+  return [...peta.values()].sort((a, b) => a.baris_sheet - b.baris_sheet);
+};
+
+/** Label tiap penilaian milik satu siswa (baris_sheet -> label), dibaca dari alasanMateri. */
+const labelSiswa = (barisKelas, nis, kerangka) => {
+  const milik = barisKelas.filter((b) => b.nis === nis).sort((a, b) => a.baris_sheet - b.baris_sheet);
+  const nama = alasanMateri(milik, 'rata_mtk', 'Juli', 90, kerangka).nama;
+  return new Map(milik.map((b, i) => [b.baris_sheet, nama[i]]));
+};
+
+console.log('\n--- F6-1 C1: satu penilaian, satu label, siswa mana pun ---');
+{
+  const m = (nis, bs, nama, extra = {}) => ({
+    nis, mapel: 'mtk', bulan: 'Juli', baris_sheet: bs, tanggal: null, nama_materi: nama, nilai: 70, status: null, ...extra,
+  });
+  const nisAll = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `S${i}`);
+  const kelas = [];
+  for (const n of nisAll) { kelas.push(m(n, 10, 'Pecahan')); kelas.push(m(n, 31, null)); }
+  for (const n of nisAll.slice(0, 3)) kelas.push(m(n, 20, 'Pecahan'));   // susulan: 3 siswa
+  for (const n of nisAll.slice(0, 2)) kelas.push(m(n, 30, null));        // tanpa nama: 2 siswa
+  const kerangka = kerangkaOracle(kelas, 'mtk', 'Juli');
+  const harapan = new Map([
+    [10, 'Pecahan, ke-1'], [20, 'Pecahan, ke-2'],
+    [30, 'penilaian ke-3 bulan Juli'], [31, 'penilaian ke-4 bulan Juli'],
+  ]);
+
+  periksa('kerangka oracle: empat penilaian unik menurut baris_sheet', kerangka.map((k) => k.baris_sheet).join() === '10,20,30,31');
+  const salah = [];
+  for (const n of nisAll) {
+    for (const [bs, label] of labelSiswa(kelas, n, kerangka)) {
+      if (label !== harapan.get(bs)) salah.push(`${n}/${bs}: "${label}" != "${harapan.get(bs)}"`);
+    }
+  }
+  periksa('guru: semua siswa melabeli tiap baris_sheet sama dengan label kelas', salah.length === 0, salah.slice(0, 4).join(' | '));
+
+  // Siswa ke-8 (hanya baris 10 dan 31) adalah kasus yang dibuktikan 17.1.
+  const s8 = labelSiswa(kelas, 'S8', kerangka);
+  periksa('siswa ke-8: baris 10 = "Pecahan, ke-1" (bukan "Pecahan")', s8.get(10) === 'Pecahan, ke-1', String(s8.get(10)));
+  periksa('siswa ke-8: baris 31 = "penilaian ke-4 bulan Juli" (bukan "ke-2")', s8.get(31) === 'penilaian ke-4 bulan Juli', String(s8.get(31)));
+
+  // Versi orang tua: bulan tidak ikut label, penomoran sama.
+  const ortu8 = susunCatatanSiswa({
+    baris: kelas.filter((b) => b.nis === 'S8'), mapel: SD, bulan: 'Juli', target: 90, pembaca: 'ortu', namaPanggilan: 'Sinta', kerangka,
+  }).perMapel[0];
+  const teksOrtu = [ortu8.kalimat, ...ortu8.rincian.flatMap((r) => r.butir)].join(' | ');
+  periksa('orang tua siswa ke-8: label bernomor dari kerangka kelas', /Pecahan, ke-1/.test(teksOrtu) && /penilaian ke-4/.test(teksOrtu) && !/Juli \(/.test(teksOrtu), teksOrtu);
+}
+
+
+console.log('\n--- F6-1: tanpa kerangka, keluaran lama byte demi byte (golden) ---');
+{
+  /* 80 kasus acak ber-seed. Sidik jari (sha256, 16 heks pertama) keluaran
+     susunCatatanSiswa (guru dan orang tua) dan alasanMateri untuk tiga mapel
+     dan dua bulan DIHITUNG PADA KODE SEBELUM F6-1 (main 1b450f3) lalu
+     ditempel di sini. Fase 6 menyentuh lib/catatan-materi.js dengan izin
+     khusus; tanpa kerangka, tidak boleh ada satu byte pun yang berubah. */
+  const GOLDEN = ["13a7f6a1a16b94f2","82ec74c9e670d0d2","97d61ccd6e9d8928","9e8b0aba286e6133","e264e359749ce91f","bba93033e4bb6cdd","ef243d5efde3d302","2d24631a9c8f0042","7075470509ba9da8","331e146a8441b083","94af9e6a45331bac","b4ff1e182acaab10","692a7046bdc4c58f","a2093859cf3ff817","7eea2d5c9dff82a8","6f825389eb5aa670","f194a938d33718a7","ede1f8a58306ca3f","ae50303e544047ee","1b88619f4eb9ed46","5168b5a98074516e","fe691d562e024066","c96b475ae7741169","ead7602cee06b2bf","2d5cc901e59abda8","2753448a7f383be5","df8337a13208b16f","c88494b68ef9a024","2a7bd578131baaf4","634caa05e95b91ad","051159beac6441ec","61aee643104d3b25","17bb10dae7ed94a4","5562226d17620763","43aa077549a4ab7f","2bfde71455319a3d","7e6102c6c8545399","bb3bce3f2508a660","7cad33aa95067cf5","fa9cfe48f6c2b4e7","c4112691e49a2f22","748700d0f477f323","1a85837eb8281bc8","2e67ab0c67968e63","2a009ce600a2b886","7e2d55ad78150a33","006042f97dbb50ae","d7ecc82aa5e4b624","108626c54245caa0","5f82cfd6a57af86d","d88b8ad29848984c","0d1e1afdb92ed540","92a39152bd25429c","8feb9d1e2a1e410f","7266af3f2c9a60d4","c35d1f0a055ee3d4","9e95431376058ed5","078db0360d6b920c","5d0fd9b0c130a52f","d36e335d844cb399","f71f473a5d940207","de1820b9332f08ae","57c4bcb1859d0047","6e5f9d049ebcdd50","28703e925762d448","2199e4a02abf8d39","10901597473135cc","6e224cc7581c642d","515cf7cbc5f20b45","92e72ed0529be79f","42d169dab36d2153","333bdf5f07d3c470","835bdd129cb5ca17","01bb040ceb2255bd","e46cdbf232f0ff12","e706449dfb7f0f68","d0cfbc207f1380fb","f3b99bfafa61c6fc","504550fbb4218f9c","d67b09ed5bdf2437"];
+  const kasus = (i) => {
+    let s = (i * 2654435761 + 12345) >>> 0;
+    const acak = (n) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s % n; };
+    const NAMA = [null, 'Pecahan', 'pecahan ', 'Desimal', '  Bangun   ruang ( datar )', 'Waktu', 'Membaca nyaring', 'Satuan panjang dan satuan berat yang dipakai sehari-hari di rumah dan sekolah'];
+    const NILAI = [null, 40, 55, 59, 60, 75, 76, 88, 89, 90, 100, 105, 'abc'];
+    const STATUS = ['izin', 'sakit', 'kosong'];
+    const n = 3 + acak(8);
+    let bs = 7;
+    const baris = [];
+    for (let k = 0; k < n; k++) {
+      bs += 1 + acak(3);
+      const nilai = NILAI[acak(NILAI.length)];
+      baris.push({
+        mapel: ['b_indo', 'mtk', 'ipa'][acak(3)], bulan: ['Juli', 'Agustus'][acak(2)], baris_sheet: bs,
+        tanggal: [null, null, 5, 12, 45][acak(5)], nama_materi: NAMA[acak(NAMA.length)],
+        nilai, status: nilai === null ? STATUS[acak(3)] : null,
+      });
+    }
+    return baris;
+  };
+  const sidik = (baris, ...kerangka) => {
+    const keluar = [];
+    for (const bulan of ['Juli', 'Agustus']) {
+      for (const pembaca of ['guru', 'ortu']) keluar.push(susunCatatanSiswa({ baris, mapel: SD, bulan, target: 90, pembaca, namaPanggilan: 'Sinta', ...(kerangka.length ? { kerangka: kerangka[0] } : {}) }));
+      for (const k of ['rata_b_indo', 'rata_mtk', 'rata_ipa']) keluar.push(alasanMateri(baris, k, bulan, 90, ...kerangka));
+    }
+    return createHash('sha256').update(JSON.stringify(keluar)).digest('hex').slice(0, 16);
+  };
+  const cocok = [], beda = { nulos: [], kosong: [], bukanLarik: [], sendiri: [] };
+  for (let i = 0; i < GOLDEN.length; i++) {
+    const baris = kasus(i);
+    if (sidik(baris) !== GOLDEN[i]) cocok.push(i);
+    if (sidik(baris, null) !== GOLDEN[i]) beda.nulos.push(i);
+    if (sidik(baris, []) !== GOLDEN[i]) beda.kosong.push(i);
+    if (sidik(baris, 'rusak') !== GOLDEN[i]) beda.bukanLarik.push(i);
+    if (sidik(baris, 42) !== GOLDEN[i]) beda.bukanLarik.push(i);
+    // Kerangka yang persis sama dengan baris siswa itu sendiri = tanpa kerangka.
+    if (sidik(baris, baris.map(({ nilai, status, nis, ...k }) => k)) !== GOLDEN[i]) beda.sendiri.push(i);
+  }
+  periksa('golden: 80 kasus tanpa kerangka sama persis dengan keluaran sebelum F6-1', GOLDEN.length === 80 && cocok.length === 0, `beda: ${cocok.slice(0, 8).join(',')}`);
+  periksa('golden: kerangka null = keluaran lama', beda.nulos.length === 0, beda.nulos.slice(0, 8).join(','));
+  periksa('golden: kerangka [] = keluaran lama', beda.kosong.length === 0, beda.kosong.slice(0, 8).join(','));
+  periksa('golden: kerangka bukan larik ("rusak", 42) = keluaran lama', beda.bukanLarik.length === 0, beda.bukanLarik.slice(0, 8).join(','));
+  periksa('golden: kerangka yang sama dengan baris siswa itu sendiri = keluaran lama', beda.sendiri.length === 0, beda.sendiri.slice(0, 8).join(','));
+}
+
+console.log('\n--- F6-1: susunKerangka dan pemakaian kerangka ---');
+{
+  const r = (bs, nama, extra = {}) => ({ mapel: 'mtk', bulan: 'Juli', baris_sheet: bs, tanggal: null, nama_materi: nama, ...extra });
+
+  // susunKerangka murni dan tahan masukan buruk.
+  periksa('susunKerangka: null / undefined / objek / teks / angka -> []',
+    [null, undefined, {}, 'x', 7].every((v) => Array.isArray(susunKerangka(v)) && susunKerangka(v).length === 0));
+  periksa('susunKerangka: butir null / bukan objek / tanpa mapel / tanpa baris sah / tanpa bulan dilewati tanpa melempar',
+    susunKerangka([null, 5, 'x', r(7, 'A', { mapel: undefined }), r('abc', 'B'), r(0, 'C'), r(7.5, 'D'), r(8, 'E', { bulan: undefined }), r(9, 'F')]).map((e) => e.baris_sheet).join() === '9');
+  const masuk = [r(8, 'Desimal', { nis: 'X', nilai: 90, status: null, catatan: 'rahasia' }), r(7, 'Pecahan', { nis: 'Y', nilai: 10 })];
+  const salinan = JSON.stringify(masuk);
+  const k = susunKerangka(masuk);
+  periksa('susunKerangka: tidak mengubah masukan', JSON.stringify(masuk) === salinan);
+  periksa('susunKerangka: urut baris_sheet naik, hanya lima kunci (tanpa nis/nilai/status/catatan)',
+    k.map((e) => e.baris_sheet).join() === '7,8' && k.every((e) => Object.keys(e).sort().join() === 'bulan,baris_sheet,mapel,nama_materi,tanggal'.split(',').sort().join()),
+    JSON.stringify(k));
+  const urutAcak = susunKerangka([r(30, 'c'), r(7, 'a'), r(20, 'b'), r(7, 'a')]);
+  periksa('susunKerangka: masukan acak / menurun tetap naik menurut baris_sheet dan unik', urutAcak.map((e) => e.baris_sheet).join() === '7,20,30');
+  const nama = susunKerangka([r(7, null), r(7, '   '), r(7, 'Pecahan', { tanggal: 12 }), r(7, 'Desimal', { tanggal: 3 })]);
+  periksa('susunKerangka: nama pertama yang tidak kosong menang, tanggal sah pertama menang', nama.length === 1 && nama[0].nama_materi === 'Pecahan' && nama[0].tanggal === 12, JSON.stringify(nama));
+  const tgl = susunKerangka([r(7, 'A', { tanggal: 45 }), r(7, 'A', { tanggal: 0 }), r(7, 'A', { tanggal: 9 })]);
+  periksa('susunKerangka: tanggal tak sah (45, 0) dilewati', tgl[0].tanggal === 9, String(tgl[0].tanggal));
+  const bulanBeda = susunKerangka([r(7, 'A', { bulan: 'Juli' }), r(7, 'A', { bulan: ' juli ' }), r(7, 'A', { bulan: 'Agustus' })]);
+  periksa('susunKerangka: bulan dibakukan (huruf besar/kecil, spasi) -> satu butir; bulan lain terpisah',
+    bulanBeda.length === 2, bulanBeda.map((e) => e.bulan).join());
+
+  // Kerangka mengalahkan baris siswa: nama konflik -> nama pertama kerangka.
+  const siswa = [r(7, 'Pecahan', { nis: 'A', nilai: 55, status: null }), r(8, 'Desimal', { nis: 'A', nilai: 50, status: null })];
+  const kerangkaKonflik = [r(7, 'Pecahan'), r(7, 'Bilangan'), r(8, 'Desimal'), r(9, 'Waktu')];
+  const a = alasanMateri(siswa, 'rata_mtk', 'Juli', 90, kerangkaKonflik);
+  periksa('kerangka dengan dua nama untuk baris_sheet sama: nama pertama dipakai', a.nama.join() === 'Desimal,Pecahan', a.nama.join());
+
+  // Baris siswa yang tidak ada di kerangka: tidak melempar, tetap bernomor sendiri.
+  let melempar = null; let hasilLuar = null;
+  try {
+    hasilLuar = alasanMateri([...siswa, r(99, 'Pecahan', { nis: 'A', nilai: 45, status: null })], 'rata_mtk', 'Juli', 90, [r(7, 'Pecahan'), r(8, 'Desimal')]);
+  } catch (e) { melempar = e; }
+  periksa('baris siswa yang tidak ada di kerangka: tidak melempar', melempar === null, String(melempar));
+  periksa('...dan barisnya tetap muncul, bernama, tanpa undefined/NaN (nama kembar bernomor; urutan daftar = dari nilai terendah)',
+    hasilLuar && hasilLuar.nama.join('|') === 'Pecahan, ke-2|Desimal|Pecahan, ke-1', hasilLuar?.nama.join('|'));
+
+  // Sel siswa bernama LAIN daripada kerangka untuk baris_sheet yang sama: nama miliknya tidak ditimpa.
+  const bentrok = alasanMateri([r(7, 'Pecahan', { nis: 'A', nilai: 50, status: null })], 'rata_mtk', 'Juli', 90, [r(7, 'Bilangan'), r(8, 'Pecahan')]);
+  periksa('sel siswa bernama lain daripada kerangka: nama miliknya dipakai, bukan nama kerangka',
+    bentrok.nama.length === 1 && /^Pecahan/.test(bentrok.nama[0]) && !/Bilangan/.test(bentrok.nama[0]), bentrok.nama.join('|'));
+  periksa('sel siswa tanpa nama, kerangka bernama: nama kerangka mengisi',
+    alasanMateri([r(7, null, { nis: 'A', nilai: 50, status: null })], 'rata_mtk', 'Juli', 90, [r(7, 'Bilangan')]).nama.join() === 'Bilangan');
+
+  // Kerangka mapel/bulan lain diabaikan.
+  const lain = [r(7, 'Lain Mapel', { mapel: 'ipa' }), r(7, 'Lain Bulan', { bulan: 'Agustus' }), r(20, 'Susulan Lain', { mapel: 'ipa' })];
+  const tanpa = alasanMateri(siswa, 'rata_mtk', 'Juli', 90);
+  const dgnLain = alasanMateri(siswa, 'rata_mtk', 'Juli', 90, lain);
+  periksa('kerangka hanya berisi mapel/bulan lain: keluaran = tanpa kerangka', JSON.stringify(tanpa) === JSON.stringify(dgnLain));
+
+  // Kerangka yang membawa nis/nilai/status: tidak dipakai sebagai nilai.
+  const kotor = [r(7, 'Pecahan', { nis: 'B', nilai: 5, status: null }), r(8, 'Desimal', { nis: 'B', nilai: 1, status: 'izin' })];
+  periksa('kerangka yang membawa nilai/status/nis: nilai siswa tidak tertimpa',
+    JSON.stringify(alasanMateri(siswa, 'rata_mtk', 'Juli', 90, kotor)) === JSON.stringify(alasanMateri(siswa, 'rata_mtk', 'Juli', 90, kerangkaKonflik.slice(0, 1).concat(r(8, 'Desimal')))));
+
+  // siapkanBaris langsung.
+  const sb = siapkanBaris(siswa, 'mtk', 'Juli', 'guru', kerangkaKonflik);
+  periksa('siapkanBaris dengan kerangka: tiap baris siswa berlabel dari kerangka (urutan menurut baris_sheet)',
+    sb.length === 2 && sb.every((x) => typeof x.label === 'string' && x.label.length > 0), sb.map((x) => x.label).join());
+  periksa('siapkanBaris tanpa kerangka = pemanggilan dengan kerangka null / []',
+    JSON.stringify(siapkanBaris(siswa, 'mtk', 'Juli', 'guru')) === JSON.stringify(siapkanBaris(siswa, 'mtk', 'Juli', 'guru', null)) &&
+    JSON.stringify(siapkanBaris(siswa, 'mtk', 'Juli', 'guru')) === JSON.stringify(siapkanBaris(siswa, 'mtk', 'Juli', 'guru', [])));
+
+  // Urutan kerangka tidak boleh memengaruhi label (menurun, acak).
+  const kelasAcak = [r(30, 'Waktu'), r(10, 'Pecahan'), r(20, 'Pecahan'), r(31, null)];
+  const naik = [...kelasAcak].sort((x, y) => x.baris_sheet - y.baris_sheet);
+  const turun = [...naik].reverse();
+  const sis = [r(10, 'Pecahan', { nis: 'A', nilai: 50, status: null }), r(31, null, { nis: 'A', nilai: 60, status: null })];
+  const jNaik = JSON.stringify(alasanMateri(sis, 'rata_mtk', 'Juli', 90, naik));
+  periksa('urutan kerangka menurun / acak menghasilkan label sama dengan urutan naik',
+    jNaik === JSON.stringify(alasanMateri(sis, 'rata_mtk', 'Juli', 90, turun)) && jNaik === JSON.stringify(alasanMateri(sis, 'rata_mtk', 'Juli', 90, kelasAcak)));
+  periksa('...dan baris 10 = "Pecahan, ke-1", baris 31 = "penilaian ke-4 bulan Juli"',
+    alasanMateri(sis, 'rata_mtk', 'Juli', 90, naik).nama.join('|') === 'Pecahan, ke-1|penilaian ke-4 bulan Juli',
+    alasanMateri(sis, 'rata_mtk', 'Juli', 90, naik).nama.join('|'));
+
+  // Kerangka lintas bulan: bulan lain tidak boleh ikut menomori.
+  const lintas = [r(10, 'Pecahan'), r(20, 'Pecahan', { bulan: 'Agustus' }), r(25, 'Pecahan', { bulan: 'Agustus' })];
+  periksa('kerangka lintas bulan: penilaian bulan lain tidak ikut menomori (Juli tetap "Pecahan")',
+    alasanMateri([r(10, 'Pecahan', { nis: 'A', nilai: 50, status: null })], 'rata_mtk', 'Juli', 90, lintas).nama.join() === 'Pecahan');
+}
 
 console.log(gagal ? `\n${gagal} pemeriksaan GAGAL.` : '\nSeluruh pemeriksaan lolos.');
 process.exit(gagal ? 1 : 0);

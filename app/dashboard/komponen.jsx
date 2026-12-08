@@ -1046,10 +1046,14 @@ const EMPTY = [];
  * sini dan tidak pernah di rapor orang tua. Daftar lengkap (4 materi atau
  * lebih) ada di <details>, tidak ikut tercetak.
  */
-export function CatatanMateriSiswa({ materi, bulanan, bulan, target }) {
+export function CatatanMateriSiswa({ materi, bulanan, bulan, target, kerangka }) {
   const mapel = useMapel();
+  /* `kerangka` (F6-1): penilaian seluruh kelas pada bulan ini, supaya satu
+     penilaian berlabel sama di kartu setiap siswa dan di kartu sekelas.
+     Kosong atau belum datang: label dihitung dari baris siswa ini saja,
+     lalu menyesuaikan sendiri begitu kerangkanya tiba. */
   const { perMapel } = susunKartuMateri({
-    baris: materi, bulanan, mapel, bulan, target, pembaca: 'guru',
+    baris: materi, bulanan, mapel, bulan, target, pembaca: 'guru', kerangka,
   });
   if (!perMapel.length) return null;
 

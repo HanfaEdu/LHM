@@ -171,6 +171,11 @@ async function jawabMateri(rute, url) {
     tahan.tertahan = (tahan.tertahan || 0) + 1;
     await tahan.gerbang;
   }
+  /* F6-1: permintaan KERANGKA (lima kolom, tanpa nilai/status) bisa digagalkan
+     tersendiri, supaya uji dapat membuktikan kartu tetap tampil dan memakai
+     label lama bila hanya kerangkanya yang gagal dimuat. */
+  const kerangka = !String(q.get('select') || '').includes('nilai');
+  if (kerangka && globalThis.__gagalKerangka) { await rute.abort(); return; }
   if (mode === 'putus') { await rute.abort(); return; }
   if (mode === 'galat') {
     await rute.fulfill({ status: 404, contentType: 'application/json',
@@ -733,8 +738,15 @@ try {
           teksTindak.includes('MTK 78 (target 90) — materi: Pecahan, Desimal'), teksTindak.replace(/\n+/g, ' | ').slice(0, 300));
         periksa(`${awal}: Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah`,
           teksTindak.includes('MTK 72 (target 90) — 8 materi belum sangat baik'));
+        /* F6-1: fixture per-siswa ini memberi nama sama ("Penjumlahan",
+           "Pengurangan") pada DUA baris_sheet berbeda di kelas (7 dan 15;
+           8 dan 16), jadi kerangka kelas menomorinya ke-1 dan ke-2 untuk
+           siapa pun yang punya salah satunya. Nama dan angkanya tidak
+           berubah; hanya nomor yang kini berasal dari kerangka (satu
+           penilaian, satu label). Bentuk lama tanpa nomor tetap diuji di G1
+           (fungsi murni tanpa kerangka). */
         periksa(`${awal}: Perlu Pendampingan Citra: golongan baik tetap disebut`,
-          teksTindak.includes('MTK 86 (target 90) — materi: Penjumlahan, Pengurangan'));
+          teksTindak.includes('MTK 86 (target 90) — materi: Penjumlahan, ke-1, Pengurangan, ke-1'), teksTindak.replace(/\n+/g, ' | ').slice(0, 300));
         const luapTindak = await tindak(page).evaluate((el) => [...el.querySelectorAll('li')].filter((li) => li.scrollWidth > li.clientWidth + 1).length);
         periksa(`${awal}: baris Perlu Pendampingan tidak meluber`, luapTindak === 0, `${luapTindak} baris`);
 
@@ -791,8 +803,16 @@ try {
 
         bagian = await pilihSiswa(page, peran, NIS_M.faiz);
         teks = await bagian.innerText();
-        periksa(`${awal}: Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru`,
-          !teks.includes('B. Indonesia: seluruh') && teks.includes('B. Indonesia: 3 penilaian belum diberi nama materi.') && teks.includes('Matematika: '), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 400).replace(/\n+/g, ' | '));
+        /* F6-1: di fixture per-siswa ini baris_sheet 7-9 B. Indonesia Juli
+           bernama pada siswa lain (Aisyah), jadi kerangka kelas mengisi
+           nama ketiga baris Faiz yang kosong ("satu sumber": satu penilaian
+           tidak boleh bernama di satu siswa dan tanpa nama di siswa lain).
+           Keadaan "seluruhnya tanpa nama" tetap diuji pada fungsi murni
+           (G1, tanpa kerangka) dan pada kerangka yang memang tanpa nama
+           (G6, baris 31 dan 30). */
+        periksa(`${awal}: Faiz: baris B. Indonesia tanpa nama diberi nama dari kerangka kelas (bukan "belum diberi nama")`,
+          !teks.includes('B. Indonesia: seluruh') && !teks.includes('belum diberi nama materi') &&
+          teks.includes('B. Indonesia: dapat ditingkatkan pada Menulis surat (85)') && teks.includes('Matematika: '), teks.slice(teks.indexOf('Catatan Materi'), teks.indexOf('Catatan Materi') + 400).replace(/\n+/g, ' | '));
         periksa(`${awal}: grafik Capaian Akademik tetap tergambar`, (await bagian.locator('.recharts-wrapper').count()) >= 1);
 
         bagian = await pilihSiswa(page, peran, NIS_M.ghina);
@@ -1032,6 +1052,172 @@ try {
         await konteks.close();
       }
       TABEL.sekolah[0].jenjang = 'SD';
+    }
+
+    /* ================================================================ G6 */
+    console.log('\n--- G6. F6-1: kerangka kelas, label sama di semua kartu (cacat C1) ---');
+    {
+      /* Kasus 17.1 dalam bentuk basis data: 8 siswa (281-288), Matematika Juli.
+         Baris 10 "Pecahan" dan baris 31 tanpa nama: semua. Susulan "Pecahan"
+         baris 20: 3 siswa pertama. Baris 30 tanpa nama: 2 siswa pertama.
+         Siswa ke-8 (288) hanya punya baris 10 dan 31. Label yang benar:
+         10 "Pecahan, ke-1", 20 "Pecahan, ke-2", 30 "penilaian ke-3 bulan
+         Juli", 31 "penilaian ke-4 bulan Juli". Sebelum F6-1 kartu 288
+         berbunyi "Pecahan" dan "penilaian ke-2 bulan Juli". Tanpa tanggal,
+         supaya jalur "penilaian ke-N" ikut teruji. */
+      const NIS_C1 = Array.from({ length: 8 }, (_, i) => `SDYFK-${281 + i}`);
+      const rowsC1 = (kelasId) => {
+        const r = [];
+        const tambah = (bs, nama, daftar) => daftar.forEach((nis) => r.push({
+          nis, kelas_id: kelasId, mapel: 'mtk', baris_sheet: bs, bulan: 'Juli', urutan_bulan: 1,
+          tanggal: null, nama_materi: nama, nilai: 50, status: null,
+        }));
+        tambah(10, 'Pecahan', NIS_C1);
+        tambah(31, null, NIS_C1);
+        tambah(20, 'Pecahan', NIS_C1.slice(0, 3));
+        tambah(30, null, NIS_C1.slice(0, 2));
+        return r.map((x, i) => ({ ...x, id: i + 1 }));
+      };
+      const LAMA_288 = ['Pecahan (50', 'penilaian ke-2 bulan Juli (50'];   // "(50, sangat kurang)"
+      const BARU_288 = ['Pecahan, ke-1 (50', 'penilaian ke-4 bulan Juli (50'];
+      const KARTU_KELAS = ['Pecahan, ke-1', 'penilaian ke-4 bulan Juli'];
+      const kartuSiswa = (page) => page.locator('div[class*="catatanMateri"]').first();
+      const permintaanKerangka = () => globalThis.__logMateri.filter((q) => !String(q.select || '').includes('nilai'));
+      const teksPenuh = (loc) => loc.evaluate((e) => e.textContent.replace(/\s+/g, ' '));
+
+      for (const [peran, jalur, label] of HALAMAN_UJI) {
+        // --- kelas siswa = kelas fokus (wali kelas selalu begini): tanpa permintaan baru ---
+        globalThis.__modeMateri = 'data';
+        globalThis.__dataMateri = rowsC1(KELAS_ID);
+        globalThis.__gagalKerangka = false;
+        let konteks = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+        let { page, salah } = await bukaDasbor(konteks, peran, jalur);
+        await fokusKelas(page, peran);
+        await pilihBulan(page, 'Juli');
+        await pilihSiswa(page, peran, NIS_C1[7]);
+        let kartu = await teksPenuh(kartuSiswa(page));
+        periksa(`G6 ${label}: Telusur siswa ke-8: label dari kerangka kelas ("Pecahan, ke-1", "penilaian ke-4 bulan Juli")`,
+          BARU_288.every((t) => kartu.includes(t)), kartu.slice(0, 400));
+        periksa(`G6 ${label}: Telusur siswa ke-8 tidak memakai label lama ("Pecahan (50)", "penilaian ke-2")`,
+          !kartu.includes('Pecahan (50') && !kartu.includes('penilaian ke-2'));
+        periksa(`G6 ${label}: kelas siswa = kelas fokus -> tidak ada permintaan kerangka tersendiri (diturunkan dari materiKelas)`,
+          permintaanKerangka().length === 0, JSON.stringify(permintaanKerangka().slice(0, 2)));
+        const sekelas = await teksPenuh(page.locator('section[class*="kartuMateriKelas"]'));
+        periksa(`G6 ${label}: kartu sekelas memakai label yang sama (${KARTU_KELAS.join(', ')})`, KARTU_KELAS.every((t) => sekelas.includes(t)), sekelas.slice(0, 300));
+        const tindakTeks = await teksPenuh(tindak(page));
+        periksa(`G6 ${label}: Perlu Pendampingan tidak memuat label tanpa nomor ("Pecahan" polos / "penilaian ke-2 bulan Juli")`,
+          !/Pecahan(?!, ke-)/.test(tindakTeks) && !tindakTeks.includes('penilaian ke-2 bulan Juli'), tindakTeks.slice(0, 300));
+        await pilihSiswa(page, peran, NIS_C1[0]);
+        kartu = await teksPenuh(kartuSiswa(page));
+        periksa(`G6 ${label}: Telusur siswa ke-1 (empat penilaian): keempat label bernomor dari kerangka`,
+          ['Pecahan, ke-1', 'Pecahan, ke-2', 'penilaian ke-3 bulan Juli', 'penilaian ke-4 bulan Juli'].every((t) => kartu.includes(t)), kartu.slice(0, 500));
+        periksa(`G6 ${label}: tidak ada galat halaman`, salah.length === 0, salah.join(' | '));
+        await page.close(); await konteks.close();
+
+        // --- kerangka tak bisa dimuat (hanya kerangkanya): label lama, kartu tetap tampil ---
+        // Untuk wali kelas, kerangka berasal dari materiKelas sehingga tak ada yang bisa gagal tersendiri;
+        // kasus ini hanya bermakna pada kelas lain milik kepala sekolah (di bawah).
+      }
+
+      // --- Kepala sekolah: kelas siswa BERBEDA dari kelas fokus -> kerangka dimuat malas ---
+      {
+        const KELAS_LAIN = 2;
+        const kelasAsli = TABEL.kelas;
+        TABEL.kelas = [...kelasAsli, { id: KELAS_LAIN, tahun_ajaran: '2026-2027', nama_kelas: '2B', wali_kelas: 'Guru Lain', target_akademik: 90 }];
+        try {
+          const jalur = '/dashboard/kepala-sekolah';
+          const bukaLain = async (mod) => {
+            globalThis.__modeMateri = 'data';
+            globalThis.__dataMateri = [...rowsC1(KELAS_ID), ...rowsC1(KELAS_LAIN).map((x) => ({ ...x, id: x.id + 1000 }))];
+            globalThis.__gagalKerangka = false;
+            const ktx = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+            const hasil = await bukaDasbor(ktx, 'kepala_sekolah', jalur);
+            await fokusKelas(hasil.page, 'kepala_sekolah');           // fokus = kelas 1
+            await pilihBulan(hasil.page, 'Juli');
+            globalThis.__logMateri.length = 0;
+            if (mod) await mod(hasil.page);
+            const bagian = hasil.page.locator('section[class*="bagianTelusur"]');
+            await bagian.locator('select').first().selectOption(String(KELAS_LAIN));
+            await hasil.page.waitForTimeout(300);
+            const sel = bagian.locator('select').filter({ has: hasil.page.locator('option', { hasText: 'pilih siswa' }) }).first();
+            await sel.selectOption(NIS_C1[7]);
+            await hasil.page.waitForTimeout(900);
+            return { ...hasil, ktx };
+          };
+
+          // (a) kerangka dimuat dan label menyesuaikan
+          let h = await bukaLain();
+          let kartu = await teksPenuh(kartuSiswa(h.page));
+          periksa('G6 kepala sekolah, kelas ≠ fokus: label siswa ke-8 dari kerangka kelas itu ("Pecahan, ke-1", "penilaian ke-4")',
+            BARU_288.every((t) => kartu.includes(t)), kartu.slice(0, 400));
+          const reqK = permintaanKerangka();
+          periksa('G6 kepala sekolah, kelas ≠ fokus: tepat SATU permintaan kerangka, ditapis kelas_id kelas siswa dan satu bulan, tanpa nis',
+            reqK.length === 1 && reqK[0].kelas_id === `eq.${KELAS_LAIN}` && reqK[0].bulan === 'eq.Juli' && !('nis' in reqK[0]), JSON.stringify(reqK));
+          periksa('G6 kepala sekolah, kelas ≠ fokus: permintaan kerangka hanya lima kolom, tanpa nis/nilai/status',
+            reqK.length === 1 && reqK[0].select.split(',').map((x) => x.trim()).sort().join() === 'baris_sheet,bulan,mapel,nama_materi,tanggal', reqK[0]?.select);
+          periksa('G6 kepala sekolah, kelas ≠ fokus: permintaan kerangka berurutan .order(id) dengan halaman 1.000',
+            reqK.length === 1 && reqK[0].order === 'id.asc' && reqK[0].limit === '1000' && reqK[0].offset === '0', JSON.stringify(reqK[0]));
+          periksa('G6 kepala sekolah, kelas ≠ fokus: tidak ada galat halaman', h.salah.length === 0, h.salah.join(' | '));
+          await h.page.close(); await h.ktx.close();
+
+          // (b) kerangka GAGAL dimuat -> label lama, kartu tampil, tanpa pesan galat
+          globalThis.__gagalKerangka = true;
+          const ktxB = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+          globalThis.__modeMateri = 'data';
+          globalThis.__dataMateri = [...rowsC1(KELAS_ID), ...rowsC1(KELAS_LAIN).map((x) => ({ ...x, id: x.id + 1000 }))];
+          const hb = await bukaDasbor(ktxB, 'kepala_sekolah', jalur);
+          await fokusKelas(hb.page, 'kepala_sekolah');
+          await pilihBulan(hb.page, 'Juli');
+          const bagianB = hb.page.locator('section[class*="bagianTelusur"]');
+          await bagianB.locator('select').first().selectOption(String(KELAS_LAIN));
+          await hb.page.waitForTimeout(300);
+          await bagianB.locator('select').filter({ has: hb.page.locator('option', { hasText: 'pilih siswa' }) }).first().selectOption(NIS_C1[7]);
+          await hb.page.waitForTimeout(900);
+          const kartuB = await teksPenuh(kartuSiswa(hb.page));
+          const badanB = await hb.page.locator('body').innerText();
+          periksa('G6 kepala sekolah, kerangka gagal dimuat: kartu tetap tampil dengan label lama (per siswa)',
+            LAMA_288.every((t) => kartuB.includes(t)), kartuB.slice(0, 300));
+          periksa('G6 kepala sekolah, kerangka gagal dimuat: tidak ada pesan galat dan tidak ada galat halaman',
+            !/galat|gagal memuat|error|relation|nilai_materi|42P01|tidak dapat/i.test(badanB.replace(/Coba lagi/g, '')) && hb.salah.length === 0);
+          await hb.page.close(); await ktxB.close();
+          globalThis.__gagalKerangka = false;
+
+          // (c) kartu TIDAK menunggu kerangka; begitu kerangka datang, label menyesuaikan
+          let lepas; const gerbang = new Promise((r) => { lepas = r; });
+          globalThis.__tahan = { cocok: (q) => !String(q.select || '').includes('nilai') && q.kelas_id === `eq.${KELAS_LAIN}`, gerbang, tertahan: 0 };
+          const hc = await bukaLain();
+          const kartuSelama = await teksPenuh(kartuSiswa(hc.page));
+          const tertahan = globalThis.__tahan.tertahan;
+          periksa('G6 kepala sekolah: selama kerangka ditahan, kartu SUDAH tampil dengan label lama',
+            tertahan >= 1 && LAMA_288.every((t) => kartuSelama.includes(t)), `tertahan ${tertahan}; ${kartuSelama.slice(0, 200)}`);
+          lepas();
+          await hc.page.waitForTimeout(900);
+          const kartuSesudah = await teksPenuh(kartuSiswa(hc.page));
+          periksa('G6 kepala sekolah: sesudah kerangka datang, label menyesuaikan ke label kelas',
+            BARU_288.every((t) => kartuSesudah.includes(t)) && !kartuSesudah.includes('penilaian ke-2'), kartuSesudah.slice(0, 300));
+          globalThis.__tahan = null;
+          await hc.page.close(); await hc.ktx.close();
+        } finally {
+          TABEL.kelas = kelasAsli;
+          globalThis.__gagalKerangka = false;
+          globalThis.__tahan = null;
+        }
+      }
+
+      // --- Kerangka kosong / salah di wali kelas: kartu tampil seperti sebelum Fase 6 ---
+      for (const mode of ['kosong', 'galat', 'putus']) {
+        globalThis.__modeMateri = mode;
+        const ktx = await peramban.newContext({ viewport: { width: 1280, height: 900 } });
+        const hh = await bukaDasbor(ktx, 'wali_kelas', '/dashboard/wali-kelas');
+        await pilihBulan(hh.page, 'Juli');
+        await pilihSiswa(hh.page, 'wali_kelas', NIS_C1[7]);
+        const badan = await hh.page.locator('body').innerText();
+        periksa(`G6 wali kelas [${mode}]: tanpa data materi tidak ada kartu, tidak ada pesan galat, tidak ada galat halaman`,
+          !/catatan\s*materi/i.test(badan) && !/galat|relation|nilai_materi|42P01/i.test(badan.replace(/Coba lagi/g, '')) && hh.salah.length === 0);
+        await hh.page.close(); await ktx.close();
+      }
+      globalThis.__dataMateri = materiDasar;
+      globalThis.__modeMateri = 'data';
     }
 
     /* ================================================================ H */
