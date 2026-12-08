@@ -550,7 +550,8 @@ Selesai bila: uji sinkron hijau, dokumen ditinjau manajer.
 
 ### Fase 5 (M) Ringkasan materi sekelas (menyusul)
 
-**Tidak dikerjakan sebelum manajer menyatakan mulai.** Spesifikasi ringkas:
+**Dimulai atas keputusan manajer dan pemilik; rincian mengikat ada di bagian 14
+(bagian 14 menang bila berbeda dari paragraf ini).** Spesifikasi ringkas awal:
 untuk satu kelas, bulan, dan mapel, daftar materi bernama dengan persentase
 siswa di bawah target (dibulatkan; hanya bila ≥ 5 siswa dinilai); tampil di
 dasbor wali kelas dan kepala sekolah saja (tidak di rapor orang tua). Materi
@@ -1161,3 +1162,110 @@ di Juwana sesudah sinkron materi pertama dan sebelum Pati diaktifkan.
 
 Tahap berikutnya: **Fase 4** (kapasitas kelas, wajib sebelum Pati diaktifkan)
 dan pengaktifan data (bagian 12.3). Fase 5 menunggu keputusan manajer.
+
+---
+
+## 14. Fase 5 (ringkasan materi sekelas): ketentuan rinci dari manajer
+
+Bagian ini **mengikat**. Fase 5 dimulai setelah Fase 1-3 selesai dan
+tergabung (bagian 11.6, 12.4, 13.11). Tujuan: wali kelas dan kepala sekolah
+melihat, untuk satu kelas pada bulan yang sedang dibuka, **materi mana yang
+paling banyak belum sangat baik** di seluruh kelas.
+
+### 14.1 Cakupan versi pertama
+
+- **Ada:** ringkasan per bulan, per mapel (B. Indonesia, Matematika, IPA), di
+  dasbor wali kelas dan kepala sekolah.
+- **Tidak ada (sengaja):**
+  - perbandingan atau penggabungan **antarbulan** (nama materi yang sama di
+    bulan berbeda diperlakukan terpisah). Pencocokan lewat "No Modul" juga
+    tidak mungkin: `nilai_materi` tidak menyimpan kolom itu;
+  - daftar nama siswa (itu sudah tugas Perlu Pendampingan);
+  - "materi yang dikuasai sekelas";
+  - rapor orang tua (kartu ini **tidak boleh** muncul di sana, dan `/api/rapor`
+    tidak boleh mengembalikan agregat kelas);
+  - hasil cetak (kartu tidak ikut tercetak pada versi ini);
+  - PG dan TK.
+
+### 14.2 Aturan hitung (fungsi murni)
+
+Satuan = satu penilaian = satu `baris_sheet` pada (mapel, bulan) satu kelas.
+
+| Istilah | Definisi |
+|---|---|
+| `dinilai` | siswa yang pada baris itu punya `nilai` angka. `izin`, `sakit`, `kosong`, `tak_terbaca`, `di_luar_rentang` **tidak dihitung dinilai dan tidak dihitung lemah**. |
+| `belum` | di antara yang dinilai, jumlah yang `nilaiTampil(nilai) < ambangSangatBaik(target)` (`target` = target kelas bulan itu, sumber yang sama dengan kartu Perlu Pendampingan). |
+| `sangatKurang` | di antara yang dinilai, jumlah dengan golongan `sangat_kurang` (<= 59 setelah dibulatkan). |
+| memenuhi syarat | `dinilai >= 5` (konstanta bernama `MIN_DINILAI`). |
+| sulit | `belum * 100 >= 40 * dinilai` (>= 40%; konstanta bernama `AMBANG_SULIT_PERSEN`; bandingkan dengan perkalian bulat, bukan pecahan). |
+
+- Urutan daftar: persentase `belum` menurun (bandingkan dengan perkalian
+  silang), lalu `sangatKurang` menurun, lalu `baris_sheet` menaik.
+- Tampil **5 teratas** per mapel; sisanya dalam `<details>` "Lihat semua (n)".
+- Mapel tanpa materi sulit tidak tampil. Bila tak ada mapel sama sekali, **seluruh
+  kartu tidak dirender** (tidak ada kartu kosong, tidak ada kalimat "tidak ada").
+- Nama dan label materi **harus identik** dengan kalimat per siswa (Fase 1):
+  rapikan nama dengan `rapikanNamaMateri`, label kembar dalam satu (mapel,
+  bulan) bernomor ", ke-N" menurut `baris_sheet`, baris tanpa nama berlabel
+  "penilaian tgl ..." seperti modul. Label dihitung dari **gabungan
+  `baris_sheet` kelas** (bukan per siswa), supaya penomoran sama untuk semua
+  siswa. Satu-satunya perubahan yang **diizinkan** pada
+  `lib/catatan-materi.js`: menambahkan `export` pada helper yang sudah ada
+  (mis. `siapkanBaris`) tanpa mengubah isinya; `uji-catatan-materi` harus tetap
+  hijau (145). Hal lain di modul itu tidak boleh diubah.
+- Kalimat tiap butir (bahasa guru, apa adanya):
+  "{label}: {belum} dari {dinilai} siswa ({persen}%) belum sangat baik" dan,
+  hanya bila `sangatKurang > 0`, ditambah ", {sangatKurang} di antaranya di
+  bawah 60". `persen` = `Math.round(belum * 100 / dinilai)`.
+
+### 14.3 Berkas dan tampilan
+
+- Baru: `lib/ringkasan-materi-kelas.js` (fungsi murni, tanpa efek samping,
+  tanpa akses basis data) dan `scripts/uji-ringkasan-materi-kelas.mjs`.
+- Diubah: `app/dashboard/komponen.jsx` (komponen kartu),
+  `app/dashboard/wali-kelas/page.jsx` dan `kepala-sekolah/page.jsx`
+  (pemasangan), `app/dashboard/dasbor.module.css` (gaya; aturan sembunyi pada
+  cetak **di dalam** blok `@media print` paling bawah), serta tambahan kasus
+  pada `uji-tampilan-dasbor.mjs`, `uji-cetak-dasbor.mjs`, `uji-privasi-rapor.mjs`
+  dan `scripts/fixture-catatan-materi.mjs` (fixture perlu kelas dengan >= 6
+  siswa supaya syarat `dinilai >= 5` terpenuhi).
+- **Tidak ada permintaan data baru:** pakai `materiKelas` (hasil
+  `muatMateriKelas(kelasId, bulan)`) yang **sudah dimuat** untuk Perlu
+  Pendampingan. Gagal memuat atau `[]` = kartu tidak tampil, halaman identik
+  dengan sebelumnya, tanpa pesan galat. Jangan menyentuh `app/api/rapor/route.js`,
+  `sync.js`, `sync-pg.js`, `migrasi/`, `app/api/sync/route.js`.
+- Penempatan: kartu "Materi yang Perlu Diperkuat Sekelas · {bulan}" **tepat di
+  bawah** kartu Perlu Pendampingan, di kedua halaman, mengikuti `bulan` yang
+  sedang dipilih. Ponsel (390) dan desktop (1280): tidak terpotong atau
+  meluber.
+
+### 14.4 Uji wajib
+
+1. **Fungsi murni** (`uji-ringkasan-materi-kelas.mjs`): batas `dinilai` 4 lawan
+   5; batas 40% (39 lawan 40 dari 100 dinilai; juga 2 dari 5 = 40% memenuhi,
+   1 dari 5 tidak); izin/sakit/kosong/tak_terbaca/di_luar_rentang tidak
+   dihitung; `target` 90 dan `target` 70 (ambang tetap 76); nilai pembulatan
+   (89,5 dan 75,5 dihitung setelah `nilaiTampil`); urutan dan seri; batas 5
+   teratas; label kembar ", ke-N" dan tanpa nama identik dengan modul;
+   masukan `[]`/null/bukan larik menghasilkan kosong; kelas dengan >= 26
+   siswa.
+2. **Tampilan** (`uji-tampilan-dasbor.mjs`): kartu tampil di wali kelas dan
+   kepala sekolah (390 dan 1280) dengan fixture; **tidak tampil sama sekali**
+   (DOM identik dengan sebelumnya) pada `[]`, galat tabel, PG, `dinilai < 5`,
+   dan bulan tanpa materi sulit; berganti bulan mengganti isi tanpa sisa bulan
+   lama (kasus jawaban ditahan seperti G3b Fase 3).
+3. **Privasi** (`uji-privasi-rapor.mjs`): halaman dan respons `/api/rapor`
+   tidak memuat kartu atau agregat kelas; respons identik dengan sebelum Fase 5.
+4. **Cetak** (`uji-cetak-dasbor.mjs`): kartu tidak tercetak di laporan
+   bulanan maupun cetak siswa; tidak ada lembar kosong baru.
+5. Tiap uji baru disertai **mutasi** yang membuatnya merah (mis. ambang 40%
+   diganti 50%, `dinilai >= 5` diganti `>= 4`, izin dihitung lemah, urutan
+   dibalik, kartu ikut tercetak, kartu muncul pada `[]`), dilaporkan.
+
+### 14.5 Pemeriksaan manajer (Gerbang D)
+
+Manajer membaca kode, menghitung ulang semua uji, membuat mutasi sendiri,
+menjalankan fungsi murni pada **data nyata** Juwana dan Pati (tidak ada galat,
+tidak ada teks rusak, hanya materi dengan >= 5 siswa dinilai, daftar sulit
+masuk akal), dan memeriksa tangkapan layar. Pelaksana **tidak** menyatakan
+selesai.
