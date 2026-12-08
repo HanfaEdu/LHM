@@ -208,6 +208,19 @@ function kelasDiharapkan() {
   return KELAS_DIHARAPKAN.map(normalKelas).filter(function (k) { return k; });
 }
 
+/**
+ * Kapasitas siswa satu kelas: KAPASITAS_KELAS_KHUSUS bila ada dan masuk
+ * akal (bilangan bulat >= 1), selain itu KAPASITAS_BAWAAN. Nilai ngawai
+ * (teks, 0, desimal) tidak boleh mematikan pemeriksaan, jadi jatuh ke
+ * bawaan yang paling ketat.
+ */
+function kapasitasKelas(kelas) {
+  const nilai = KAPASITAS_KELAS_KHUSUS[kelas];
+  return (typeof nilai === 'number' && isFinite(nilai) && nilai >= 1 && Math.floor(nilai) === nilai)
+    ? nilai
+    : KAPASITAS_BAWAAN;
+}
+
 /** Batas panjang nama kelas, mengikuti kolom kelas.nama_kelas. */
 const MAKS_NAMA_KELAS = 20;
 
@@ -255,8 +268,15 @@ const AKTIFKAN_MATERI = false;
 const FILE_KELAS = {};
 
 // { '6': 26 } -- kelas yang template-nya sudah dilebarkan melebihi 25 siswa.
-// Belum dipakai di Fase 2; dibaca Cek Kesehatan Data pada Fase 4.
+// Kuncinya nama kelas seperti di Master Rekap (setelah normalKelas()).
+// Dibaca Cek Kesehatan Data; kelas yang tidak tercantum memakai 25.
+// Isi HANYA setelah template kelas itu benar-benar dilebarkan
+// (docs/KELAS_LEBIH_25.md), kalau tidak kesalahan kapasitas akan menutupi
+// kerusakan sungguhan di spreadsheet.
 const KAPASITAS_KELAS_KHUSUS = {};
+
+/** Kapasitas bawaan blok bulan di template baku (siswa per kelas). */
+const KAPASITAS_BAWAAN = 25;
 
 // ===================================================================
 // TITIK MASUK
@@ -661,17 +681,34 @@ function cekKesehatanData() {
     }
   }
 
-  // 4. Kapasitas blok 25 baris/bulan — peringatkan kalau sudah mepet (>=23)
+  /* 4. Kapasitas blok baris/bulan.
+
+     Kapasitas dibaca per kelas, karena kelas yang dilebarkan tangan
+     (mis. 26 siswa) tidak boleh terus dikatai "dari kapasitas 25".
+     Peringatan mulai K-2; lewat dari K adalah KESALAHAN: baris siswa
+     ke-(K+1) menimpa blok bulan berikutnya di Rekap Kelas, jadi
+     rata-ratanya salah atau kosong tanpa galat apa pun. */
   diharapkan.forEach(function (k) {
     const siswaKelas = unik(
       isi.nilai.filter(function (n) { return n.nama_kelas === k && n.nis; })
                .map(function (n) { return n.nis; })
     );
-    if (siswaKelas.length >= 23) {
+    const n = siswaKelas.length;
+    const kapasitas = kapasitasKelas(k);
+    if (n > kapasitas) {
       temuan.push(
-        'Kelas ' + k + ': ' + siswaKelas.length + ' dari kapasitas 25 siswa ' +
+        'KESALAHAN — Kelas ' + k + ': ' + n + ' dari kapasitas ' + kapasitas +
+        ' siswa per blok bulan. Siswa melebihi kapasitas template, sehingga ' +
+        'susunan blok bulan di sheet Rekap Kelas bergeser dan rata-rata ' +
+        'bisa salah atau kosong. Lebarkan template mengikuti ' +
+        'docs/KELAS_LEBIH_25.md, lalu isi KAPASITAS_KELAS_KHUSUS.'
+      );
+    } else if (n >= kapasitas - 2) {
+      temuan.push(
+        'Kelas ' + k + ': ' + n + ' dari kapasitas ' + kapasitas + ' siswa ' +
         'per blok bulan. Hampir penuh — tambah siswa lagi berisiko merusak ' +
-        'susunan blok bulan berikutnya di sheet Rekap Kelas.'
+        'susunan blok bulan berikutnya di sheet Rekap Kelas ' +
+        '(prosedur melebarkan: docs/KELAS_LEBIH_25.md).'
       );
     }
   });
