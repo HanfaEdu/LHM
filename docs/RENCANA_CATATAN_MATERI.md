@@ -1347,10 +1347,92 @@ Catatan untuk pemilik saat memasang `sync.js` di Apps Script per sekolah:
 
 ### 15.3 Urutan sisa menuju pengaktifan
 
-1. Fase 5 (bagian 14): sedang dikerjakan; Gerbang D oleh manajer.
+1. Fase 5 (bagian 14): selesai (bagian 16).
 2. Pemilik memasang `sync.js` terbaru (memuat Fase 2 dan Fase 4) di Apps
    Script tiap sekolah, mengisi `KELAS_DIHARAPKAN`, `FILE_KELAS`, dan
    `KAPASITAS_KELAS_KHUSUS` setempat (tidak dikomit), lalu menjalankan
    **Cek Kesehatan Materi** dan memperbaiki temuannya (bagian 8).
 3. Pengaktifan mengikuti bagian 12.3: Juwana dulu, pemilik memeriksa satu
    rapor nyata (bagian 13.11), baru Pati.
+
+---
+
+## 16. Fase 5 (ringkasan materi sekelas): SELESAI
+
+PR #49, kepala `27ce257`, digabung `a769ca5`. Kartu "Materi yang Perlu
+Diperkuat Sekelas · {bulan}" di dasbor wali kelas dan kepala sekolah, tepat di
+bawah Perlu Pendampingan. Berkas: `lib/ringkasan-materi-kelas.js` (baru,
+fungsi murni), `lib/catatan-materi.js` (hanya menambah `export` pada
+`normalkan` dan `siapkanBaris`), `app/dashboard/komponen.jsx`, kedua halaman
+dasbor, `dasbor.module.css` (aturan cetak di blok `@media print` paling
+bawah), skrip uji dan fixture, `docs/tangkapan-fase5/`. `sync.js`,
+`sync-pg.js`, `migrasi/`, `app/api/sync`, `app/api/rapor` dan rapor orang tua
+tidak berubah (diff kosong).
+
+Gerbang D (manajer), dijalankan pada gabungan PR dengan `main` terbaru:
+
+- Semua uji hijau dan sama dengan laporan pelaksana: ringkasan-materi-kelas
+  **100**, catatan-materi **145**, sinkron-materi **167**, sinkron-pg **18**,
+  sinkron-terikat **92**, sinkron **40** (naik dari 24 karena Fase 4),
+  statistik **34**, jenjang **49**, cakupan-jenjang **31**, ketahanan-data
+  **74**, tampilan-dasbor **398**, privasi-rapor **65**, cetak-dasbor **239**,
+  cetak-rapor **20**; `npm run build` bersih.
+- Mutasi manajer pada fungsi murni, **18 dari 18 tertangkap**: ambang 40 ke
+  50, `MIN_DINILAI` 4, tepat 40% dikeluarkan, izin dihitung lemah, urutan
+  persen dibalik, seri sangatKurang menaik, seri baris menurun, 6 butir
+  tampil, tanpa lantai ambang 76, tanpa pembulatan `nilaiTampil`, bulan tidak
+  disaring, siswa ganda dihitung dua kali, persen dibulatkan ke bawah,
+  golongan sangat kurang salah, baris tanpa NIS ikut dihitung, kalimat tanpa
+  bagian "di bawah 60", masukan bukan larik melempar, label bukan dari
+  gabungan kelas. Mutasi berbasis build pelaksana (kartu ikut tercetak, kartu
+  muncul pada `[]`, kartu di atas Perlu Pendampingan, jawaban lambat menimpa
+  bulan) juga merah.
+- Data nyata (hitung ulang independen dari baris mentah, tanpa nama siswa):
+  Juwana 31 kelas-bulan, 26 berkartu, 188 butir (21 di lipatan); Pati 29
+  kelas-bulan, 26 berkartu, 116 butir (10 di lipatan). **0** selisih
+  hitungan (dinilai, belum, sangat kurang), **0** butir di bawah 5 dinilai
+  atau di bawah 40%, **0** salah urut, **0** label kembar, **0** teks rusak
+  (`undefined`/`NaN`/`null`), label identik dengan modul Fase 1 pada 564
+  (Juwana) dan 348 (Pati) pasangan yang diperiksa. Target 70 pada Pati (ambang
+  tetap 76) menghasilkan 15 butir di 8 kelas-bulan; tidak ada galat.
+- Tampilan: kartu tepat satu, di bawah Perlu Pendampingan, 390 dan 1280;
+  halaman identik dengan sebelum Fase 5 pada `[]`, galat tabel, koneksi
+  putus, PG, 4 siswa dinilai, dan bulan tanpa materi sulit; ganti bulan
+  dengan jawaban tertahan tidak menyisakan bulan lama; tidak ada daftar nama
+  siswa. Privasi: respons `/api/rapor` identik (sidik jari sha256) dan rapor
+  tidak memuat agregat kelas. Cetak: kartu tidak tercetak di laporan bulanan
+  maupun cetak siswa (juga bila lipatan dibuka paksa) dan tidak menambah
+  tinggi lembar.
+
+Catatan:
+
+1. Uji berbasis peramban butuh build dengan
+   `NEXT_PUBLIC_SUPABASE_URL=https://placeholder-project.supabase.co` (kunci
+   sesi uji bernama `sb-placeholder-project-auth-token`); URL lain membuat
+   halaman kepala sekolah gagal dimuat dan uji tampak merah padahal bukan
+   kesalahan kode.
+2. Label lipatan "Lihat semua (n)" memuat **jumlah seluruh butir** mapel itu,
+   sedangkan isi lipatan hanya sisanya (mis. 9 dan 4 butir). Sesuai laporan
+   pelaksana; bila membingungkan, ganti menjadi "Lihat {sisa} lainnya".
+3. Dengan target 90 (ambang sangat baik 90) kartu muncul pada sekitar 84% dari
+   kelas-bulan di data nyata, karena 40% siswa di bawah 90 mudah tercapai.
+   Itu akibat aturan yang disepakati, bukan galat; bila terlalu ramai di
+   lapangan, ambang 40% adalah satu konstanta (`AMBANG_SULIT_PERSEN`).
+4. Menghapus pembanding kunci di `useMuatMalas` saja tidak membuat uji kartu
+   ini merah, karena fungsi murni sudah menyaring bulan; mutasi gabungan
+   (pembanding kunci dan filter bulan sama-sama dibuang) merah. Penjagaan
+   ganda itu disengaja.
+5. Pemeriksaan visual pada data nyata di peramban hidup belum bisa dilakukan
+   (tabel produksi masih kosong); itu bagian dari pemeriksaan satu rapor nyata
+   dan dasbor oleh pemilik setelah sinkron materi pertama (bagian 12.3 dan
+   13.11).
+
+### 16.1 Yang tersisa menuju pengaktifan (tugas pemilik)
+
+1. Pasang `sync.js` terbaru di Apps Script tiap sekolah; isi `KELAS_DIHARAPKAN`,
+   `FILE_KELAS`, `KAPASITAS_KELAS_KHUSUS` setempat (jangan dikomit).
+2. Jalankan **Cek Kesehatan Materi**; perbaiki temuan sheet (bagian 8).
+3. Ubah `AKTIFKAN_MATERI = true`, jalankan **Sinkronkan Materi** satu kali di
+   Juwana, lalu periksa satu rapor nyata dan dasbor wali kelas/kepala sekolah
+   Juwana (termasuk kartu sekelas).
+4. Baru sesudah itu Pati (setelah Kelas 6 dilebarkan dan Fase 4 dipasang).
