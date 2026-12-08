@@ -1709,3 +1709,78 @@ materi bila log pertama menunjukkan lebih dari 150 detik (penjaga 270 detik
 sudah ada; bila kelas yang sama berulang kali tidak terproses, manajer akan
 merancang "lanjutkan dari kelas terakhir"), dan penyeragaman istilah
 PTS/PAS (bagian 9).
+
+---
+
+## 18. Gerbang E (Fase 6): hasil pemeriksaan manajer
+
+PR Fase 6: HanfaEdu/LHM#52, kepala `ad52de2`, enam commit (F6-1 sampai F6-6,
+satu per butir). Diperiksa 8 Desember 2026.
+
+### 18.1 Yang lulus
+
+- **Batas sentuh (17.4):** `sync.js`, `sync-pg.js`, `app/api/sync/route.js`,
+  `lib/sinkron-terikat.js`, dan migrasi 001-010 tidak berubah. Kasus uji lama
+  tidak diubah (uji catatan-materi hanya bertambah; uji ringkasan hanya
+  satu baris `import`).
+- **Uji, dihitung ulang manajer:** catatan-materi **175** (145 + 30),
+  ringkasan-materi-kelas **105**, alur-materi **27** (baru), sinkron-materi
+  **202** (termasuk migrasi 011 di Postgres sungguhan), sinkron-pg 18,
+  sinkron-terikat 92, sinkron 40, statistik 34, jenjang 49, cakupan-jenjang 31,
+  ketahanan-data 74, tampilan-dasbor **424**, privasi-rapor **90**,
+  cetak-dasbor 239, cetak-rapor 20. Build bersih. Nol gagal.
+- **Cacat C1 beres:** kasus 17.1 dijalankan ulang pada kode baru. Penilaian
+  yang sama kini berlabel "Pecahan, ke-1" dan "penilaian ke-4 bulan Juli" di
+  kartu sekelas, kartu siswa (guru dan orang tua), dan Perlu Pendampingan.
+  Tanpa kerangka, atau dengan kerangka bulan lain, keluaran sama persis
+  dengan sebelum Fase 6.
+- **Mutasi manajer, 6 dari 6 tertangkap:** kerangka diabaikan (11 merah di
+  tiga uji), kerangka lintas bulan (3), Perlu Pendampingan tanpa kerangka
+  (6 merah di uji tampilan), nama terakhir menang (1), kerangka membawa
+  `nilai` (2), urutan kerangka menurun (20).
+- **Privasi:** `/api/rapor` membaca view `kerangka_materi` per `kelas_id`,
+  lima kolom, dan menyaringnya lagi lewat `susunKerangka`; galat atau view
+  belum ada berarti `[]` dan rapor seperti sebelum Fase 6. Migrasi 011:
+  view `security_invoker`, tanpa hak `anon`/`authenticated`, aman diulang,
+  ada pembatalan. Dasbor tidak bergantung pada view (memakai tabel ber-RLS).
+- **Panduan dan kueri:** `docs/PANDUAN_AKTIVASI_MATERI.md` lengkap dan
+  terbaca untuk pemilik; `perawatan/periksa-nilai-materi.sql` satu kueri
+  SELECT tunggal (cocok untuk SQL Editor); kueri hapus dijaga kode sekolah
+  dan berakhir `ROLLBACK`.
+- PR #51 dan #52 dapat digabung tanpa konflik dalam urutan mana pun.
+
+### 18.2 Tiga perbaikan kecil (R-F6-1), tidak menghalangi penggabungan
+
+1. **Panduan bagian 4, baris "Batas waktu"** menulis "kelas yang selesai
+   tidak diulang tanpa guna". Itu keliru: `jalankanSinkronMateri` selalu
+   mulai dari kelas pertama `FILE_KELAS`. Ganti dengan: "Jalankan lagi. Bila
+   kelas yang sama selalu tertinggal, laporkan ke manajer (bagian 17.6)."
+2. **Kueri hapus di SQL Editor Supabase:** editor itu umumnya hanya
+   menampilkan hasil perintah **terakhir**, padahal perintah terakhirnya
+   `ROLLBACK`, jadi uji kering kemungkinan tidak memperlihatkan jumlah apa
+   pun. Pisahkan menjadi dua langkah: (a) satu kueri SELECT pratinjau
+   (jumlah yang akan dihapus); (b) `BEGIN; DELETE …; SELECT` sesudah; lalu
+   `COMMIT`, dengan petunjuk panduan bagian 7(b) disesuaikan.
+3. **Komentar `siapkanBaris`** menyebut baris siswa yang tak ada di kerangka
+   "tidak menggeser penilaian lain". Sebenarnya ia ikut disisipkan ke
+   penomoran, sehingga nomor "penilaian ke-N" sesudahnya bergeser untuk
+   siswa itu. Ini hanya terjadi bila kerangka dan baris siswa berasal dari
+   sumber berbeda (praktis tidak terjadi, karena keduanya dari tabel yang
+   sama). Cukup perbaiki komentarnya; perilakunya diterima.
+
+### 18.3 Belum dapat dilakukan di sini
+
+- **Data nyata Juwana dan Pati** (17.5: nol label berbeda, 839 dan 1.365
+  kartu tetap) belum dijalankan ulang karena berkas data nyata tidak ada di
+  lingkungan pemeriksaan ini. Pengganti sementara: uji alur 26 siswa dan
+  kasus C1. Wajib dibuktikan lewat pemeriksaan panduan bagian 6 setelah
+  sinkron pertama Juwana.
+- **Migrasi 011 belum diterapkan.** Diterapkan manajer setelah PR #52
+  digabung dan pemilik memberi izin tertulis; lalu empat pemeriksaan di
+  akhir berkasnya.
+
+### 18.4 Status
+
+Fase 6 **lulus Gerbang E dengan tiga perbaikan kecil** (18.2). Urutan:
+gabungkan #51 dan #52, terapkan migrasi 011, kerjakan R-F6-1 (boleh
+sesudah penggabungan, satu PR kecil), lalu aktivasi mengikuti panduan.
