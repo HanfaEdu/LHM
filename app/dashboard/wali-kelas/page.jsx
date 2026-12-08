@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import {
   bulanTerisi,
   muatDaftarKelas,
+  muatMateriKelas,
+  muatMateriSiswa,
   muatNilaiKelas,
   muatProfil,
   muatSekolah,
@@ -27,6 +29,7 @@ import {
 import { poinUntuk } from '@/lib/poin';
 import { tampilKelas } from '@/lib/kelas';
 import {
+  CatatanMateriSiswa,
   CatatanTerbaik,
   GrafikKelasAkademik,
   GrafikKelasQuran,
@@ -41,6 +44,7 @@ import {
   RekapQuran,
   TabelBulananSiswa,
   TabelDistribusi,
+  useMuatMalas,
 } from '../komponen';
 import KepalaSekolahan from '@/app/komponen/KepalaSekolahan';
 import TombolLhm from '@/app/komponen/TombolLhm';
@@ -220,6 +224,20 @@ export default function DasborWaliKelas() {
     [perBulan, nisSiswa]
   );
 
+  /* Catatan Materi dimuat MALAS dan hanya untuk jenjang bernilai 0-100
+     (PG tidak memuat apa pun): materi satu siswa ketika ia dibuka di
+     Telusur, dan materi satu kelas pada bulan yang sedang dibuka untuk
+     daftar Perlu Pendampingan. Gagal memuat = [] dan halaman tidak berubah
+     (lib/data-dasbor.js). Dipanggil sebelum return dini di bawah. */
+  const materiSiswa = useMuatMalas(
+    adaSkor && kelasId && nisSiswa ? `siswa|${kelasId}|${nisSiswa}` : '',
+    () => muatMateriSiswa(kelasId, nisSiswa)
+  );
+  const materiKelas = useMuatMalas(
+    adaSkor && kelasId && bulan && baris.length ? `kelas|${kelasId}|${bulan}` : '',
+    () => muatMateriKelas(kelasId, bulan)
+  );
+
   if (galat) return <LayarGalat pesan={galat} />;
 
   if (memuat && !kelas) return <KerangkaMemuat />;
@@ -393,7 +411,7 @@ export default function DasborWaliKelas() {
                 Siswa yang berada di bawah target pada bulan {bulan}, beserta
                 aspek yang perlu ditindaklanjuti.
               </p>
-              <PeringatanDini baris={baris} target={target} />
+              <PeringatanDini baris={baris} target={target} materi={materiKelas} bulan={bulan} />
             </section>
           </>
         )}
@@ -448,6 +466,12 @@ export default function DasborWaliKelas() {
                       Capaian Akademik
                     </h3>
                     <GrafikTahunanAkademik bulanan={bulananSiswa} target={target} />
+                    <CatatanMateriSiswa
+                      materi={materiSiswa}
+                      bulanan={bulananSiswa}
+                      bulan={bulan}
+                      target={target}
+                    />
                   </>
                 )}
 

@@ -944,6 +944,61 @@
 }
 
 
+/* ----------------------------------------------------------------
+   Catatan Materi (kartu di bawah Capaian Akademik)
+   ----------------------------------------------------------------
+   Nama materi dan nilainya ditulis guru dengan panjang sembarang, jadi
+   semua teks boleh membungkus di mana pun (overflow-wrap: anywhere):
+   di ponsel 390px satu nama panjang tidak boleh melebarkan kartu. */
+.kartuMateri {
+  --aksen: #b08d2e;
+}
+
+.blokMateri {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--garis);
+}
+
+.isiMateri > .blokMateri:first-child {
+  border-top: none;
+  padding-top: 0.25rem;
+}
+
+.kalimatMateri {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+
+.judulDaftarMateri {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--tinta-lembut);
+}
+
+.daftarMateri {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--tinta-lembut);
+  overflow-wrap: anywhere;
+}
+
+.lipatanMateri {
+  margin-top: 0.6rem;
+}
+
+.lipatanMateri > summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--tinta-lembut);
+}
+
 /* Baris identitas yang hanya muncul di atas kertas, berulang di tiap
    halaman. Di layar tidak diperlukan: halamannya satu dan judulnya sudah
    terlihat di kepala. */
@@ -1280,5 +1335,22 @@
 
   .kakiCetak span:first-child {
     min-width: 0;
+  }
+
+  /* ----------------------------------------------------------------
+     Catatan Materi
+     ----------------------------------------------------------------
+     Butir yang terlihat di layar ikut tercetak; lipatan "Lihat daftar
+     materi" TIDAK. Mesin cetak membuka semua <details> supaya keterangan
+     poin ikut terpotret, jadi lipatan ini disembunyikan seluruhnya di
+     sini (bukan sekadar ditutup) -- membuka-tidaknya tak lagi berarti.
+     Satu blok mapel tidak dipenggal di tengah kalimatnya. */
+  .lipatanMateri {
+    display: none !important;
+  }
+
+  .blokMateri {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

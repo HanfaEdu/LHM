@@ -1,0 +1,1890 @@
+$ npm run build
+
+> academic-progress-system@1.0.0 build
+> next build
+
+  ▲ Next.js 14.2.35
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/14) ...
+   Generating static pages (3/14) 
+   Generating static pages (6/14) 
+   Generating static pages (10/14) 
+ ✓ Generating static pages (14/14)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    2.28 kB         154 kB
+├ ○ /_not-found                          876 B          88.5 kB
+├ ƒ /api/rapor                           0 B                0 B
+├ ƒ /api/sync                            0 B                0 B
+├ ƒ /api/tautan                          0 B                0 B
+├ ƒ /api/wa                              0 B                0 B
+├ ○ /dashboard/kepala-sekolah            4.98 kB         296 kB
+├ ○ /dashboard/kepala-sekolah/log-akses  2.04 kB         175 kB
+├ ○ /dashboard/kepala-sekolah/log-wa     1.95 kB         175 kB
+├ ○ /dashboard/kepala-sekolah/tautan     5.15 kB         179 kB
+├ ○ /dashboard/orang-tua                 147 B          87.7 kB
+├ ○ /dashboard/wali-kelas                3.26 kB         286 kB
+├ ○ /icon.png                            0 B                0 B
+├ ○ /login                               2.43 kB         159 kB
+├ ○ /manifest.webmanifest                0 B                0 B
+├ ○ /press                               15.3 kB         103 kB
+├ ƒ /rapor/[token]                       7.59 kB         216 kB
+└ ƒ /rapor/[token]/manifest.webmanifest  0 B                0 B
++ First Load JS shared by all            87.6 kB
+  ├ chunks/117-788e639f06084bf9.js       31.9 kB
+  ├ chunks/fd9d1056-92ee35b9ef3ab7ab.js  53.6 kB
+  └ other shared chunks (total)          2.04 kB
+
+
+ƒ Middleware                             26.7 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+[exit=0]
+
+$ node scripts/uji-tampilan-dasbor.mjs
+
+--- A. fungsi murni ---
+OK    90 -> Baik
+OK    89 -> Perlu dipantau
+OK    75 -> Perlu dipantau; 74 -> Perlu perhatian
+OK    60 -> Perlu perhatian; 59 -> Perlu tindakan
+OK    0 dan 100 punya tingkat
+OK    89,6 digolongkan dari angka bulat (90 -> Baik)
+OK    empat tingkat, urut dari batas tertinggi
+OK    naik: arah, besar, membaik
+OK    turun: memburuk
+OK    sama: tanpa penilaian
+OK    turunMembaik: turun = membaik
+OK    turunMembaik: naik = memburuk
+OK    bulan sebelumnya kosong -> tanpa selisih
+OK    ringkasan: jumlah siswa dinilai per kelas
+OK    angkaKunci: siswa dinilai = 20 dari 20
+OK    angkaKunci: kelas di bawah ambang = 1A (B. Indo 80% < 90%) — ["1A"]
+OK    angkaKunci: pendampingan = 2 siswa (nilai 50) — 2
+OK    Agustus: tidak ada kelas di bawah ambang
+OK    selisih pendampingan Agustus->September = naik 2 (memburuk)
+OK    ketuntasan rata-rata antar kelas turun dari Agustus ke September — 100% -> 97%
+OK    tren: dua bulan
+OK    tren: target BERBEDA per kelas dihormati (1B target 80, nilai 85 = tuntas) — {"bulan":"Agustus","rata_b_indo":100,"rata_mtk":100,"rata_ipa":100}
+OK    tren: persen gabungan = seluruh tuntas / seluruh dinilai (18/20 = 90) — {"bulan":"September","rata_b_indo":90,"rata_mtk":100,"rata_ipa":100}
+OK    tren: bulan tanpa data -> null, bukan 0
+OK    tren: persen berupa bilangan bulat
+(node:13306) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/user/LHM/lib/statistik.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/user/LHM/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+--- B. peramban, SD ---
+ ⚠ For production Image Optimization with Next.js, the optional 'sharp' package is strongly recommended. Run 'npm i sharp', and Next.js will use it automatically for Image Optimization.
+Read more: https://nextjs.org/docs/messages/sharp-missing-in-production
+OK    kepala sekolah (HP 390px): kartu Tren Ketuntasan tampil (3 bulan berdata)
+OK    kepala sekolah (HP 390px): tren menggambar tiga garis mapel
+OK    kepala sekolah (HP 390px): tren memuat garis ambang 90%
+OK    kepala sekolah (HP 390px): baris penyaring ada, dengan dropdown
+OK    kepala sekolah (HP 390px): tidak ada dropdown lagi di dalam kartu kepala
+OK    kepala sekolah (HP 390px): baris penyaring tepat di bawah kartu kepala — {"sesudah":true,"saudara":true}
+OK    kepala sekolah (HP 390px): sticky, top 0, z-index 5, latar kartu — sticky 0px 5 rgb(255, 255, 255)
+OK    kepala sekolah (HP 390px): setelah digulir ke dasar halaman, baris menempel di puncak layar — awal 309px -> 0px (tinggi 81px)
+OK    kepala sekolah (HP 390px): tinggi baris lengket wajar (<= 45% layar) — 81px
+OK    kepala sekolah (HP 390px): dropdown masih terlihat dan bisa dipakai saat digulir
+OK    kepala sekolah (HP 390px): seluruh 4 dropdown tanpa tampilan bawaan peramban (appearance: none) — {"app":"none","tinggi":44,"radius":"12px","gambar":true,"bayang":true}
+OK    kepala sekolah (HP 390px): seluruh dropdown setinggi >= 44px, sudut 12px, berpanah ikon
+OK    kepala sekolah (HP 390px): seluruh dropdown punya bayang kedalaman
+OK    kepala sekolah (HP 390px): "Pilih Kelas" bergaya sama dan labelnya di atas kontrol — {"app":"none","label":"column"}
+OK    kepala sekolah (HP 390px): tombol utama punya bayang kedalaman
+OK    kepala sekolah (HP 390px): Angka Kunci dengan empat ubin
+OK    kepala sekolah (HP 390px): Angka Kunci di ATAS "Ketuntasan Antar Kelas"
+OK    kepala sekolah (HP 390px): ubin memuat selisih terhadap bulan sebelumnya
+OK    kepala sekolah (HP 390px): titik status di sel persen tabel rekap — 5 titik
+OK    kepala sekolah (HP 390px): titik berwarna (bukan transparan) — rgb(208, 59, 59) | rgb(208, 59, 59) | rgb(208, 59, 59) | rgb(240, 127, 26) | rgb(245, 197, 24)
+OK    kepala sekolah (HP 390px): baris yang difokuskan diberi latar — rgba(42, 120, 214, 0.13)
+OK    kepala sekolah (HP 390px): kepala kolom tabel rekap lengket — sticky
+OK    kepala sekolah (HP 390px): angka ubin tabular-nums — tabular-nums
+OK    wali kelas (HP 390px): kartu Tren Ketuntasan tampil (3 bulan berdata)
+OK    wali kelas (HP 390px): tren menggambar tiga garis mapel
+OK    wali kelas (HP 390px): tren memuat garis ambang 90%
+OK    wali kelas (HP 390px): baris penyaring ada, dengan dropdown
+OK    wali kelas (HP 390px): tidak ada dropdown lagi di dalam kartu kepala
+OK    wali kelas (HP 390px): baris penyaring tepat di bawah kartu kepala — {"sesudah":true,"saudara":true}
+OK    wali kelas (HP 390px): sticky, top 0, z-index 5, latar kartu — sticky 0px 5 rgb(255, 255, 255)
+OK    wali kelas (HP 390px): setelah digulir ke dasar halaman, baris menempel di puncak layar — awal 283px -> 0px (tinggi 81px)
+OK    wali kelas (HP 390px): tinggi baris lengket wajar (<= 45% layar) — 81px
+OK    wali kelas (HP 390px): dropdown masih terlihat dan bisa dipakai saat digulir
+OK    wali kelas (HP 390px): seluruh 2 dropdown tanpa tampilan bawaan peramban (appearance: none) — {"app":"none","tinggi":44,"radius":"12px","gambar":true,"bayang":true}
+OK    wali kelas (HP 390px): seluruh dropdown setinggi >= 44px, sudut 12px, berpanah ikon
+OK    wali kelas (HP 390px): seluruh dropdown punya bayang kedalaman
+OK    wali kelas (HP 390px): tombol utama punya bayang kedalaman
+OK    kepala sekolah (desktop 1100px): kartu Tren Ketuntasan tampil (3 bulan berdata)
+OK    kepala sekolah (desktop 1100px): tren menggambar tiga garis mapel
+OK    kepala sekolah (desktop 1100px): tren memuat garis ambang 90%
+OK    kepala sekolah (desktop 1100px): baris penyaring ada, dengan dropdown
+OK    kepala sekolah (desktop 1100px): tidak ada dropdown lagi di dalam kartu kepala
+OK    kepala sekolah (desktop 1100px): baris penyaring tepat di bawah kartu kepala — {"sesudah":true,"saudara":true}
+OK    kepala sekolah (desktop 1100px): sticky, top 0, z-index 5, latar kartu — sticky 0px 5 rgb(255, 255, 255)
+OK    kepala sekolah (desktop 1100px): setelah digulir ke dasar halaman, baris menempel di puncak layar — awal 170px -> 0px (tinggi 86px)
+OK    kepala sekolah (desktop 1100px): tinggi baris lengket wajar (<= 45% layar) — 86px
+OK    kepala sekolah (desktop 1100px): dropdown masih terlihat dan bisa dipakai saat digulir
+OK    kepala sekolah (desktop 1100px): seluruh 4 dropdown tanpa tampilan bawaan peramban (appearance: none) — {"app":"none","tinggi":44,"radius":"12px","gambar":true,"bayang":true}
+OK    kepala sekolah (desktop 1100px): seluruh dropdown setinggi >= 44px, sudut 12px, berpanah ikon
+OK    kepala sekolah (desktop 1100px): seluruh dropdown punya bayang kedalaman
+OK    kepala sekolah (desktop 1100px): "Pilih Kelas" bergaya sama dan labelnya di atas kontrol — {"app":"none","label":"column"}
+OK    kepala sekolah (desktop 1100px): tombol utama punya bayang kedalaman
+OK    kepala sekolah (desktop 1100px): dropdown terangkat sedikit saat disorot tetikus — matrix(1, 0, 0, 1, 0, -1)
+OK    kepala sekolah (desktop 1100px): Angka Kunci dengan empat ubin
+OK    kepala sekolah (desktop 1100px): Angka Kunci di ATAS "Ketuntasan Antar Kelas"
+OK    kepala sekolah (desktop 1100px): ubin memuat selisih terhadap bulan sebelumnya
+OK    kepala sekolah (desktop 1100px): titik status di sel persen tabel rekap — 5 titik
+OK    kepala sekolah (desktop 1100px): titik berwarna (bukan transparan) — rgb(208, 59, 59) | rgb(208, 59, 59) | rgb(208, 59, 59) | rgb(240, 127, 26) | rgb(245, 197, 24)
+OK    kepala sekolah (desktop 1100px): baris yang difokuskan diberi latar — rgba(42, 120, 214, 0.13)
+OK    kepala sekolah (desktop 1100px): kepala kolom tabel rekap lengket — sticky
+OK    kepala sekolah (desktop 1100px): angka ubin tabular-nums — tabular-nums
+OK    wali kelas (desktop 1100px): kartu Tren Ketuntasan tampil (3 bulan berdata)
+OK    wali kelas (desktop 1100px): tren menggambar tiga garis mapel
+OK    wali kelas (desktop 1100px): tren memuat garis ambang 90%
+OK    wali kelas (desktop 1100px): baris penyaring ada, dengan dropdown
+OK    wali kelas (desktop 1100px): tidak ada dropdown lagi di dalam kartu kepala
+OK    wali kelas (desktop 1100px): baris penyaring tepat di bawah kartu kepala — {"sesudah":true,"saudara":true}
+OK    wali kelas (desktop 1100px): sticky, top 0, z-index 5, latar kartu — sticky 0px 5 rgb(255, 255, 255)
+OK    wali kelas (desktop 1100px): setelah digulir ke dasar halaman, baris menempel di puncak layar — awal 170px -> 0px (tinggi 86px)
+OK    wali kelas (desktop 1100px): tinggi baris lengket wajar (<= 45% layar) — 86px
+OK    wali kelas (desktop 1100px): dropdown masih terlihat dan bisa dipakai saat digulir
+OK    wali kelas (desktop 1100px): seluruh 2 dropdown tanpa tampilan bawaan peramban (appearance: none) — {"app":"none","tinggi":44,"radius":"12px","gambar":true,"bayang":true}
+OK    wali kelas (desktop 1100px): seluruh dropdown setinggi >= 44px, sudut 12px, berpanah ikon
+OK    wali kelas (desktop 1100px): seluruh dropdown punya bayang kedalaman
+OK    wali kelas (desktop 1100px): tombol utama punya bayang kedalaman
+OK    wali kelas (desktop 1100px): dropdown terangkat sedikit saat disorot tetikus — matrix(1, 0, 0, 1, 0, -1)
+
+--- B. keadaan memuat dan gagal ---
+OK    kepala sekolah: kerangka tampil selagi nilai dimuat
+OK    kepala sekolah: tidak ada tulisan "Belum ada nilai" yang menyesatkan saat memuat
+OK    kepala sekolah: kerangka hilang setelah data tiba
+OK    kepala sekolah: layar galat punya tombol "Coba lagi"
+OK    wali kelas: kerangka tampil selagi nilai dimuat
+OK    wali kelas: tidak ada tulisan "Belum ada nilai" yang menyesatkan saat memuat
+OK    wali kelas: kerangka hilang setelah data tiba
+OK    wali kelas: layar galat punya tombol "Coba lagi"
+OK    kerangka tidak beranimasi bila pengguna memilih gerak dikurangi — none
+
+--- C. Playgroup: tidak ada IPA ---
+OK    PG kepala sekolah: kartu tren tampil
+OK    PG kepala sekolah: tren hanya dua garis (B. Indonesia, Matematika)
+OK    PG kepala sekolah: tren tidak menyebut IPA — Tren Ketuntasan Persentase siswa yang mencapai target, bulan demi bulan. Garis putus-putus adalah ambang 90%. Juli Agust
+OK    PG kepala sekolah: ubin angka tidak menyebut IPA
+OK    PG kepala sekolah: tabel rekap tanpa kolom IPA
+OK    PG wali kelas: kartu tren tampil
+OK    PG wali kelas: tren hanya dua garis (B. Indonesia, Matematika)
+OK    PG wali kelas: tren tidak menyebut IPA — Tren Ketuntasan Persentase siswa yang mencapai target, bulan demi bulan. Garis putus-putus adalah ambang 90%. Juli Agust
+
+--- D. kertas ---
+OK    kepala sekolah: kartu Tren Ketuntasan ikut tercetak
+OK    kepala sekolah: baris penyaring (6.5) tidak tercetak, bingkainya pun tidak
+OK    kepala sekolah: kartu Angka Kunci ikut tercetak
+OK    kepala sekolah: titik status tidak dibuang peramban (print-color-adjust: exact) — exact
+OK    kepala sekolah: tabel rekap tidak digulir di kertas (max-height: none) — none
+OK    kepala sekolah: laporan siswa TIDAK memuat kartu Tren
+OK    kepala sekolah: laporan siswa TIDAK memuat Angka Kunci
+OK    wali kelas: kartu Tren Ketuntasan ikut tercetak
+OK    wali kelas: baris penyaring (6.5) tidak tercetak, bingkainya pun tidak
+OK    wali kelas: laporan siswa TIDAK memuat kartu Tren
+
+--- F. cincin fokus ---
+OK    papan ketik: elemen berfokus adalah tombol/dropdown — BUTTON
+OK    cincin fokus berwarna --seri-1 PEKAT (alfa 1), bukan 35% — rgb(42, 120, 214) / #2a78d6
+OK    cincin fokus 2px solid — solid 2px
+
+--- E. fon ---
+OK    tidak ada permintaan ke Google Fonts (fon disajikan dari domain sendiri)
+OK    judul memakai Outfit dari next/font dan fonnya termuat — __Outfit_a80a2d, __Outfit_Fallback_a80a2d, Outfit,
+OK    isi memakai Inter dari next/font dan fonnya termuat — __Inter_d8ebd1, __Inter_Fallback_d8ebd1, Inter, sa
+
+--- G. Catatan Materi (Fase 3) ---
+  G1. fungsi murni lib/tampil-catatan-materi.js
+OK    G1 guru: kartu Bilal ada dan memuat Matematika berkalimat — Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang) dan pendampingan pada Desimal (70, cukup). 2 dari 4 materi sangat baik.
+OK    G1 ortu: tidak pernah ada "sangat kurang", angka materinya tetap ada — Bilal sudah memahami seluruh materi B. Indonesia bulan Juli. Matematika bulan Juli: Bilal sudah sangat baik pada 2 dari 4 materi. Perlu pendampingan khusus: Pecahan (55). Perlu didampingi di rumah: Desimal (70).
+OK    G1 materi ada tetapi rata-rata mapel itu kosong -> mapel itu tidak ada, mapel lain tetap — rata_mtk
+OK    G1 semua rata-rata bulan itu kosong -> KOSONG (kartu tidak dirender)
+OK    G1 rata-rata bulanan 0 (angka sah) dianggap terisi
+OK    G1 bulan tanpa baris rata-rata sama sekali -> KOSONG
+OK    G1 baris undefined/null/[] -> KOSONG, tanpa lemparan
+OK    G1 jenjang PG (mapel poin) -> KOSONG tanpa kasus khusus PG
+OK    G1 guru: B. Indonesia seluruhnya tanpa nama -> tanpa kalimat, catatan tetap dibawa
+OK    G1 ortu: mapel tanpa nama hilang, tak ada catatan guru, MTK tetap
+OK    G1 guru: bila SATU-SATUNYA mapel tanpa nama -> kartu tidak dirender
+OK    G1 pilihan bulan: hanya bulan yang menghasilkan kartu, urut tahun ajaran, bawaan = terakhir — Juli,Agustus
+OK    G1 pilihan bulan kosong bila tak ada data
+OK    G1 alasan: "MTK 78 (target 90)" ditambah " · materi: Pecahan, Desimal"; Tahfidz tidak berubah — ["MTK 78 (target 90) · materi: Pecahan, Desimal","Tahfidz 3 (target 5)"]
+OK    G1 alasan: data materi [] / null / undefined -> daftar PERSIS sama (identik)
+OK    G1 alasan: siswa tanpa materi tidak berubah
+OK    G1 alasan: > 3 nama -> hanya jumlah, tidak sebagian — MTK 72 (target 90) · 8 materi belum sangat baik
+OK    G1 alasan: alasanMateri null (semua materi sangat baik) -> alasan tidak berubah — B. Indo 89 (target 90)
+OK    G kepala sekolah (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) · materi: Pecahan, Desimal | Citra | MTK 86 (target 90) · materi: Penjumlahan, Pengurangan | Danish | MTK 72 (target 90) · 8 materi belum sangat baik | 3 siswa memerlukan pendampingan. Daftar ini disusun menurut banyaknya aspek yang di bawah target, bu
+OK    G kepala sekolah (390px): Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah
+OK    G kepala sekolah (390px): Perlu Pendampingan Citra: golongan baik tetap disebut
+OK    G kepala sekolah (390px): baris Perlu Pendampingan tidak meluber — 0 baris
+OK    G kepala sekolah (390px): Telusur Bilal memuat kartu "Catatan Materi · Juli"
+OK    G kepala sekolah (390px): bahasa guru apa adanya (sangat kurang disebut, dengan angkanya) — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang) dan pendampingan pada Desimal (70, cukup). 2 dari 4 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahs
+OK    G kepala sekolah (390px): B. Indonesia Bilal bersih ("seluruh materi (2 dari 2) sudah sangat baik")
+OK    G kepala sekolah (390px): kartu tepat di bawah grafik Capaian Akademik, di atas Rincian Bulanan — {"akademik":0,"materi":1,"rincian":4}
+OK    G kepala sekolah (390px): Aisyah (bersih): seluruh materi sangat baik, tanpa daftar
+OK    G kepala sekolah (390px): Citra (izin): kalimat izin guru — Catatan Materi · Juli | B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Membaca nyaring dan Menulis surat. | Matematika: dapat ditingkatkan pada Penjumlahan (85) dan Pengurangan (88). | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Ta
+OK    G kepala sekolah (390px): Danish (> 3 lemah): hanya jumlah di kalimat
+OK    G kepala sekolah (390px): daftar lengkap dalam <details> TERTUTUP "Lihat daftar"
+OK    G kepala sekolah (390px): nama panjang tidak tampak sebelum lipatan dibuka
+OK    G kepala sekolah (390px): lipatan dibuka -> daftar lengkap (4 butir, nama panjang utuh)
+OK    G kepala sekolah (390px): tidak ada teks meluber (halaman, kartu, dan butir) — {"halaman":0,"dalam":0,"kartuMeluber":0}
+OK    G kepala sekolah (390px): Elvira (tanpa data materi): tidak ada kartu sama sekali
+OK    G kepala sekolah (390px): Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru — Catatan Materi · Juli | B. Indonesia: 3 penilaian belum diberi nama materi. | Matematika: perlu pendampingan pada Pecahan (60, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustus | September | Oktober | November | Desember | Januari | Febr
+OK    G kepala sekolah (390px): grafik Capaian Akademik tetap tergambar
+OK    G kepala sekolah (390px): Ghina Juli: B. Indonesia dan Matematika
+OK    G kepala sekolah (390px): Ghina Agustus: rata-rata B. Indonesia kosong -> kartu B. Indonesia tidak muncul, Matematika tetap — Catatan Materi · Agustus | Matematika: perlu pendampingan pada Pecahan (72, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustu
+OK    G kepala sekolah (390px): bulan tanpa baris materi (September) -> kartu hilang
+OK    G kepala sekolah (390px): tidak ada galat halaman
+OK    G wali kelas (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanjuti. | Bilal | MTK 78 (target 90) · materi: Pecahan, Desimal | Citra | MTK 86 (target 90) · materi: Penjumlahan, Pengurangan | Danish | MTK 72 (target 90) · 8 materi belum sangat baik | 3 sis
+OK    G wali kelas (390px): Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah
+OK    G wali kelas (390px): Perlu Pendampingan Citra: golongan baik tetap disebut
+OK    G wali kelas (390px): baris Perlu Pendampingan tidak meluber — 0 baris
+OK    G wali kelas (390px): Telusur Bilal memuat kartu "Catatan Materi · Juli"
+OK    G wali kelas (390px): bahasa guru apa adanya (sangat kurang disebut, dengan angkanya) — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang) dan pendampingan pada Desimal (70, cukup). 2 dari 4 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahs
+OK    G wali kelas (390px): B. Indonesia Bilal bersih ("seluruh materi (2 dari 2) sudah sangat baik")
+OK    G wali kelas (390px): kartu tepat di bawah grafik Capaian Akademik, di atas Rincian Bulanan — {"akademik":0,"materi":1,"rincian":4}
+OK    G wali kelas (390px): Aisyah (bersih): seluruh materi sangat baik, tanpa daftar
+OK    G wali kelas (390px): Citra (izin): kalimat izin guru — Catatan Materi · Juli | B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Membaca nyaring dan Menulis surat. | Matematika: dapat ditingkatkan pada Penjumlahan (85) dan Pengurangan (88). | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Ta
+OK    G wali kelas (390px): Danish (> 3 lemah): hanya jumlah di kalimat
+OK    G wali kelas (390px): daftar lengkap dalam <details> TERTUTUP "Lihat daftar"
+OK    G wali kelas (390px): nama panjang tidak tampak sebelum lipatan dibuka
+OK    G wali kelas (390px): lipatan dibuka -> daftar lengkap (4 butir, nama panjang utuh)
+OK    G wali kelas (390px): tidak ada teks meluber (halaman, kartu, dan butir) — {"halaman":0,"dalam":0,"kartuMeluber":0}
+OK    G wali kelas (390px): Elvira (tanpa data materi): tidak ada kartu sama sekali
+OK    G wali kelas (390px): Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru — Catatan Materi · Juli | B. Indonesia: 3 penilaian belum diberi nama materi. | Matematika: perlu pendampingan pada Pecahan (60, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustus | September | Oktober | November | Desember | Januari | Febr
+OK    G wali kelas (390px): grafik Capaian Akademik tetap tergambar
+OK    G wali kelas (390px): Ghina Juli: B. Indonesia dan Matematika
+OK    G wali kelas (390px): Ghina Agustus: rata-rata B. Indonesia kosong -> kartu B. Indonesia tidak muncul, Matematika tetap — Catatan Materi · Agustus | Matematika: perlu pendampingan pada Pecahan (72, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustu
+OK    G wali kelas (390px): bulan tanpa baris materi (September) -> kartu hilang
+OK    G wali kelas (390px): tidak ada galat halaman
+OK    G kepala sekolah (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) · materi: Pecahan, Desimal | Citra | MTK 86 (target 90) · materi: Penjumlahan, Pengurangan | Danish | MTK 72 (target 90) · 8 materi belum sangat baik | 3 siswa memerlukan pendampingan. Daftar ini disusun menurut banyaknya aspek yang di bawah target, bu
+OK    G kepala sekolah (1280px): Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah
+OK    G kepala sekolah (1280px): Perlu Pendampingan Citra: golongan baik tetap disebut
+OK    G kepala sekolah (1280px): baris Perlu Pendampingan tidak meluber — 0 baris
+OK    G kepala sekolah (1280px): Telusur Bilal memuat kartu "Catatan Materi · Juli"
+OK    G kepala sekolah (1280px): bahasa guru apa adanya (sangat kurang disebut, dengan angkanya) — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang) dan pendampingan pada Desimal (70, cukup). 2 dari 4 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahs
+OK    G kepala sekolah (1280px): B. Indonesia Bilal bersih ("seluruh materi (2 dari 2) sudah sangat baik")
+OK    G kepala sekolah (1280px): kartu tepat di bawah grafik Capaian Akademik, di atas Rincian Bulanan — {"akademik":0,"materi":1,"rincian":4}
+OK    G kepala sekolah (1280px): Aisyah (bersih): seluruh materi sangat baik, tanpa daftar
+OK    G kepala sekolah (1280px): Citra (izin): kalimat izin guru — Catatan Materi · Juli | B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Membaca nyaring dan Menulis surat. | Matematika: dapat ditingkatkan pada Penjumlahan (85) dan Pengurangan (88). | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Ta
+OK    G kepala sekolah (1280px): Danish (> 3 lemah): hanya jumlah di kalimat
+OK    G kepala sekolah (1280px): daftar lengkap dalam <details> TERTUTUP "Lihat daftar"
+OK    G kepala sekolah (1280px): nama panjang tidak tampak sebelum lipatan dibuka
+OK    G kepala sekolah (1280px): lipatan dibuka -> daftar lengkap (4 butir, nama panjang utuh)
+OK    G kepala sekolah (1280px): tidak ada teks meluber (halaman, kartu, dan butir) — {"halaman":0,"dalam":0,"kartuMeluber":0}
+OK    G kepala sekolah (1280px): Elvira (tanpa data materi): tidak ada kartu sama sekali
+OK    G kepala sekolah (1280px): Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru — Catatan Materi · Juli | B. Indonesia: 3 penilaian belum diberi nama materi. | Matematika: perlu pendampingan pada Pecahan (60, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustus | September | Oktober | November | Desember | Januari | Febr
+OK    G kepala sekolah (1280px): grafik Capaian Akademik tetap tergambar
+OK    G kepala sekolah (1280px): Ghina Juli: B. Indonesia dan Matematika
+OK    G kepala sekolah (1280px): Ghina Agustus: rata-rata B. Indonesia kosong -> kartu B. Indonesia tidak muncul, Matematika tetap — Catatan Materi · Agustus | Matematika: perlu pendampingan pada Pecahan (72, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustu
+OK    G kepala sekolah (1280px): bulan tanpa baris materi (September) -> kartu hilang
+OK    G kepala sekolah (1280px): tidak ada galat halaman
+OK    G wali kelas (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "· materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanjuti. | Bilal | MTK 78 (target 90) · materi: Pecahan, Desimal | Citra | MTK 86 (target 90) · materi: Penjumlahan, Pengurangan | Danish | MTK 72 (target 90) · 8 materi belum sangat baik | 3 sis
+OK    G wali kelas (1280px): Perlu Pendampingan Danish: lebih dari 3 materi -> hanya jumlah
+OK    G wali kelas (1280px): Perlu Pendampingan Citra: golongan baik tetap disebut
+OK    G wali kelas (1280px): baris Perlu Pendampingan tidak meluber — 0 baris
+OK    G wali kelas (1280px): Telusur Bilal memuat kartu "Catatan Materi · Juli"
+OK    G wali kelas (1280px): bahasa guru apa adanya (sangat kurang disebut, dengan angkanya) — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (55, sangat kurang) dan pendampingan pada Desimal (70, cukup). 2 dari 4 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahs
+OK    G wali kelas (1280px): B. Indonesia Bilal bersih ("seluruh materi (2 dari 2) sudah sangat baik")
+OK    G wali kelas (1280px): kartu tepat di bawah grafik Capaian Akademik, di atas Rincian Bulanan — {"akademik":0,"materi":1,"rincian":4}
+OK    G wali kelas (1280px): Aisyah (bersih): seluruh materi sangat baik, tanpa daftar
+OK    G wali kelas (1280px): Citra (izin): kalimat izin guru — Catatan Materi · Juli | B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Membaca nyaring dan Menulis surat. | Matematika: dapat ditingkatkan pada Penjumlahan (85) dan Pengurangan (88). | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Ta
+OK    G wali kelas (1280px): Danish (> 3 lemah): hanya jumlah di kalimat
+OK    G wali kelas (1280px): daftar lengkap dalam <details> TERTUTUP "Lihat daftar"
+OK    G wali kelas (1280px): nama panjang tidak tampak sebelum lipatan dibuka
+OK    G wali kelas (1280px): lipatan dibuka -> daftar lengkap (4 butir, nama panjang utuh)
+OK    G wali kelas (1280px): tidak ada teks meluber (halaman, kartu, dan butir) — {"halaman":0,"dalam":0,"kartuMeluber":0}
+OK    G wali kelas (1280px): Elvira (tanpa data materi): tidak ada kartu sama sekali
+OK    G wali kelas (1280px): Faiz: B. Indonesia seluruhnya tanpa nama -> tidak ada kalimatnya, hanya catatan guru — Catatan Materi · Juli | B. Indonesia: 3 penilaian belum diberi nama materi. | Matematika: perlu pendampingan pada Pecahan (60, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustus | September | Oktober | November | Desember | Januari | Febr
+OK    G wali kelas (1280px): grafik Capaian Akademik tetap tergambar
+OK    G wali kelas (1280px): Ghina Juli: B. Indonesia dan Matematika
+OK    G wali kelas (1280px): Ghina Agustus: rata-rata B. Indonesia kosong -> kartu B. Indonesia tidak muncul, Matematika tetap — Catatan Materi · Agustus | Matematika: perlu pendampingan pada Pecahan (72, cukup). 1 dari 2 materi sangat baik. | Tahfidz | Juli | Agustus | September | Oktober | November | Desember | Januari | Februari | Maret | April | Mei | Juni | 0 | 2 | 4 | 6 | 8 | Capaian | Target | Lihat keterangan seluruh capaian Tahfidz | 50 poin | Tahsin | Juli | Agustu
+OK    G wali kelas (1280px): bulan tanpa baris materi (September) -> kartu hilang
+OK    G wali kelas (1280px): tidak ada galat halaman
+  G2. tabel belum ada / galat / [] -> halaman identik, tanpa pesan galat
+OK    G2 kepala sekolah [kosong]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 kepala sekolah [kosong]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 kepala sekolah [kosong]: tidak ada pesan galat untuk pengguna
+OK    G2 kepala sekolah [kosong]: tidak ada galat halaman
+OK    G2 kepala sekolah [galat]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 kepala sekolah [galat]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 kepala sekolah [galat]: tidak ada pesan galat untuk pengguna
+OK    G2 kepala sekolah [galat]: tidak ada galat halaman
+OK    G2 kepala sekolah [putus]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 kepala sekolah [putus]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 kepala sekolah [putus]: tidak ada pesan galat untuk pengguna
+OK    G2 kepala sekolah [putus]: tidak ada galat halaman
+OK    G2 kepala sekolah: halaman IDENTIK antara [] / tabel belum ada / koneksi putus (teks dan jumlah elemen) — 1057/1057/1057 elemen
+OK    G2 wali kelas [kosong]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 wali kelas [kosong]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 wali kelas [kosong]: tidak ada pesan galat untuk pengguna
+OK    G2 wali kelas [kosong]: tidak ada galat halaman
+OK    G2 wali kelas [galat]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 wali kelas [galat]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 wali kelas [galat]: tidak ada pesan galat untuk pengguna
+OK    G2 wali kelas [galat]: tidak ada galat halaman
+OK    G2 wali kelas [putus]: kartu Catatan Materi tidak ada (juga tanpa kalimat "belum tersedia")
+OK    G2 wali kelas [putus]: alasan tidak berubah (hanya "MTK 78 (target 90)")
+OK    G2 wali kelas [putus]: tidak ada pesan galat untuk pengguna
+OK    G2 wali kelas [putus]: tidak ada galat halaman
+OK    G2 wali kelas: halaman IDENTIK antara [] / tabel belum ada / koneksi putus (teks dan jumlah elemen) — 972/972/972 elemen
+  G3. dimuat malas (hanya kelas, bulan, dan siswa yang dibuka)
+OK    G3 kepala sekolah: sebelum satu kelas dibuka, TIDAK ada permintaan materi (bukan semua kelas) — 0 permintaan
+OK    G3 kepala sekolah: materi kelas diminta ditapis kelas_id dan satu bulan — [{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.September","order":"id.asc","offset":"0","limit":"1000"},{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.Juli","order":"id.asc","offset":"0","limit":"1000"}]
+OK    G3 kepala sekolah: belum ada permintaan per siswa sebelum siswanya dibuka
+OK    G3 kepala sekolah: materi siswa diminta ditapis kelas_id dan nis siswa itu saja — [{"select":"mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","nis":"eq.SDYFK-282","order":"id.asc","offset":"0","limit":"1000"}]
+OK    G3 kepala sekolah: setiap permintaan berurutan .order(id) dengan halaman 1.000 (ambilSemua) — {"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.September","order":"id.asc","offset":"0","limit":"1000"}
+OK    G3 kepala sekolah: ganti bulan -> memuat materi bulan itu saja — [{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.Agustus","order":"id.asc","offset":"0","limit":"1000"}]
+OK    G3 wali kelas: materi kelas diminta ditapis kelas_id dan satu bulan — [{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.September","order":"id.asc","offset":"0","limit":"1000"},{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.Juli","order":"id.asc","offset":"0","limit":"1000"}]
+OK    G3 wali kelas: belum ada permintaan per siswa sebelum siswanya dibuka
+OK    G3 wali kelas: materi siswa diminta ditapis kelas_id dan nis siswa itu saja — [{"select":"mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","nis":"eq.SDYFK-282","order":"id.asc","offset":"0","limit":"1000"}]
+OK    G3 wali kelas: setiap permintaan berurutan .order(id) dengan halaman 1.000 (ambilSemua) — {"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.September","order":"id.asc","offset":"0","limit":"1000"}
+OK    G3 wali kelas: ganti bulan -> memuat materi bulan itu saja — [{"select":"nis,mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status","kelas_id":"eq.1","bulan":"eq.Agustus","order":"id.asc","offset":"0","limit":"1000"}]
+  G4. kelas dengan > 1.000 baris materi terbaca utuh
+OK    G4 kepala sekolah: Perlu Pendampingan membaca halaman kedua (Danish: 8 materi)
+OK    G4 kepala sekolah: materi kelas dibaca dua halaman (offset 0 lalu 1000) — 0,1000
+OK    G4 kepala sekolah: Telusur Danish membaca >1.000 baris (kartu utuh dari halaman kedua)
+OK    G4 kepala sekolah: materi siswa dibaca dua halaman — 0,1000
+OK    G4 wali kelas: Perlu Pendampingan membaca halaman kedua (Danish: 8 materi)
+OK    G4 wali kelas: materi kelas dibaca dua halaman (offset 0 lalu 1000) — 0,1000
+OK    G4 wali kelas: Telusur Danish membaca >1.000 baris (kartu utuh dari halaman kedua)
+OK    G4 wali kelas: materi siswa dibaca dua halaman — 0,1000
+  G5. Playgroup: tidak memuat dan tidak menampilkan materi
+OK    G5 PG kepala sekolah: tidak ada kartu Catatan Materi
+OK    G5 PG kepala sekolah: tidak ada permintaan nilai_materi sama sekali — 0 permintaan
+OK    G5 PG wali kelas: tidak ada kartu Catatan Materi
+OK    G5 PG wali kelas: tidak ada permintaan nilai_materi sama sekali — 0 permintaan
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-privasi-rapor.mjs
+
+--- A. rute /api/rapor (basis data palsu) ---
+(node:13995) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/user/LHM/app/api/rapor/route.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/user/LHM/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK    respons 200 — status 200
+OK    tidak ada NAMA teman sekelas di respons mentah
+OK    tidak ada NIS siapa pun di respons (SDYFK-)
+OK    nama anak itu sendiri ada (Aisyah)
+OK    semua siswa ikut dalam perbandingan (8 baris) — 8 baris
+OK    tepat satu baris bertanda anak, dan hanya ia yang bernama
+OK    seluruh teman sekelas berlabel KOSONG (bukan inisial, bukan "Siswa") — [""]
+OK    baris teman tidak memuat kolom pengenal apa pun (nis/nama) — label,anak,rata_b_indo,rata_mtk,rata_ipa,target_tahfidz,capaian_tahfidz,target_tahsin,capaian_tahsin,target_peng_bindo,capaian_peng_bindo,target_peng_mtk,capaian_peng_mtk
+OK    nilai teman tetap dikirim (batang tetap tergambar)
+OK    urutan dari server BUKAN menurut NIS (nomor absen)
+OK    urutan dari server bukan menurut nilai (tidak membocorkan peringkat)
+OK    urutan tetap sama antar-pembukaan (grafik tidak melompat)
+OK    tabel siswa hanya dibaca untuk anak itu sendiri (bukan seluruh kelas) — [[["nis","SDYFK-281"]]]
+OK    daftar penempatan SELURUH kelas (sumber nama teman) tidak lagi dibaca — akses_ortu, siswa, penempatan, kelas, nilai_bulanan, nilai_materi, akses_dibuka
+OK    token salah tetap ditolak 401
+
+--- C. Catatan Materi di /api/rapor ---
+OK    respons memuat larik materi — object
+OK    materi = TEPAT baris anak itu pada kelas terpilih (jumlah sama, kelas lama tidak ikut) — 16 dari 16
+OK    hanya kolom yang dibutuhkan modul (tanpa nis, id, kelas_id, catatan) — mapel,baris_sheet,bulan,tanggal,nama_materi,nilai,status
+OK    tidak ada nama materi, nilai, atau catatan milik teman sekelas, kelas lain, atau kelas lama di respons mentah
+OK    materi bernama sama milik teman ("Pecahan" 99) tidak tercampur: hanya milik anak (55) — [{"mapel":"mtk","baris_sheet":7,"bulan":"Juli","tanggal":3,"nama_materi":"Pecahan","nilai":55,"status":null}]
+OK    nilai_materi dibaca ditapis kelas_id terpilih DAN nis anak itu (bukan seluruh kelas) — [[["kelas_id","7"],["nis","SDYFK-281"]]]
+OK    select hanya memuat kolom modul — mapel, baris_sheet, bulan, tanggal, nama_materi, nilai, status
+OK    minta tahun ajaran kelas lain (8): kelas yang dilayani tetap milik A, tanpa materi kelas itu
+OK    minta tahun ajaran lama milik A sendiri (kelas 6): hanya materi A di kelas 6
+OK    tabel belum ada (galat 42P01): rapor tetap 200 dengan materi [] — status 200
+OK    tabel kosong: materi []
+OK    selain materi, isi rapor IDENTIK dengan keadaan bertabel (galat / kosong)
+OK    tidak ada pesan galat di respons saat tabel belum ada
+
+--- B. halaman rapor di peramban ---
+OK    halaman termuat tanpa galat
+OK    tidak ada nama teman di halaman
+OK    ada grafik perbandingan yang tergambar — 7 grafik
+OK    tiap grafik kelas menggambar 8 batang (semua teman tetap terlihat) — 8,8,8,8,8
+OK    sumbu bawah hanya memuat nama anak; teman tanpa tulisan — ["","","","Aisyah","","","",""]
+OK    tiap grafik diurutkan menurut nilainya sendiri (terendah di kiri, naik ke kanan) — [[130,151,162,183,190,198,204,213],[132,138,151,170,179,192,207,211],[170,173,177,179,183,190,196,202],[107,107,107,133,133,133,160,160],[160,160,160,160,213,213,213,213]]
+OK    urutan antar-grafik BERBEDA (satu batang tidak bisa dilacak lintas mapel)
+OK    grafik kelas ditemukan untuk uji keterangan batang
+OK    keterangan batang teman: ada nilai, tanpa nama/judul/inisial — "B. Indonesia : 61\nTarget : 90"
+OK    judul keterangan batang teman kosong — ""
+
+--- C. halaman: kartu Catatan Materi ---
+OK    kartu "Catatan Materi" ada (tepat satu)
+OK    kartu tepat di bawah Capaian Akademik — {"akademik":0,"materi":1}
+OK    pilihan bulan hanya bulan berdata materi dan nilai bulanan (Juli, Agustus), bawaan = terakhir — Juli,Agustus
+OK    Agustus: butir "terlihat: true" tampil langsung sebagai daftar (4 butir lemah) — Satuan volume (45) | Satuan luas (53) | Bangun ruang (61) | Bangun datar (69) |  |  |  | 
+OK    butir "terlihat: false" dalam <details> "Lihat daftar materi", tertutup
+OK    butir terlipat (golongan baik) tidak tampak sebelum dibuka
+OK    Juli: kalimat orang tua memuat materi dan angkanya ("Pecahan (55)") — Catatan Materi | Gambaran per materi pada bulan yang dipilih. | Bulan | Juli | Agustus | Aisyah sudah memahami seluruh materi B. Indonesia bulan Juli. | Matematika bulan Juli: Aisyah sudah sangat baik pada 1 dari 3 materi. Perlu pendampingan khusus: Pecahan (55). Perlu didampingi di rumah: Desimal (70).
+OK    Juli: IPA seluruhnya tanpa nama -> tak ada kalimat IPA dan tak ada catatan guru untuk orang tua
+OK    kata "sangat kurang" TIDAK ada di halaman orang tua (teks terlihat, lipatan, maupun HTML)
+OK    "sangat kurang" tidak ada pula di respons /api/rapor yang disajikan
+OK    tidak ada nama/nilai materi teman, kelas lain, atau catatan guru di halaman
+OK    tidak ada galat halaman
+OK    desktop 1280: kartu tidak meluber — {"halaman":0,"dalam":0}
+OK    ponsel 390: kartu tidak meluber — {"halaman":0,"dalam":0}
+OK    tanpa materi [tabelBelumAda]: tidak ada kartu, tidak ada pesan galat, tidak ada galat halaman
+OK    tanpa materi [kosong]: tidak ada kartu, tidak ada pesan galat, tidak ada galat halaman
+OK    tanpa materi [tanpaKunci]: tidak ada kartu, tidak ada pesan galat, tidak ada galat halaman
+OK    halaman IDENTIK antara tabel belum ada / [] / tanpa kunci materi (teks dan jumlah elemen) — 781/781/781 elemen
+OK    Juli: nilai bulanan Matematika kosong -> kalimat Matematika hilang, B. Indonesia tetap — Catatan Materi | Gambaran per materi pada bulan yang dipilih. | Bulan | Juli | Agustus | Aisyah sudah memahami seluruh materi B. Indonesia bulan Juli.
+OK    seluruh nilai bulanan kosong -> seluruh kartu tidak dirender
+
+Seluruh pemeriksaan lolos.
+[exit=0]
+
+$ node scripts/uji-cetak-dasbor.mjs
+
+=== wali-kelas · cetak bulanan (dibuka pada layar 390px) ===
+OK    halaman termuat tanpa galat — SD YAUMI FATIMAH KUDUS Personalized Education Kelas 2A · S
+OK    tabel rincian bulanan ada di layar
+OK    nama surah tampil di tabel
+OK    Telusur Satu Siswa tetap tampil di layar
+OK    tombol "Cetak Laporan Siswa" tampil di layar setelah siswa dipilih
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 4 grafik → 0b/0px 69b/134px 24b/118px 24b/118px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 288 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    garis ambang membentang penuh ke kedua tepi bidang gambar — 2 garis ambang, celah terbesar 0px
+OK    judul dokumen tercetak
+OK    judul laporan siswa TIDAK tercetak di laporan bulanan
+OK    judul bagian "Telusur Satu Siswa" TIDAK ikut tercetak
+OK    nama lengkap siswa yang ditelusuri TIDAK ikut tercetak — Aisyah Nur Fadhilah
+OK    tombol "Cetak Laporan Siswa" tidak ikut tercetak
+     PDF: /tmp/cetak-GE2nw0/wali-kelas-bulanan.pdf
+
+=== wali-kelas · tombol "Cetak Laporan Siswa" (dibuka pada layar 390px) ===
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 3 grafik → 0b/0px 3b/96px 3b/77px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 246 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    judul "Laporan Capaian Siswa" tercetak
+OK    nama lengkap siswa tercetak — Aisyah Nur Fadhilah
+OK    kaki menyebut nama siswa dan kelasnya
+OK    "Rekap Seluruh Kelas" TIDAK tercetak
+OK    "Ketuntasan" TIDAK tercetak
+OK    judul laporan bulanan TIDAK tercetak
+OK    tabel rincian bulanan siswa tercetak
+     PDF: /tmp/cetak-GE2nw0/wali-kelas-siswa.pdf
+
+=== wali-kelas · Catatan Materi di cetak bulanan ===
+OK    kartu "Catatan Materi · Juli" tampil di layar
+OK    kartu Catatan Materi TIDAK ikut laporan bulanan
+OK    kalimat materi siswa TIDAK ikut laporan bulanan
+OK    daftar materi siswa (nama panjang) TIDAK ikut laporan bulanan
+OK    alasan materi di Perlu Pendampingan tercetak ("materi: Pecahan, Desimal")
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 4 grafik → 0b/0px 72b/134px 24b/84px 24b/84px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 313 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    tidak ada lembar kosong baru (tiap halaman > 30 kata) — 146,197,295,313
+
+=== wali-kelas · Catatan Materi di cetak siswa ===
+OK    kartu "Catatan Materi · Juli" tercetak
+OK    kalimat guru tercetak ("perlu pendampingan pada 4 dari 10 materi")
+OK    lipatan "Lihat daftar" TIDAK tercetak (tulisan dan isinya)
+OK    lipatan ada di DOM tetapi tidak terlihat di kertas (disembunyikan CSS, bukan sekadar ditutup) — {"ada":true,"terlihat":false,"terbuka":false}
+OK    dibuka paksa pun lipatan tetap tak terlihat di kertas
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 3 grafik → 0b/0px 3b/96px 3b/134px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 247 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    tidak ada lembar kosong baru (tiap halaman > 30 kata) — 208,247
+
+=== kepala-sekolah · cetak bulanan (dibuka pada layar 390px) ===
+OK    halaman termuat tanpa galat — SD YAUMI FATIMAH KUDUS Personalized Education Dasbor Sekol
+OK    tabel rincian bulanan ada di layar
+OK    nama surah tampil di tabel
+OK    Telusur Satu Siswa tetap tampil di layar
+OK    tombol "Cetak Laporan Siswa" tampil di layar setelah siswa dipilih
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 5 grafik → 3b/87px 0b/0px 69b/134px 24b/118px 24b/118px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 337 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    garis ambang membentang penuh ke kedua tepi bidang gambar — 3 garis ambang, celah terbesar 0px
+OK    judul dokumen tercetak
+OK    judul laporan siswa TIDAK tercetak di laporan bulanan
+OK    judul bagian "Telusur Satu Siswa" TIDAK ikut tercetak
+OK    nama lengkap siswa yang ditelusuri TIDAK ikut tercetak — Aisyah Nur Fadhilah
+OK    tombol "Cetak Laporan Siswa" tidak ikut tercetak
+OK    judul rincian per kelas menyebut kelasnya
+     PDF: /tmp/cetak-GE2nw0/kepala-sekolah-bulanan.pdf
+
+=== kepala-sekolah · tombol "Cetak Laporan Siswa" (dibuka pada layar 390px) ===
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 3 grafik → 0b/0px 3b/96px 3b/77px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 246 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    judul "Laporan Capaian Siswa" tercetak
+OK    nama lengkap siswa tercetak — Aisyah Nur Fadhilah
+OK    kaki menyebut nama siswa dan kelasnya
+OK    "Rekap Seluruh Kelas" TIDAK tercetak
+OK    "Ketuntasan" TIDAK tercetak
+OK    judul laporan bulanan TIDAK tercetak
+OK    tabel rincian bulanan siswa tercetak
+     PDF: /tmp/cetak-GE2nw0/kepala-sekolah-siswa.pdf
+
+=== kepala-sekolah · Catatan Materi di cetak bulanan ===
+OK    kartu "Catatan Materi · Juli" tampil di layar
+OK    kartu Catatan Materi TIDAK ikut laporan bulanan
+OK    kalimat materi siswa TIDAK ikut laporan bulanan
+OK    daftar materi siswa (nama panjang) TIDAK ikut laporan bulanan
+OK    alasan materi di Perlu Pendampingan tercetak ("materi: Pecahan, Desimal")
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 5 grafik → 3b/76px 0b/0px 72b/134px 24b/84px 24b/84px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 362 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    tidak ada lembar kosong baru (tiap halaman > 30 kata) — 136,222,265,362
+
+=== kepala-sekolah · Catatan Materi di cetak siswa ===
+OK    kartu "Catatan Materi · Juli" tercetak
+OK    kalimat guru tercetak ("perlu pendampingan pada 4 dari 10 materi")
+OK    lipatan "Lihat daftar" TIDAK tercetak (tulisan dan isinya)
+OK    lipatan ada di DOM tetapi tidak terlihat di kertas (disembunyikan CSS, bukan sekadar ditutup) — {"ada":true,"terlihat":false,"terbuka":false}
+OK    dibuka paksa pun lipatan tetap tak terlihat di kertas
+OK    grafik memakai lebar kertas, bukan lebar layar — lebar SVG: 664
+OK    tidak ada grafik yang melewati bidang isi A4 — batas 703px
+OK    tidak ada tabel yang melewati bidang isi A4 — lebar tabel: 679
+OK    tidak ada isi yang menyembul ke luar halaman — tepi terjauh 703px
+OK    dropdown tidak ikut tercetak
+OK    tombol tidak ikut tercetak
+OK    batang grafik tidak menembus garis dasar (menimpa nama siswa) — tembus 0px ke bawah garis
+OK    tidak ada grafik yang keluar kosong — 3 grafik → 0b/0px 3b/96px 3b/134px
+OK    kaki mencantumkan nama sekolah
+OK    kaki mencantumkan tanggal cetak
+OK    halaman terakhir tidak kosong (bukan kaki saja) — 247 kata
+OK    daftar keterangan poin tidak ikut tercetak
+OK    tidak ada lembar kosong baru (tiap halaman > 30 kata) — 226,247
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-cetak-rapor.mjs 390
+OK    halaman rapor termuat
+OK    titik target tergambar di grafik Tahfidz/Tahsin — 12 lingkaran
+OK    titik target dikecilkan 50% (jari-jari <= 3, halo; inti 2) — r maks 3
+OK    grafik memakai lebar kertas — lebar: 696
+OK    seluruh lipatan dibuka untuk dicetak — 6 lipatan
+OK    keterangan poin ikut tercetak
+OK    batang tidak menembus garis dasar (menimpa nama bulan) — tembus 0px
+OK    tidak ada grafik yang keluar kosong — 8 grafik → 0b/0px 3b/127px 3b/102px 6b/179px 6b/181px 6b/174px 6b/169px 6b/121px
+OK    kaki cetak memuat nama sekolah dan siswa
+OK    kartu Catatan Materi ikut tercetak
+OK    kalimat orang tua tercetak — Catatan Materi | Gambaran per materi pada bulan yang dipilih. | Bulan Agustus | Aisyah sudah memahami seluruh materi B. Indonesia bulan Agustus. | Matematika bulan Agustus: Aisyah sudah sangat baik pada 1
+OK    butir "terlihat: true" tercetak (4 materi lemah)
+OK    lipatan "terlihat: false" ada, dibuka mesin cetak, tetapi TIDAK tercetak — {"terbuka":true,"terlihat":false}
+OK    isi lipatan dan tulisan "Lihat daftar materi" tidak ada di teks cetak
+OK    pemilih bulan tidak tercetak; penggantinya "Bulan Agustus" tercetak
+OK    kata "sangat kurang" tidak ada di teks cetak
+OK    grafik kembali ke lebar layar sesudah cetak — lebar: 
+OK    lipatan yang dibuka paksa ditutup kembali
+OK    tidak ada lembar kosong baru (tiap halaman PDF > 30 kata) — 6 halaman: 126,197,113,59,46,214 kata
+OK    PDF memuat Catatan Materi dan butir terlihat, tanpa isi lipatan
+
+Rapor orang tua aman pada lebar layar 390px.
+
+[exit=0]
+
+$ node scripts/uji-cetak-rapor.mjs 1280
+OK    halaman rapor termuat
+OK    titik target tergambar di grafik Tahfidz/Tahsin — 12 lingkaran
+OK    titik target dikecilkan 50% (jari-jari <= 3, halo; inti 2) — r maks 3
+OK    grafik memakai lebar kertas — lebar: 696
+OK    seluruh lipatan dibuka untuk dicetak — 6 lipatan
+OK    keterangan poin ikut tercetak
+OK    batang tidak menembus garis dasar (menimpa nama bulan) — tembus 0px
+OK    tidak ada grafik yang keluar kosong — 8 grafik → 0b/0px 3b/127px 3b/102px 6b/179px 6b/181px 6b/174px 6b/169px 6b/121px
+OK    kaki cetak memuat nama sekolah dan siswa
+OK    kartu Catatan Materi ikut tercetak
+OK    kalimat orang tua tercetak — Catatan Materi | Gambaran per materi pada bulan yang dipilih. | Bulan Agustus | Aisyah sudah memahami seluruh materi B. Indonesia bulan Agustus. | Matematika bulan Agustus: Aisyah sudah sangat baik pada 1
+OK    butir "terlihat: true" tercetak (4 materi lemah)
+OK    lipatan "terlihat: false" ada, dibuka mesin cetak, tetapi TIDAK tercetak — {"terbuka":true,"terlihat":false}
+OK    isi lipatan dan tulisan "Lihat daftar materi" tidak ada di teks cetak
+OK    pemilih bulan tidak tercetak; penggantinya "Bulan Agustus" tercetak
+OK    kata "sangat kurang" tidak ada di teks cetak
+OK    grafik kembali ke lebar layar sesudah cetak — lebar: 
+OK    lipatan yang dibuka paksa ditutup kembali
+OK    tidak ada lembar kosong baru (tiap halaman PDF > 30 kata) — 6 halaman: 126,197,113,59,46,214 kata
+OK    PDF memuat Catatan Materi dan butir terlihat, tanpa isi lipatan
+
+Rapor orang tua aman pada lebar layar 1280px.
+
+[exit=0]
+
+$ node scripts/uji-catatan-materi.mjs
+
+--- batas golongan ---
+OK    59 sangat kurang
+OK    60 cukup
+OK    75 cukup
+OK    76 baik
+OK    89 baik (target 90)
+OK    90 sangat baik (target 90)
+OK    74,5 dibulatkan 75 -> cukup
+OK    75,5 dibulatkan 76 -> baik
+OK    89,5 dibulatkan 90 -> sangat baik
+OK    89,49 dibulatkan 89 -> baik
+OK    59,5 dibulatkan 60 -> cukup
+OK    target 80: 79 baik, 80 sangat baik
+OK    target 70: ambang 76, tak ada golongan baik
+OK    target kosong memakai 90
+OK    nilai null/teks -> null
+
+--- klaim seluruh materi ---
+OK    guru: klaim seluruh materi — B. Indonesia: seluruh materi (3 dari 3) sudah sangat baik.
+OK    ortu: klaim memahami seluruh materi (tanpa awalan) — Sinta sudah memahami seluruh materi B. Indonesia bulan Juli.
+OK    izin mencegah klaim "seluruh materi" (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. Belum mengikuti 1 materi karena izin: Materi 4.
+OK    izin menyebut alasannya (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. Belum mengikuti 1 materi karena izin: Materi 4.
+OK    izin mencegah "memahami seluruh materi" (ortu) — B. Indonesia bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (3 dari 4). Belum mengikuti penilaian karena izin: Materi 4; dapat dipelajari ulang di rumah.
+OK    sakit mencegah klaim "seluruh materi" (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. Belum mengikuti 1 materi karena sakit: Materi 4.
+OK    sakit menyebut alasannya (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. Belum mengikuti 1 materi karena sakit: Materi 4.
+OK    sakit mencegah "memahami seluruh materi" (ortu) — B. Indonesia bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (3 dari 4). Belum mengikuti penilaian karena sakit: Materi 4; dapat dipelajari ulang di rumah.
+OK    kosong mencegah klaim "seluruh materi" (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. 1 materi belum dinilai.
+OK    kosong menyebut alasannya (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 4) sudah sangat baik. 1 materi belum dinilai.
+OK    kosong mencegah "memahami seluruh materi" (ortu) — B. Indonesia bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (3 dari 4). 1 materi belum dinilai.
+OK    contoh izin dua materi (guru) — B. Indonesia: seluruh materi yang dinilai (3 dari 5) sudah sangat baik. Belum mengikuti 2 materi karena izin: Materi 4 dan Materi 5.
+OK    contoh izin dua materi (ortu) — B. Indonesia bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (3 dari 5). Belum mengikuti penilaian karena izin: Materi 4 dan Materi 5; dapat dipelajari ulang di rumah.
+
+--- izin dan sakit bukan nilai ---
+OK    hanya yang bernilai dihitung
+OK    izin/sakit tidak pernah menjadi nol atau golongan lemah
+OK    izin dan sakit tercatat sebagai tidak ikut
+OK    tanpa nilai sama sekali tetap tidak mengarang golongan
+
+--- nama: semua atau jumlah saja ---
+OK    3 nama ditulis semua, urut nilai naik — B. Indonesia: perlu pendampingan pada Materi 2 (65, cukup), Materi 1 (70, cukup), dan Materi 3 (72, cukup). 1 dari 4 materi sangat baik.
+OK    3 nama: tanpa rincian
+OK    4 nama: hanya jumlah di kalimat — B. Indonesia: perlu pendampingan pada 4 dari 6 materi. 2 dari 6 materi sangat baik.
+OK    4 nama: daftar lengkap di rincian — [{"judul":"Perlu pendampingan","butir":["Materi 4 (61, cukup)","Materi 2 (65, cukup)","Materi 1 (70, cukup)","Materi 3 (72, cukup)"],"terlihat":false}]
+OK    tidak pernah sebagian (jumlah nama di kalimat 0 atau semua)
+OK    golongan baik >= 4 juga hanya jumlah + rincian — B. Indonesia: dapat ditingkatkan pada 4 dari 4 materi.
+OK    contoh sangat kurang + cukup (guru) — B. Indonesia: perlu pendampingan khusus pada Materi 1 (55, sangat kurang) dan pendampingan pada Materi 2 (70, cukup).
+
+--- contoh kalimat bagian 4.1 ---
+OK    guru: ada yang cukup — B. Indonesia: perlu pendampingan pada Cara membuat buku (70, cukup). 5 dari 6 materi sangat baik.
+OK    ortu: ada yang cukup — B. Indonesia bulan Juli: Sinta sudah sangat baik pada 5 dari 6 materi. Perlu didampingi di rumah: Cara membuat buku (70).
+OK    guru: hanya golongan baik — Matematika: dapat ditingkatkan pada Desimal (85) dan Pecahan (88). 1 dari 3 materi sangat baik.
+OK    ortu: hanya golongan baik — Matematika bulan Juli: Masih bisa lebih tinggi: Desimal (85) dan Pecahan (88).
+OK    guru: sangat kurang disebut — B. Indonesia: perlu pendampingan khusus pada Pecahan (55, sangat kurang). 1 dari 2 materi sangat baik.
+OK    ortu: sangat kurang dilembutkan — B. Indonesia bulan Juli: Sinta sudah sangat baik pada 1 dari 2 materi. Perlu pendampingan khusus: Pecahan (55).
+
+--- baris tanpa nama ---
+OK    label tanggal; nilai rendah tetap disebut — B. Indonesia: perlu pendampingan pada penilaian tgl 14 Juli (60, cukup). 1 dari 2 materi sangat baik.
+OK    label urutan bila tanggal kosong — B. Indonesia: perlu pendampingan pada penilaian ke-2 bulan Juli (60, cukup). 1 dari 2 materi sangat baik.
+OK    nama tidak pernah dikarang
+OK    sebagian tanpa nama tetap berstatus ok
+OK    baris tanpa nama bernilai tinggi tetap dihitung — B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik.
+OK    seluruh baris tanpa nama -> tanpa_nama, tanpa kalimat
+OK    guru diberi catatan "2 penilaian belum diberi nama materi"
+OK    ortu tidak melihat catatan itu sama sekali
+
+--- tidak ada data ---
+OK    baris undefined: adaData false, tidak melempar
+OK    baris null: adaData false, tidak melempar
+OK    baris []: adaData false, tidak melempar
+OK    bulan lain tanpa data -> adaData false
+OK    masukan rusak tidak melempar
+
+--- mapel poin dan jenjang tanpa mapel skor ---
+OK    PG (mapel poin): tidak ada keluaran
+OK    jenjang tanpa mapel: tidak ada keluaran
+OK    hanya mapel yang diminta yang muncul
+
+--- label "sangat kurang" ---
+OK    orang tua: "sangat kurang" tidak pernah muncul
+OK    orang tua: tidak ada label golongan sama sekali
+OK    guru: "sangat kurang" muncul
+
+--- merapikan nama materi ---
+OK    spasi ganda dan tepi dirapatkan, huruf awal kapital
+OK    kosong/spasi -> null
+OK    tampil dirapikan — B. Indonesia: perlu pendampingan pada Bagian buku (70, cukup).
+OK    masukan tidak diubah
+
+--- status tak dihitung ---
+OK    tak_terbaca/di_luar_rentang tidak dihitung dan tidak mengubah klaim — B. Indonesia: seluruh materi (1 dari 1) sudah sangat baik.
+OK    guru diberi catatan keduanya — 1 sel nilai berisi teks yang tidak terbaca sebagai angka dan tidak dihitung. | 1 sel nilai di luar 0-100 dan tidak dihitung.
+OK    orang tua tidak diberi catatan
+
+--- alasanMateri (Perlu Pendampingan) ---
+OK    maks 3 nama ditulis semua, urut nilai naik — materi: Desimal, Pecahan
+OK    >= 4: hanya jumlah, tidak sebagian — 4 materi belum sangat baik
+OK    tidak ada yang lemah -> null
+OK    izin tidak dianggap lemah
+OK    data kosong -> null tanpa melempar
+OK    mapel lain tidak tercampur
+
+--- R1: label kembar diberi nomor ---
+OK    tiga nama sama: ke-1, ke-2, ke-3 — Matematika: dapat ditingkatkan pada Penjumlahan rumpang, ke-1 (80), Penjumlahan rumpang, ke-2 (80), dan Penjumlahan rumpang, ke-3 (80).
+OK    nama sama, golongan berbeda: nomor mengikuti urutan baris — Matematika: perlu pendampingan pada Penjumlahan rumpang tanpa menyimpan, ke-1 (70, cukup). Dapat ditingkatkan pada Penjumlahan rumpang tanpa menyimpan, ke-2 (80). 1 dari 3 materi sangat baik.
+OK    label unik tidak diberi akhiran
+OK    tanpa membedakan huruf besar-kecil — Matematika: perlu pendampingan pada Pecahan Desimal, ke-1 (70, cukup) dan Pecahan desimal, ke-2 (70, cukup).
+OK    dua baris tanpa nama bertanggal sama — Matematika: perlu pendampingan pada penilaian tgl 5 Juli, ke-1 (65, cukup) dan penilaian tgl 5 Juli, ke-2 (66, cukup). 1 dari 3 materi sangat baik.
+OK    alasanMateri memakai penomoran yang sama — materi: Pecahan, ke-1, Pecahan, ke-2
+OK    nomor dihitung di antara semua baris label itu (bukan hanya yang disebut) — Matematika: perlu pendampingan pada Pecahan, ke-2 (70, cukup). 1 dari 2 materi sangat baik.
+OK    label sama di bulan lain tidak dianggap kembar — Matematika: perlu pendampingan pada Pecahan (70, cukup).
+
+--- R2: nama panjang dan merapikan kurung ---
+OK    fixture panjang benar
+OK    nama tepat 60 huruf tetap disebut — Matematika: perlu pendampingan pada Materi ppppppppppppppppppppppppppppppppppppppppppppppppppppp (70, cukup). 1 dari 2 materi sangat baik.
+OK    nama 61 huruf jatuh ke jumlah (guru) — Matematika: perlu pendampingan pada 1 dari 2 materi. 1 dari 2 materi sangat baik.
+OK    nama 61 huruf masuk rincian lengkap (guru) — [{"judul":"Perlu pendampingan","butir":["Materi pppppppppppppppppppppppppppppppppppppppppppppppppppppp (70, cukup)"],"terlihat":false}]
+OK    satu nama panjang di antara tiga: tidak ada yang disebut sebagian — Matematika: perlu pendampingan pada 3 dari 3 materi.
+OK    ortu: nama panjang -> satu kalimat jumlah untuk seluruh golongan kurang — Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 3 materi. Perlu didampingi di rumah pada 2 dari 3 materi, daftarnya di bawah.
+OK    ortu: tidak dipecah per golongan
+OK    alasanMateri: nama panjang -> hanya jumlah — 2 materi belum sangat baik
+OK    alasanMateri: 60 huruf tetap disebut
+OK    daftar izin dengan nama panjang -> jumlah + rincian — Matematika: seluruh materi yang dinilai (1 dari 2) sudah sangat baik. Belum mengikuti 1 materi karena izin.
+OK    rapikan: spasi dalam kurung — Luas (segitiga dan lingkaran)
+OK    kurung dirapikan di kalimat; panjang dihitung sesudah dirapikan — Matematika: perlu pendampingan pada Luas (segitiga dan lingkaran) (70, cukup). 1 dari 2 materi sangat baik.
+
+--- R5: kurung buka tak berpasangan ditutup ---
+OK    satu kurung kurang ditutup — Bangun ruang (balok, kubus)
+OK    dua kurung kurang ditutup dua kali
+OK    kurung seimbang tidak berubah
+OK    kurung tutup berlebih dibiarkan
+OK    tanpa kurung tidak berubah
+OK    nama kembar berkurung tak seimbang: ditutup lalu dinomori — Matematika: perlu pendampingan pada Bangun ruang (balok, kubus), ke-1 (70, cukup). Dapat ditingkatkan pada Bangun ruang (balok, kubus), ke-2 (80).
+OK    versi tak seimbang dan seimbang dianggap kembar — Matematika: perlu pendampingan pada Bangun ruang (balok, kubus), ke-1 (70, cukup). Dapat ditingkatkan pada Bangun ruang (balok, kubus), ke-2 (80).
+OK    alasanMateri ikut menutup kurung — materi: Bangun ruang (balok, kubus)
+OK    masukan tidak diubah
+
+--- R3: "belum dinilai" tidak berdiri sendiri ---
+OK    semua kosong: tanpa_nilai tanpa kalimat (guru)
+OK    semua kosong: tanpa_nilai tanpa kalimat (ortu)
+OK    kosong + tak terbaca: tanpa kalimat (guru)
+OK    kosong + tak terbaca: tanpa kalimat (ortu)
+OK    hanya izin: tetap berkalimat — Matematika bulan Juli: Belum mengikuti penilaian karena izin: Bab A dan Bab B; dapat dipelajari ulang di rumah.
+OK    satu nilai, sisanya kosong: berkalimat (guru) — Matematika: seluruh materi yang dinilai (1 dari 3) sudah sangat baik. 2 materi belum dinilai.
+OK    satu nilai, sisanya kosong: berkalimat (ortu) — Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 3). 2 materi belum dinilai.
+
+--- R4: kalimat orang tua versi ringkas (tabel 11.2, persis) ---
+OK    1. seluruh sangat baik, tanpa awalan — Sinta sudah memahami seluruh materi Matematika bulan Juli.
+OK    2. seluruh yang dinilai sangat baik + izin
+OK    2b. seluruh yang dinilai sangat baik + kosong
+OK    3. sebagian sangat baik
+OK    4. sangat kurang, <= 3 nama pendek — Matematika bulan Juli: Perlu pendampingan khusus: A (45) dan B (50).
+OK    5. cukup, <= 3 nama pendek
+OK    4+5. sangat kurang dan cukup dipisah
+OK    6. golongan kurang > 3: kalimat jumlah — Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 5 materi. Perlu didampingi di rumah pada 4 dari 5 materi, daftarnya di bawah.
+OK    6. rincian terlihat true dan daftar lengkap — [{"judul":"Perlu didampingi di rumah","butir":["A (45)","B (50)","C (70)","D (71)"],"terlihat":true}]
+OK    7. golongan baik, <= 3 nama pendek
+OK    8. golongan baik > 3: jumlah — Matematika bulan Juli: Masih bisa lebih tinggi pada 4 materi.
+OK    8. rincian terlihat false
+OK    9. izin <= 3 nama pendek
+OK    9b. sakit memakai kata "sakit"
+OK    10. izin > 3: jumlah — Matematika bulan Juli: Sinta sudah sangat baik pada seluruh materi yang dinilai (1 dari 5). Belum mengikuti penilaian 4 materi karena izin; dapat dipelajari ulang di rumah.
+OK    10. rincian izin terlihat true
+OK    11. kosong sebagai pelengkap
+OK    izin dan sakit masing-masing satu kalimat — Matematika bulan Juli: Belum mengikuti penilaian karena izin: A; dapat dipelajari ulang di rumah. Belum mengikuti penilaian karena sakit: B; dapat dipelajari ulang di rumah.
+
+--- R4: sifat umum kalimat orang tua ---
+OK    bulan paling banyak sekali per mapel (kalimat dan rincian) — 1,1,1,1,1,1,1
+OK    mapel disebut paling banyak sekali
+OK    nama anak tidak diulang (paling banyak sekali)
+OK    "sangat kurang" tak pernah muncul
+OK    label golongan dalam kurung tak pernah muncul
+OK    baris tanpa nama: label tanpa bulan di versi orang tua — Matematika bulan Juli: Sinta sudah sangat baik pada 1 dari 3 materi. Perlu didampingi di rumah: penilaian tgl 12 (65). Masih bisa lebih tinggi: penilaian ke-3 (80).
+OK    kalimat orang tua lebih ringkas dari 300 huruf pada kasus padat — 58,170,105,136,157,164,61
+OK    ortu: perlu didampingi dan izin terlihat true; masih bisa lebih tinggi false — [["Perlu didampingi di rumah",true],["Masih bisa lebih tinggi",false],["Belum mengikuti karena izin",true]]
+OK    guru: semua terlihat false — [["Perlu pendampingan",false],["Dapat ditingkatkan",false],["Belum mengikuti karena izin",false]]
+
+--- kalimat guru tidak berubah selain R1-R3 ---
+OK    bidang label berisi "Matematika" (bukan "MTK")
+OK    kalimat orang tua memakai "Matematika", bukan "MTK"
+OK    guru memakai label lengkap "Matematika", bukan "MTK"
+OK    guru: label penuh B. Indonesia
+OK    guru: baris tanpa nama tetap memuat bulan
+
+Seluruh pemeriksaan lolos.
+[exit=0]
+
+$ node scripts/uji-statistik.mjs
+
+--- ketuntasan ---
+OK    tuntas 3 (89,5 dibulatkan 90; 89,49 menjadi 89) — tuntas 3
+OK    dinilai 4 (null tidak dihitung) — dinilai 4
+OK    persen 75 — persen 75
+
+--- distribusi ---
+OK    89,5 masuk "90–98" — {"< 70":1,"70–79":1,"80–89":1,"90–98":1,"99–100":2}
+OK    89,49 masuk "80–89"
+OK    98,5 masuk "99–100" (dibulatkan 99) — bersama nilai 99
+OK    70 masuk "70–79"
+OK    69,4 (dibulatkan 69) masuk "< 70"
+OK    69,6 masuk "70–79" (dibulatkan 70)
+OK    jumlah seluruh rentang = jumlah dinilai — 6 dari 6
+OK    setiap nilai 0–100 masuk tepat satu rentang — 0 nilai bermasalah
+
+--- peringatanDini ---
+OK    89,6 tidak muncul
+OK    89,4 muncul dengan teks "89 (target 90)" — MTK 89 (target 90)
+
+--- capaianTerbaik ---
+OK    tiga siswa 100 dan satu 99,6 → 4 peraih (99,6 dibulatkan 100) — peraih 4
+OK    nama diurutkan abjad — Aira,Bilal,Citra,Dani
+OK    dinilai tidak menghitung nilai null — dinilai 4
+OK    satu siswa saja → 1 peraih
+OK    hasil membawa label panjang mapel — Matematika
+
+--- kalimatTerbaik ---
+OK    1 peraih memuat namanya — Matematika: nilai tertinggi 98 diraih Aisya.
+OK    1 peraih: nama tertulis di kalimat
+OK    3 peraih memuat ketiga nama — IPA: nilai tertinggi 100 diraih Aira, Alif, dan Ammar.
+OK    4 dari 24 memuat "4 dari 24 siswa" — B. Indonesia: 4 dari 24 siswa meraih nilai tertinggi 100.
+OK    4 dari 24 TIDAK memuat satu nama pun — B. Indonesia: 4 dari 24 siswa meraih nilai tertinggi 100.
+OK    4 dari 24: nama tidak tertulis di kalimat
+OK    24 dari 24 memuat "seluruh 24 siswa" — B. Indonesia: seluruh 24 siswa meraih nilai 100.
+OK    2 dari 2 ditulis "seluruh 2 siswa", bukan dua nama — Matematika: seluruh 2 siswa meraih nilai 100.
+OK    teks = gabungan potongan
+
+--- narasiKelas ---
+OK    dua mapel sama-sama 100% → memuat "sama" — Pada bulan Agustus, seluruh mata pelajaran mencatat ketuntasan yang sama, yaitu 100%. Seluruh mata pelajaran sudah mencapai ambang 90%.
+OK    seri semua → "seluruh mata pelajaran mencatat ketuntasan yang sama" — Pada bulan Agustus, seluruh mata pelajaran mencatat ketuntasan yang sama, yaitu 100%. Seluruh mata pelajaran sudah mencapai ambang 90%.
+OK    satu mapel 89,6% → TIDAK memuat "Perlu perhatian" — Pada bulan Agustus, mata pelajaran dengan ketuntasan tertinggi adalah Matematika sebesar 90%. Seluruh mata pelajaran sudah mencapai ambang 90%.
+OK    89,6% tertulis 90% dan "sudah mencapai ambang" — Pada bulan Agustus, mata pelajaran dengan ketuntasan tertinggi adalah Matematika sebesar 90%. Seluruh mata pelajaran sudah mencapai ambang 90%.
+OK    di bawah ambang tetap disebut — Pada bulan Agustus, mata pelajaran dengan ketuntasan tertinggi adalah B. Indonesia sebesar 100%. Perlu perhatian khusus pada Matematika, yang ketuntasannya masih di bawah 90%.
+OK    satu mapel tertinggi memakai kalimat lama — Pada bulan Agustus, mata pelajaran dengan ketuntasan tertinggi adalah B. Indonesia sebesar 100%. Perlu perhatian khusus pada Matematika, yang ketuntasannya masih di bawah 90%.
+
+--- barisDinilai ---
+OK    baris yang seluruh kolomnya null terbuang (target saja tidak dihitung) — B,C
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-sinkron-materi.mjs
+
+--- A. bacaMateriDariTabel: kapasitas dan kolom siswa ---
+OK    25 siswa, judul di AF, jeda 1: semua siswa terbaca — terbaca 25
+OK      judul penutup dikenali di kolom AF
+OK      siswa terakhir tidak hilang
+OK    26 siswa, judul di AG, jeda 1: semua siswa terbaca — terbaca 26
+OK      judul penutup dikenali di kolom AG
+OK      siswa terakhir tidak hilang
+OK    27 siswa, judul di AG, jeda 0: semua siswa terbaca — terbaca 27
+OK      judul penutup dikenali di kolom AG
+OK      siswa terakhir tidak hilang
+OK    30 siswa, judul di AJ, jeda 0: semua siswa terbaca — terbaca 30
+OK      judul penutup dikenali di kolom AJ
+OK      siswa terakhir tidak hilang
+OK    30 siswa, judul di AM, jeda 3: semua siswa terbaca — terbaca 30
+OK      judul penutup dikenali di kolom AM
+OK      siswa terakhir tidak hilang
+OK    tanpa judul: berhenti di kolom ke-60 (54 siswa: F..BH) — kolom 55
+OK    NIS angka, teks, "1003.0", dan berspasi dibakukan
+
+--- A. header tidak ditemukan -> galat bernama ---
+OK    tanpa judul "Materi": melempar, bukan hasil kosong
+OK    pesan menyebut kelas dan mapel — Judul kolom "Materi" (kolom E) tidak ditemukan dalam 10 baris awal (kelas 6, she
+OK    sheet kosong: melempar dengan kelas dan mapel
+OK    judul terlalu ke atas (baris 3): berhenti, bukan baris_sheet < 7
+OK    judul di baris 8 dikenali; baris data mengikuti
+OK    judul di baris 11 (di luar 10 baris awal) tidak dikenali
+OK    "MATERI" huruf besar pada judul juga dikenali
+
+--- A. kode sel dan klasifikasi ketat ---
+OK    i, I, izin, Izin, " IZIN " -> izin
+OK    s, S, sakit, Sakit -> sakit
+OK    kode tak dikenal ("a", "xyz", "ijin") -> tak_terbaca
+OK    90' , `100 , 94,5 , "85" (teks) -> tak_terbaca
+OK    105, -1, 100.5 -> di_luar_rentang, nilai null
+OK    0, 100, 85.5 -> nilai sejati (nol tetap nol)
+OK    teks sampah dilaporkan dengan teks aslinya
+OK    di_luar_rentang dilaporkan dengan sel dan nilainya
+OK    izin dan sakit tidak masuk laporan teks aneh
+OK    setiap baris bernilai XOR berstatus (selaras CHECK database)
+
+--- A. baris tanpa nama, tanpa bulan, nyasar, bulan aneh ---
+OK    baris tanpa nama tetap tersimpan lengkap dengan nilainya
+OK    baris tanpa nama dilaporkan (bulan dan jumlah nilai)
+OK    baris tanpa bulan TIDAK tersimpan
+OK    baris bernama tanpa bulan dilaporkan, bukan nyasar
+OK    sel nyasar tunggal dilaporkan dan ditandai nyasar
+OK    R-F2-1: baris tanpa Bulan, bernama, tanpa sel siswa terisi -> tidak dilaporkan sama sekali
+OK    R-F2-1: tepat satu sel terisi dan tanpa nama -> nyasar
+OK    R-F2-1: satu sel terisi tetapi bernama, dan dua sel tanpa nama -> tanpaBulan (bukan nyasar)
+OK    R-F2-1: tidak ada yang tersimpan dari keempat baris tanpa Bulan
+OK    R-F2-1: hanya tiga yang dilaporkan (baris 8, 9, 10)
+OK    baris kosong total tidak dilaporkan apa pun
+OK    bulan tak dikenal tidak tersimpan, dilaporkan dengan tulisannya
+OK    urutan_bulan mengikuti tahun ajaran (Agustus = 2)
+OK    tanggal: 5 -> 5; 40, 12.5 -> null; "9" -> 9
+OK    baris_sheet = nomor baris sheet (mulai 7, terurut)
+OK    nama dirapatkan spasinya
+OK    nama dipotong 200 karakter
+OK    pemotongan tidak membelah pasangan pengganti (emoji)
+
+--- A. sel kosong: hanya pada baris mayoritas terisi ---
+OK    2 dari 4 terisi: sel kosong menjadi status kosong
+OK    1 dari 4 terisi: hanya sel terisi yang tersimpan
+OK    3 dari 4 terisi: satu kosong
+OK    baris tanpa isi sama sekali: tidak ada baris
+OK    baris kosong total tidak mengubah baris_sheet baris lain
+OK    3 dari 6 (tepat separuh) -> mayoritas; 2 dari 6 -> bukan
+
+--- A. NIS kembar dan kolom tanpa NIS ---
+OK    NIS kembar: kolom pertama menang (nilai 80, bukan 20)
+OK    NIS kembar dilaporkan dengan kedua kolomnya
+OK    kolom bernama tanpa NIS: datanya tidak disimpan
+OK    ...tetapi muncul di kolomTanpaNis dengan jumlah nilai angkanya
+OK    ...dan tidak menggagalkan siswa lain (kolom sesudahnya tetap terbaca)
+OK    kolom cadangan kosong tidak dilaporkan
+
+--- B. rekonsiliasi ---
+OK    data bersih: seluruh sel cocok (izin tidak dihitung nol) — {"cocok":6}
+OK    rumus rusak -> master_kosong_padahal_ada_nilai (bukan selisih)
+OK    baris Master tanpa NIS tetapi terisi -> master_tanpa_nis (satu per sel terisi)
+OK    baris Master tanpa NIS dan kosong tidak dihitung
+OK    rata-rata berbeda -> selisih
+OK    Master terisi, materi tak ada -> nilai_hilang
+OK    toleransi 1e-6: selisih 5e-7 masih cocok, 2e-6 tidak
+OK    tanpa baris materi dan Master kosong: tidak ada yang dihitung
+
+--- B. Cek Kesehatan Materi (tanpa jaringan) ---
+OK    Cek Kesehatan Materi tidak memanggil jaringan (UrlFetchApp melempar bila dipanggil)
+OK    hasilnya tampil sebagai dialog
+OK    baris tanpa nama dilaporkan per kelas dan mapel
+OK    baris tanpa bulan dilaporkan
+OK    sel nyasar dilaporkan terpisah dari tanpa bulan
+OK    teks aneh dilaporkan dengan sel dan tulisannya
+OK    di luar rentang dilaporkan
+OK    NIS kembar dilaporkan
+OK    kolom tanpa NIS dilaporkan dengan jumlah nilainya
+OK    siswa Master tanpa kolom dilaporkan
+OK    kolom ber-NIS di luar roster dilaporkan
+OK    kelas Master tanpa file dilaporkan
+OK    kunci FILE_KELAS tanpa kelas Master dilaporkan
+OK    kelas yang file-nya tak bisa dibuka dilaporkan bernama (bukan hilang)
+OK    ringkasan: jumlah baris materi per kelas
+OK    rekonsiliasi dilaporkan: kelas bersih tercatat cocok
+OK    rekonsiliasi: Master tanpa kolom -> nilai_hilang
+
+--- B. laporan dibatasi 20 contoh + total ---
+OK    total tepat 135 (45 baris x 3 mapel) disebut — 135 (kelas 1 B. Indonesia 45; kelas 1 Matematika 45; kelas 1 IPA 45)
+OK    contoh paling banyak 20
+OK    sisanya dihitung ("dan 115 lainnya")
+
+--- C. sinkronkanMateri() ---
+OK    AKTIFKAN_MATERI = false: melempar pesan jelas
+OK    ...tidak membuka satu pun file dan tidak mengirim apa pun
+OK    kelas bersih: tidak melempar
+OK    150 baris terkirim (25 siswa x 2 materi x 3 mapel)
+OK    NIS dikirim bergelar sekolah (SDYFK-1001), kelas_id dari database
+OK    onConflict = kelas_id,nis,mapel,baris_sheet
+OK    semua baris membawa disinkron_pada yang SAMA (penanda sapu)
+OK    kunci rahasia dikirim di header
+OK    sapu dipanggil sekali, SESUDAH semua paket
+OK    sapu membawa kelas_id, sebelum = penanda yang sama, jumlah_baru = 150, tanpa paksa
+OK    ringkasan menyebut baris yang disapu
+OK    tidak ada permintaan ke tabel lain selain sekolah, kelas, nilai_materi, dan sapu
+OK    900 baris dikirim bertahap 400+400+100 — 400,400,100
+OK    paket kelas 1 gagal: seluruh sinkron melempar di akhir
+OK    ...kelas 2 tetap diproses dan dilaporkan OK
+OK    sapu TIDAK dipanggil untuk kelas yang paketnya gagal; hanya kelas 2
+OK    pesan galat membawa sebab dari server
+OK    batch ke-2 gagal: tidak ada sapu
+OK    sapu ditolak (409): kelas gagal dan melempar dengan alasan server
+OK    0 baris tanpa paksa: sapu tidak dikirim, bukan galat
+OK    0 baris dengan menu paksa: sapu dikirim dengan paksa:true
+OK    menu paksa mengirim paksa:true juga pada sinkron biasa
+OK    NIS di luar roster tidak dikirim (cegah galat FK satu paket)
+OK    ...paket lain tetap terkirim dan sinkron tidak gagal
+OK    ...dan dilaporkan di ringkasan
+OK    kolom tanpa NIS: paket lain terkirim dan tidak ada galat
+OK    kelas tanpa Master dan file tak terbuka: gagal bernama, kelas sehat tetap OK
+OK    sheet IPA hilang: kelas gagal bernama, tidak ada paket dan tidak ada sapu
+OK    header Matematika berubah: kelas gagal bernama, tidak ada sapu
+OK    lewat 4,5 menit: kelas 3 tidak diproses dan disebut belum diproses
+OK    ...kelas 1 dan 2 selesai OK
+OK    ...sinkron tidak mengirim apa pun untuk kelas yang belum
+OK    Master tak terbaca: melempar dan menyebut sebabnya; tidak ada paket
+
+--- C. permintaan klien diputar ulang ke rute /api/sync ---
+(node:14672) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/user/LHM/app/api/sync/route.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/user/LHM/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK    putaran 1: setiap permintaan klien diterima rute (tak ada 4xx/5xx) — 200,200,200,200
+OK    putaran 1: 225 baris materi tersimpan (25 x 3 materi x 3 mapel) — 225
+OK    putaran 1: tidak ada yang disapu
+OK    sinkron ulang yang sama: tetap 225 baris (upsert, tidak menggandakan)
+OK    putaran 2 (materi C dihapus guru): sapu membuang 75 baris lama — {"dihapus":75,"ada":225}
+OK    ...sisa 150 baris, semuanya dari putaran terbaru
+OK    baris baru kurang dari separuh yang ada: sapu ditolak 409 oleh server sungguhan — Sapu ditolak: baris baru (15) kurang dari separuh baris yang ada (150)
+OK    ...dan TIDAK ADA yang dihapus (datanya masih 150 + yang baru ditimpa)
+OK    menu paksa: sapu diterima server dan pengurangan besar terjadi — 15
+
+--- D. sync-pg.js tidak memuat pembaca materi ---
+OK    sync-pg.js tidak mendefinisikan satu pun fungsi materi
+OK    sync-pg.js tidak memuat konfigurasi materi
+OK    sync-pg.js memuat komentar pengecualian tertulis
+OK    menu sync-pg.js tidak menawarkan materi
+
+--- D. migrasi/010-nilai-materi.sql di Postgres sungguhan ---
+OK    migrasi 010 berhasil dijalankan
+OK    migrasi 010 aman diulang (kedua kali tanpa galat)
+OK    baris bernilai sah diterima
+OK    baris berstatus izin sah diterima
+OK    CHECK ck_nilai_atau_status: nilai DAN status ditolak
+OK    CHECK ck_nilai_atau_status: tanpa nilai dan tanpa status ditolak
+OK    UNIQUE uq_nilai_materi: (kelas, nis, mapel, baris) kembar ditolak
+OK    mapel yang sama di baris lain, atau mapel lain di baris sama: diterima
+OK    CHECK: nilai 101 ditolak
+OK    CHECK: baris_sheet 6 ditolak (data mulai baris 7)
+OK    CHECK: mapel tak dikenal ditolak
+OK    CHECK: status tak dikenal ditolak
+OK    CHECK: tanggal 32 ditolak
+OK    CHECK: urutan_bulan 13 ditolak
+OK    nama_materi sangat panjang (TEXT) diterima, tidak ditolak
+OK    pemicu lintas sekolah: siswa sekolah B di kelas sekolah A ditolak — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  Siswa SDB-1 dan kelas 10 bera
+OK    ...siswa dan kelas satu sekolah tetap diterima
+OK    RLS: wali kelas 1A hanya melihat kelas 10 (bukan 1B, bukan sekolah lain) — 10
+OK    RLS: wali kelas 1B hanya melihat kelas 11 — 11
+OK    RLS: kepala sekolah A melihat kelas 10 dan 11, bukan 20 — 10,11
+OK    RLS: kepala sekolah B hanya kelas 20 — 20
+OK    RLS: pengguna tak dikenal tidak melihat apa pun
+OK    RLS: anon tanpa login tidak melihat apa pun
+OK    peramban (authenticated) tidak bisa menulis: INSERT INTO nilai_materi — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  permissio
+OK    peramban (authenticated) tidak bisa menulis: UPDATE nilai_materi SET — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  permissio
+OK    peramban (authenticated) tidak bisa menulis: DELETE FROM nilai_materi — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  permissio
+OK    peramban (anon) tidak bisa menulis: DELETE FROM nilai_materi — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  permissio
+OK    peramban (authenticated) tidak bisa menulis: TRUNCATE nilai_materi — psql:/tmp/pg-materi-UuWtDA/perintah.sql:1: ERROR:  permissio
+OK    hapus kelas ikut menghapus baris (ON DELETE CASCADE)
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-sinkron-pg.mjs
+OK    sinkron PG berhasil tanpa galat
+OK    capaian & target B. Indo terbaca
+OK    capaian & target MTK terbaca
+OK    kolom rata_* tetap kosong di PG
+OK    poin berkoma dibulatkan ("1,6" -> 2)
+OK    target B. Indo diteruskan ke Agustus yang kosong
+OK    target tidak diteruskan ke September yang belum berjalan
+OK    baris #N/A tidak ikut terkirim
+OK    nama kelas PG terkirim (dirapikan huruf besar)
+OK    wali kelas PG cocok dengan nama kelasnya
+OK    sekolah terkirim ber-jenjang PG
+OK    kolom PG hilang -> sinkronisasi gagal dengan pesan
+OK    kolom PG hilang -> tidak ada nilai yang terkirim
+OK    KELAS_DIHARAPKAN "PG Kecil" tidak dilaporkan hilang
+OK    users_access PG yang benar tidak diperingatkan
+OK    users_access salinan SD diperingatkan
+OK    akun kepala sekolah salinan ikut disebut
+OK    KODE_SEKOLAH contoh ditolak
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-sinkron-terikat.mjs
+
+--- A. periksaBaris ---
+OK    sekolah: kode sendiri lolos
+OK    sekolah: kode sekolah lain ditolak
+OK    kelas: sekolah_id sendiri lolos
+OK    kelas: sekolah_id lain ditolak
+OK    kelas: tanpa sekolah_id ditolak
+OK    siswa: sah lolos
+OK    siswa: NIS berawalan kode lain ditolak
+OK    siswa: NIS tanpa awalan ditolak
+OK    siswa: sekolah_id lain ditolak
+OK    siswa: kode yang hanya mirip (SDYFKX-1) ditolak
+OK    penempatan: sah lolos
+OK    penempatan: kelas_id di luar daftar ditolak
+OK    penempatan: NIS kode lain ditolak
+OK    nilai_bulanan: sah lolos
+OK    nilai_bulanan: kelas_id di luar daftar ditolak
+OK    nilai_materi: sah lolos
+OK    nilai_materi: NIS sekolah lain ditolak
+OK    nilai_materi: kelas_id sekolah lain ditolak
+OK    nilai_materi: kolom id ditolak
+OK    kelas_id berupa teks "10" tetap dikenali
+OK    users_access: sah lolos
+OK    users_access: sekolah_id lain ditolak
+OK    users_access: email milik sekolah lain ditolak
+OK    direktur_area: tanpa pembatasan lolos (perilaku sekarang)
+OK    direktur_area: sekolah di luar daftar ditolak
+OK    direktur_area: sekolah di dalam daftar lolos
+OK    peran lain tidak terpengaruh pembatasan direktur
+OK    kolom id ditolak (tidak boleh menimpa baris sekolah lain)
+OK    baris bukan objek ditolak
+OK    pesan menyebut tabel, jumlah, dan satu contoh — Ditolak: 2 baris untuk tabel "siswa" melanggar batas sekolah pemilik kunci sinkronisasi (contoh: nis tidak berawalan "SDYFK-" -- PGYFK-2). Tidak ada data yang ditulis.
+
+--- A. putusanSapu (pengaman penghapusan nilai_materi) ---
+OK    paksa selalu boleh
+OK    jumlah_baru 0 tanpa paksa ditolak, walau baris yang ada sedikit
+OK    jumlah_baru 0 dan tak ada baris pun ditolak tanpa paksa
+OK    ada 100, baru 49 (<50%) ditolak
+OK    ada 100, baru 50 (tepat separuh) boleh
+OK    ada 20, baru 9 ditolak; ada 20, baru 10 boleh
+OK    ada 19 (di bawah batas pengaman), baru 1 boleh
+OK    alasan penolakan menyebut menu paksa
+
+--- A. kunci ---
+OK    SYNC_SECRETS dibaca; kode jadi huruf besar; yang kosong/bukan teks dibuang — ["SDYFK","PGYFK"]
+OK    kunci a -> SDYFK
+OK    kunci b -> PGYFK
+OK    kunci salah -> null
+OK    kunci kosong -> null
+OK    JSON rusak -> daftar kosong (gagal tertutup)
+OK    bukan objek -> daftar kosong
+OK    SYNC_KODE_DIREKTUR dipecah per koma
+OK    SYNC_KODE_DIREKTUR kosong -> daftar kosong
+
+--- B. rute /api/sync (basis data palsu) ---
+(node:14826) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/user/LHM/lib/sinkron-terikat.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/user/LHM/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14826) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/user/LHM/app/api/sync/route.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/user/LHM/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK    kunci salah -> 401, tidak menulis
+OK    tanpa kunci -> 401
+OK    kunci sekolah + baris sah -> 200 dan menulis — status 200
+OK    satu baris melanggar -> 403 dan TIDAK menulis apa pun — Ditolak: 1 baris untuk tabel "siswa" melanggar batas sekolah pemilik kunci sinkronisasi (contoh: nis tidak berawalan "SDYFK-" -- PGYFK-9). Tidak ada data yang ditulis.
+OK    pesan 403 menyebut tabel dan contoh
+OK    kunci sekolah LAIN tidak boleh menulis siswa SDYFK -> 403
+OK    penempatan ke kelas sendiri -> 200 — status 200
+OK    penempatan ke kelas sekolah lain -> 403
+OK    nilai ke kelas sekolah lain -> 403
+OK    nilai_materi ke kelas sendiri -> 200 dan menulis — status 200
+OK    nilai_materi ke kelas sekolah lain -> 403, tidak menulis — Ditolak: 1 baris untuk tabel "nilai_materi" melanggar batas sekolah pemilik kunci sinkronisasi (contoh: kelas_id bukan kelas sekolah pemilik kunci -- 20). Tidak ada data yang ditulis.
+OK    nilai_materi dengan NIS sekolah lain -> 403, tidak menulis
+OK    satu baris nilai_materi melanggar -> seluruh paket ditolak
+OK    kunci sekolah LAIN tidak boleh menulis nilai_materi SDYFK -> 403
+OK    sekolah berkode lain -> 403
+OK    sekolah berkode sendiri -> 200
+OK    email milik sekolah lain -> 403 (tidak bisa merebut akun) — Ditolak: 1 baris untuk tabel "users_access" melanggar batas sekolah pemilik kunci sinkronisasi (contoh: email sudah terdaftar di sekolah lain -- guru.pati@contoh.id). Tidak ada data yang ditulis.
+OK    email yang sekolah_id-nya masih kosong -> 200 — status 200
+OK    users_access dengan sekolah_id lain -> 403
+OK    direktur_area dengan SYNC_KODE_DIREKTUR kosong -> 200 (perilaku sekarang)
+OK    direktur_area dari sekolah di luar SYNC_KODE_DIREKTUR -> 403
+OK    tabel di luar daftar putih -> 400
+OK    kunci lama masih jalan selama SYNC_SHARED_SECRET ada (tanpa pemeriksaan baris)
+OK    SYNC_SHARED_SECRET dihapus -> kunci lama mati (401)
+OK    SYNC_SHARED_SECRET dihapus -> kunci sekolah tetap jalan
+OK    kunci kosong tidak pernah cocok dengan variabel kosong
+OK    SYNC_SECRETS rusak -> kunci sekolah ditolak (401), bukan dilonggarkan
+
+--- B. aksi sapu_materi ---
+OK    sapu sah: 200, membuang hanya baris basi kelas itu — {"dihapus":10,"ada":40}
+OK    sapu sah: tersisa 30 baris kelas 10, kelas lain utuh
+OK    sapu untuk kelas sekolah LAIN -> 403, tidak menghapus — Ditolak: kelas_id 20 bukan kelas sekolah pemilik kunci sinkronisasi. Tidak ada yang dihapus.
+OK    sapu untuk kelas yang tidak ada -> 403
+OK    kunci sekolah lain menyapu kelas SDYFK -> 403
+OK    jumlah_baru 0 tanpa paksa -> 409, tidak menghapus
+OK    baru 10 dari 40 yang ada (<50%) -> 409, tidak menghapus — Sapu ditolak: baris baru (10) kurang dari separuh baris yang
+OK    baru 20 dari 40 (tepat separuh) -> boleh
+OK    paksa:true melewati pengaman
+OK    paksa bukan boolean true ("true") tidak dianggap paksa
+OK    sebelum di masa depan -> 400 (akan menghapus baris baru)
+OK    sebelum bukan waktu -> 400
+OK    kelas_id bukan angka -> 400
+OK    jumlah_baru negatif -> 400
+OK    jumlah_baru berupa teks -> 400
+OK    kunci salah -> 401 sebelum apa pun
+OK    mode lama: sapu lintas sekolah tidak dibatasi (perilaku lama)
+OK    mode lama: jumlah_baru 0 tetap ditolak
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-sinkron.mjs
+OK    sinkron berhasil: tidak melempar
+OK    sinkron berhasil: dialog muncul
+OK    dialog memuat identitas sekolah
+OK    dialog memuat alamat input LHM
+OK    dialog memuat jumlah siswa
+OK    separuh gagal: melempar
+OK    pesan lemparan memuat sebabnya
+OK    pesan lemparan memuat bagian yang tetap berhasil
+OK    separuh gagal: dialog tetap muncul lebih dulu
+OK    dua-duanya gagal: melempar
+OK    dua-duanya gagal: kedua sebab tercatat
+OK    NIS kembar antar kelas terdeteksi
+OK    kedua kelasnya disebut
+OK    kedua namanya disebut
+OK    NIS yang sehat tidak ikut dilaporkan
+OK    NIS kembar dalam satu kelas ikut terdeteksi
+OK    baris tanpa NIS tidak dianggap kembar
+OK    baris tanpa NIS tetap dilaporkan sebagai NIS kosong
+OK    sinkronkanSemua tidak memanggil jalur materi sama sekali
+OK    teks sinkronkanSemua tidak menyebut materi
+OK    AKTIFKAN_MATERI bawaan false dan FILE_KELAS bawaan kosong (tidak dikomit isian nyata)
+OK    jalur materi yang gagal melempar sendiri, terpisah dari sinkron nilai
+OK    menu lama tetap ada (Sinkronkan Sekarang -> sinkronkanSemua)
+OK    menu materi ada dan berfungsi sendiri
+
+Semua lolos.
+
+--- contoh isi dialog ---
+Sinkronisasi selesai
+SEKOLAH: SD Yaumi Fatimah Kudus  (kode SDYFK)
+Input LHM: https://laporan-akademik.vercel.app/
+Pastikan ketiganya benar sebelum melanjutkan. Kalau berkas ini
+salinan dari sekolah lain, ubah dulu KODE_SEKOLAH, NAMA_SEKOLAH,
+dan LINK_LHM di bagian konfigurasi paling atas skrip.
+
+[OK]   Nilai: 7 kelas, 152 siswa, 1064 baris nilai.
+[OK]   Hak akses: 9 pengguna.
+
+Selesai dalam 0 detik.
+[exit=0]
+
+$ node scripts/uji-jenjang.mjs
+ ⚠ For production Image Optimization with Next.js, the optional 'sharp' package is strongly recommended. Run 'npm i sharp', and Next.js will use it automatically for Image Optimization.
+Read more: https://nextjs.org/docs/messages/sharp-missing-in-production
+
+--- wali kelas, jenjang SD ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    Tahfidz dan Tahsin tampil
+OK    IPA tampil (jenjang SD tidak boleh ikut kehilangan IPA)
+OK    SD: Tahsin memakai peta SD
+OK    SD: kolom poin PG TIDAK ikut tampil
+
+--- wali kelas, jenjang PG ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    Tahfidz dan Tahsin tampil
+OK    IPA TIDAK tampil sama sekali — bersih
+OK    PG: B. Indonesia tampil sebagai tahapan ("tulisan nama...")
+OK    PG: Matematika tampil sebagai tahapan ("konsep bilangan ...")
+OK    PG: Tahsin memakai peta PG (huruf hijaiyah)
+OK    PG: peta Tahsin SD TIDAK dipakai
+OK    PG: tidak ada "target 90" / sebaran nilai 0-100
+
+--- kepala sekolah, jenjang SD ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    Tahfidz dan Tahsin tampil
+OK    IPA tampil (jenjang SD tidak boleh ikut kehilangan IPA)
+OK    SD: Tahsin memakai peta SD
+OK    SD: kolom poin PG TIDAK ikut tampil
+
+--- kepala sekolah, jenjang PG ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    Tahfidz dan Tahsin tampil
+OK    IPA TIDAK tampil sama sekali — bersih
+OK    PG: B. Indonesia tampil sebagai tahapan ("tulisan nama...")
+OK    PG: Matematika tampil sebagai tahapan ("konsep bilangan ...")
+OK    PG: Tahsin memakai peta PG (huruf hijaiyah)
+OK    PG: peta Tahsin SD TIDAK dipakai
+OK    PG: tidak ada "target 90" / sebaran nilai 0-100
+
+--- rapor orang tua, jenjang SD ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    IPA tampil
+OK    SD: Tahsin memakai peta SD
+OK    SD: kolom poin PG TIDAK ikut tampil
+
+--- rapor orang tua, jenjang PG ---
+OK    halaman termuat tanpa galat
+OK    Bahasa Indonesia tampil
+OK    Matematika tampil
+OK    IPA TIDAK tampil sama sekali — bersih
+OK    PG: B. Indonesia tampil sebagai tahapan ("tulisan nama...")
+OK    PG: Matematika tampil sebagai tahapan ("konsep bilangan ...")
+OK    PG: Tahsin memakai peta PG (huruf hijaiyah)
+OK    PG: peta Tahsin SD TIDAK dipakai
+OK    PG: tidak ada "target 90" / sebaran nilai 0-100
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-cakupan-jenjang.mjs
+--- aturan RLS di Postgres sungguhan ---
+OK    direktur area (cakupan kosong) melihat seluruh jenjang di areanya
+OK    biro SD hanya melihat SD, dan tidak menembus batas area
+OK    biro PG-TK melihat dua jenjang, tanpa satu pun SD
+OK    huruf kecil dan spasi tetap dikenali (" pg , tk ")
+OK    koma ganda tidak membocorkan sekolah tanpa jenjang ("SD,,TK")
+OK    kepala sekolah tidak terpengaruh kolom cakupan
+OK    wali kelas tetap satu sekolah
+
+--- kembarannya di JavaScript (lib/cakupan.js) ---
+OK    sama dengan SQL: direktur area (cakupan kosong) melihat seluruh jenjang di areanya
+OK    sama dengan SQL: biro SD hanya melihat SD, dan tidak menembus batas area
+OK    sama dengan SQL: biro PG-TK melihat dua jenjang, tanpa satu pun SD
+OK    sama dengan SQL: huruf kecil dan spasi tetap dikenali (" pg , tk ")
+OK    sama dengan SQL: koma ganda tidak membocorkan sekolah tanpa jenjang ("SD,,TK")
+
+--- bentuk isian lain ---
+OK    cakupan kosong ("") = seluruh jenjang
+OK    cakupan undefined = seluruh jenjang
+OK    jenjang kosong ditolak saat cakupan terisi
+OK    jenjang null ditolak saat cakupan terisi
+OK    jenjang null diterima saat cakupan kosong
+OK    jenjang berspasi tetap cocok
+OK    jenjang di luar cakupan ditolak
+
+--- pembacaan kolom di Apps Script (sync.js) ---
+OK    sel kosong -> null (seluruh jenjang)
+OK    "SD" -> "SD"
+OK    " pg , tk " -> "PG,TK"
+OK    koma ganda diabaikan: "SD,,TK" -> "SD,TK"
+OK    kembar dibuang: "SD,SD" -> "SD"
+OK    jenjang tidak dikenal ditolak, bukan diteruskan
+OK    satu salah membatalkan seluruh isian (tidak dikirim separuh)
+OK    JENJANG_SEKOLAH sekolah ini dikenali
+OK    huruf kecil dirapikan: "pg" -> "PG"
+OK    berspasi dirapikan: " tk " -> "TK"
+OK    jenjang salah ketik ditolak: "SDIT" -> ""
+OK    jenjang kosong ditolak
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-ketahanan-data.mjs
+
+--- A. ambilSemua ---
+OK    2.500 baris terbaca seluruhnya — 2500 baris
+OK    tanpa baris ganda dan tanpa yang terlewat
+OK    tiga halaman (0-999, 1000-1999, 2000-2999) — [[0,999],[1000,1999],[2000,2999]]
+OK    query dibangun BARU tiap halaman — 3 kali
+OK    tepat 1.000 baris: halaman kosong menutup perulangan
+OK    tabel kosong -> larik kosong
+OK    999 baris -> satu halaman saja
+OK    galat di halaman ke-2 dilempar, bukan ditelan
+OK    ukuran halaman bisa diatur (25 baris @10 = 3 halaman)
+
+--- B. cap waktu sinkronisasi ---
+OK    format WIB: 07.05 UTC -> 14.05 — 10 November 2026 14.05
+OK    lewat tengah malam WIB ikut ganti hari dan tahun
+OK    format dengan pecahan detik dan offset
+OK    kosong/rusak -> null
+OK    mengambil yang TERBARU dari beberapa larik
+OK    dibandingkan menurut waktu, bukan teks
+OK    tanpa satu pun waktu -> null
+
+--- C. sync.js ---
+OK    105 dikirim kosong (null)
+OK    -3 dikirim kosong (null)
+OK    100 (batas atas) tetap masuk
+OK    0 (batas bawah) tetap masuk dan BUKAN dianggap kosong
+OK    nilai pecahan sah tetap masuk
+OK    nilai lain di baris yang sama tidak ikut terbuang
+OK    dua nilai di luar rentang tercatat — 2
+OK    catatan memuat kelas, bulan, nama, mapel, nilai — {"kelas":"2A","tahun_ajaran":"2026-2027","bulan":"Oktober","nama":"Ani Lestari","mapel":"B. Indonesia","nilai":105}
+OK    Cek Kesehatan melaporkan nilai di luar 0–100
+OK    nilai yang sah TIDAK dilaporkan
+OK    siswa pindah kelas (satu nama, dua kelas) dilaporkan dengan kalimat pindah kelas — NIS N4 (Dina Mawar) tercatat di lebih dari satu kelas pada tahun ajaran 2026-2027: 2B dan 2A. Kalau siswa ini pindah kelas, hapus barisnya dari file kelas yang lama. Selama dibiarkan, ia terhitung di kedua kelas dan rapor orang tuanya harus memilih salah satu. Sisa yang sudah terlanjur ada di database dibersihkan lewat perawatan/penempatan-ganda.sql.
+OK    NIS sama untuk DUA ANAK berbeda tetap memakai peringatan "melebur" — NIS N5 dipakai lebih dari satu kali di kelas 2A dan 2B, atas nama: Eka Putra / Fajar Nugroho. Kedua anak akan MELEBUR menjadi satu siswa dan nilainya bercampur. Perbaiki salah satu NIS-nya di Master Rekap.
+OK    siswa pindah kelas TIDAK dituduh "melebur"
+OK    ringkasan sinkron menyebut "2 nilai di luar 0–100 dilewati"
+OK    log memuat rincian nilai yang dilewati
+OK    data bersih: ringkasan tidak menyebut nilai di luar rentang
+
+--- C. sync-pg.js ---
+OK    105 dikirim kosong (null)
+OK    -3 dikirim kosong (null)
+OK    100 (batas atas) tetap masuk
+OK    0 (batas bawah) tetap masuk dan BUKAN dianggap kosong
+OK    nilai pecahan sah tetap masuk
+OK    nilai lain di baris yang sama tidak ikut terbuang
+OK    dua nilai di luar rentang tercatat — 2
+OK    catatan memuat kelas, bulan, nama, mapel, nilai — {"kelas":"2A","tahun_ajaran":"2026-2027","bulan":"Oktober","nama":"Ani Lestari","mapel":"B. Indonesia","nilai":105}
+OK    Cek Kesehatan melaporkan nilai di luar 0–100
+OK    nilai yang sah TIDAK dilaporkan
+OK    siswa pindah kelas (satu nama, dua kelas) dilaporkan dengan kalimat pindah kelas — NIS N4 (Dina Mawar) tercatat di lebih dari satu kelas pada tahun ajaran 2026-2027: 2B dan 2A. Kalau siswa ini pindah kelas, hapus barisnya dari file kelas yang lama. Selama dibiarkan, ia terhitung di kedua kelas dan rapor orang tuanya harus memilih salah satu. Sisa yang sudah terlanjur ada di database dibersihkan lewat perawatan/penempatan-ganda.sql.
+OK    NIS sama untuk DUA ANAK berbeda tetap memakai peringatan "melebur" — NIS N5 dipakai lebih dari satu kali di kelas 2A dan 2B, atas nama: Eka Putra / Fajar Nugroho. Kedua anak akan MELEBUR menjadi satu siswa dan nilainya bercampur. Perbaiki salah satu NIS-nya di Master Rekap.
+OK    siswa pindah kelas TIDAK dituduh "melebur"
+OK    ringkasan sinkron menyebut "2 nilai di luar 0–100 dilewati"
+OK    log memuat rincian nilai yang dilewati
+OK    data bersih: ringkasan tidak menyebut nilai di luar rentang
+OK    kosongkanNilaiDiLuarRentang() sama persis di sync.js dan sync-pg.js
+OK    kalimatNilaiDiLuarRentang() sama persis di sync.js dan sync-pg.js
+
+--- D. perawatan/penempatan-ganda.sql di Postgres sungguhan ---
+OK    berkas memuat LANGKAH 1 dan LANGKAH 2
+OK    LANGKAH 2 berakhir dengan ROLLBACK bawaan
+OK    LANGKAH 1: hanya siswa ber-penempatan ganda yang muncul (S1,S2,S3,S4,S7 = 10 baris) — 10 baris
+OK    LANGKAH 1: S1 5A (kosong, ada nilai di 5B) AKAN DIHAPUS
+OK    LANGKAH 1: S1 5B dipertahankan
+OK    LANGKAH 1: S2 5B AKAN DIHAPUS
+OK    LANGKAH 1: S3 (kosong di kedua) tidak disentuh
+OK    LANGKAH 1: S4 (terisi di kedua) dipertahankan
+OK    LANGKAH 1: S7 (capaian PG) 5A AKAN DIHAPUS
+OK    LANGKAH 1: S6 (tahun ajaran berbeda) tidak muncul
+OK    LANGKAH 1: kolom bulan_terisi benar (S1 5A=0, S1 5B=2)
+OK    LANGKAH 1 hanya membaca (jumlah baris tetap)
+OK    LANGKAH 2 melaporkan 3 penempatan akan dihapus — 3 / 6|3 / 2
+OK    LANGKAH 2 melaporkan 6 baris nilai & 3 penempatan dihapus — 6|3
+OK    LANGKAH 2 melaporkan sisa ganda: S1,S2,S7 sudah bersih; S3 dan S4 tersisa (2) — 2
+OK    ROLLBACK bawaan: TIDAK ada yang berubah — penempatan 13/13, nilai 17/17
+OK    petunjuk "ROLLBACK -> COMMIT" bisa diterapkan
+OK    COMMIT: 3 penempatan terhapus — 10
+OK    COMMIT: 6 baris nilai terhapus — 11
+OK    COMMIT: yang tersisa tepat yang seharusnya — S1@2,S2@1,S3@1,S3@2,S4@1,S4@2,S5@1,S6@1,S6@3,S7@2
+OK    COMMIT: nilai terisi S1 di 5B utuh
+OK    COMMIT: siswa tidak ada yang terhapus
+OK    COMMIT: nilai S3 yang kosong di kedua kelas tidak disentuh
+OK    dijalankan ulang: tidak ada lagi yang dihapus — 0 / 0|0
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-tahun-ajaran.mjs
+
+=== Tahun ajaran yang sedang berjalan, tiap bulan ===
+OK    Januari 2026                                   2025-2026  
+OK    Februari 2026                                  2025-2026  
+OK    Maret 2026                                     2025-2026  
+OK    April 2026                                     2025-2026  
+OK    Mei 2026                                       2025-2026  
+OK    Juni 2026                                      2025-2026  
+OK    Juli 2026                                      2026-2027  
+OK    Agustus 2026                                   2026-2027  
+OK    September 2026                                 2026-2027  
+OK    Oktober 2026                                   2026-2027  
+OK    November 2026                                  2026-2027  
+OK    Desember 2026                                  2026-2027  
+OK    Januari 2027                                   2026-2027  
+OK    Februari 2027                                  2026-2027  
+OK    Maret 2027                                     2026-2027  
+OK    April 2027                                     2026-2027  
+OK    Mei 2027                                       2026-2027  
+OK    Juni 2027                                      2026-2027  
+OK    Juli 2027                                      2027-2028  
+OK    Agustus 2027                                   2027-2028  
+OK    September 2027                                 2027-2028  
+OK    Oktober 2027                                   2027-2028  
+OK    November 2027                                  2027-2028  
+OK    Desember 2027                                  2027-2028  
+OK    Januari 2028                                   2027-2028  
+OK    Februari 2028                                  2027-2028  
+OK    Maret 2028                                     2027-2028  
+OK    April 2028                                     2027-2028  
+OK    Mei 2028                                       2027-2028  
+OK    Juni 2028                                      2027-2028  
+OK    Juli 2028                                      2028-2029  
+OK    Agustus 2028                                   2028-2029  
+OK    September 2028                                 2028-2029  
+OK    Oktober 2028                                   2028-2029  
+OK    November 2028                                  2028-2029  
+OK    Desember 2028                                  2028-2029  
+
+=== Detik-detik peralihan ===
+OK    31 Des 2026 23.59.59                           2026-2027  
+OK    1 Jan 2027 00.00.00                            2026-2027  
+OK    30 Jun 2027 23.59.59                           2026-2027  
+OK    1 Jul 2027 00.00.00                            2027-2028  
+OK    29 Feb 2028 (kabisat)                          2027-2028  
+
+=== Bulan bawaan dasbor ===
+OK    2 Agu 2026, data Juli+Agustus                  Juli       
+OK    3 Sep 2026, data s.d. September                Agustus    
+OK    15 Jul 2026, awal tahun ajaran                 Juli       
+OK    5 Jan 2027, data s.d. Januari                  Desember   
+OK    5 Jan 2027, tahun ajaran 2026-2027 dikenali berjalan 2026-2027  
+OK    10 Jun 2027, bulan terakhir tahun ajaran       Mei        
+OK    2 Agu 2026, melihat tahun ajaran LAMPAU        Juni       
+OK    10 Des 2026, sinkron terakhir September        September  
+OK    belum ada data sama sekali                                
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-alamat-resmi.mjs
+OK    tautan rapor lama di alamat proyek dialihkan, path & token utuh
+OK    alamat deployment juga dialihkan
+OK    beranda dialihkan
+OK    webhook WA tidak dialihkan
+OK    sinkronisasi Apps Script tidak dialihkan
+OK    domain sekolah tanpa www tidak disentuh (diurus Vercel Domains)
+OK    domain sekolah dengan www tidak disentuh
+OK    deployment pratinjau tidak dialihkan
+OK    lokal (tanpa VERCEL_ENV) tidak dialihkan
+OK    situs resmi kosong: tidak dialihkan
+OK    situs resmi sendiri *.vercel.app: tidak mengalihkan ke dirinya
+OK    env bergaris miring di akhir tetap benar
+
+Semua lolos.
+
+[exit=0]
+
+$ node scripts/uji-direktur-area.mjs
+
+--- kepala sekolah (satu sekolah) ---
+OK    halaman termuat tanpa galat
+OK    judul tetap "Dasbor Sekolah"
+OK    TIDAK ada pemilih sekolah — 1 dropdown di kepala halaman
+OK    tidak menyebut Biro Akademik
+OK    hanya kelas sekolah sendiri di rekap — 2 baris
+
+--- biro akademik (direktur_area) ---
+OK    halaman termuat tanpa galat
+OK    dikenali sebagai Biro Akademik dan menyebut areanya
+OK    menyebut jumlah sekolah yang dibawahi
+OK    ada pemilih sekolah
+OK    judul menyebut sekolah yang sedang dilihat
+OK    rekap hanya memuat kelas sekolah itu — 2 baris
+OK    jenjang PG: IPA tidak tampil
+OK    berganti sekolah mengganti judulnya
+OK    rekap ikut berganti, kelas sekolah lama tidak tertinggal — 1 baris
+OK    jenjang SD: IPA tampil kembali pada sesi yang sama
+OK    halaman tetap sehat sesudah berpindah
+
+--- tautan orang tua ---
+OK    halaman tautan termuat tanpa galat
+OK    kolom Sekolah muncul saat lebih dari satu sekolah
+OK    tanpa penyaringan, seluruh siswa tampil — 24 baris
+OK    disaring per sekolah, siswa sekolah lain tidak ikut — 8 baris
+OK    nama sekolah lain hilang dari tabel
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-pengingat-wali-kelas.mjs
+OK    28 Sep 2026 -> September 2026-2027
+OK    28 Jan 2027 -> Januari 2026-2027 (belum ganti tahun ajaran)
+OK    28 Jun 2026 -> Juni 2025-2026
+OK    28 Jul 2026 -> Juli 2026-2027
+OK    bulan yang diperiksa = bulan berjalan
+OK    kelas 1: MTK kurang satu siswa (Brian)
+OK    kelas 1: IPA kosong untuk seluruh siswa
+OK    kelas 1: B. Indonesia tidak dilaporkan
+OK    kelas 1: DUA wali kelas jadi penerima
+OK    nomor 0812-3456-7890 -> 6281234567890
+OK    nomor yang kehilangan 0 di Sheets -> 6281398765432
+OK    kelas 2: nilai 0 dihitung terisi, kelas lengkap
+OK    satu sel berisi dua nomor -> dua nomor
+OK    kelas 3: tanpa penerima, tercatat tanpa nomor
+OK    bulan lain & tahun ajaran lain tidak ikut
+OK    sel #REF! dihitung kosong
+OK    kepala sekolah bukan penerima
+OK    jenjang PG: IPA tidak diperiksa
+OK    tanpa kolom "No WA": dicatat untuk diperiksa
+OK    tanpa kolom "No WA": tidak ada penerima
+OK    kolom "No WA" dicari lewat judul, bukan posisi F
+OK    pratinjau: tidak ada kiriman
+OK    pratinjau: memuat contoh pesan
+OK    pratinjau: kelas tanpa penerima disebut
+OK    terkirim ke kedua wali kelas 1 dan wali kelas 5
+OK    kelas 2 yang lengkap tidak dikirimi
+OK    token Fonnte dipakai
+OK    pesan menyebut kelas dan bulan
+OK    pesan menyebut siswa yang kurang
+OK    pesan membedakan "kosong semua"
+OK    pesan menyertakan alamat input LHM
+OK    kelas tanpa penerima -> melempar (supaya pemicu mengirim surel)
+OK    semua beres -> tidak melempar
+OK    Fonnte menolak (HTTP 200, status false) -> melempar dengan alasannya
+OK    kiriman lain tetap jalan walau satu ditolak
+OK    tanpa FONNTE_TOKEN -> melempar
+OK    tanpa FONNTE_TOKEN -> tidak ada kiriman
+OK    PG: kolom "Capaian MTK" diperiksa (Naura belum)
+OK    PG: tidak ada catatan kolom hilang (Rata B. Indo/MTK/IPA tidak dicari)
+OK    PG: wali kelas "PG Kecil" cocok dengan kelas "PG KECIL"
+OK    PG: kelas lengkap tidak dikirimi
+OK    SD: kolom PG tidak dicari
+
+Semua lolos.
+
+--- contoh pesan ---
+Assalamu’alaikum Bapak/Ibu Suaidah 🙏
+
+Pengingat nilai *Kelas 1* bulan *Desember* (T.A. 2026-2027). Per hari ini yang belum terisi:
+
+• *Matematika*: 1 dari 2 siswa belum — Brian
+• *IPA*: belum ada nilai sama sekali
+
+Mohon dilengkapi sebelum akhir bulan supaya rapor yang dibaca orang tua ikut lengkap. Kalau bulan ini memang tidak ada penilaian untuk salah satunya, bagian itu boleh diabaikan.
+
+Input/Edit LHM: https://laporan-akademik.vercel.app/
+
+—
+SD Yaumi Fatimah Kudus
+_Pesan otomatis, tidak perlu dibalas._
+[exit=0]
+
+$ node scripts/uji-layanan-wa.mjs
+--- pembakuan nomor (lib/nomor-wa.js) ---
+OK    bentuk lokal: 081234567890
+OK    bertanda hubung: 0812-3456-7890
+OK    bertanda plus: +62 812 3456 7890
+OK    sudah 62: 6281234567890
+OK    nol di depan hilang (sel terbaca angka): 81234567890
+OK    nomor dalam kalimat: "WA ibu 0812 3456 7890"
+OK    dua nomor dipisah garis miring
+OK    dua nomor dipisah kata "dan"
+OK    nomor kembar tidak digandakan
+OK    dua nomor dipisah ganti baris
+OK    dua nomor dipisah titik koma
+OK    sel kosong ditolak
+OK    tanda hubung saja ditolak
+OK    nomor tetap (0274) ditolak
+OK    terlalu pendek ditolak
+OK    deretan angka terlalu panjang ditolak
+OK    nomor luar negeri hanya lewat tanda plus
+OK    bentuk tampil dikembalikan ke lokal
+OK    semua ragam tulisan bertemu di satu bentuk dengan kiriman Fonnte
+
+--- kata kunci pemicu (lib/wa-kata-kunci.js) ---
+OK    kata kunci utama dikenali
+OK    huruf besar diabaikan
+OK    menempel di dalam kalimat
+OK    berakhiran -nya tetap kena
+OK    alias yang tidak diumumkan tetap dilayani
+OK    percakapan biasa tidak memicu apa pun
+OK    pesan kosong tidak memicu
+
+--- isi balasan (lib/wa-balasan.js) ---
+OK    nomor tak dikenal: hasil "tidak_dikenal"
+OK    nomor tak dikenal: diarahkan ke wali kelas
+OK    nomor tak dikenal: TIDAK meminta format "Nama-Kelas"
+OK    nomor tak dikenal: tidak berpura-pura mengenal seorang anak
+OK    tautan belum terbit: hasil "belum_terbit"
+OK    tautan belum terbit: anak tetap disebut ditemukan
+OK    tautan belum terbit: tidak menyalahkan nomor orang tua
+OK    satu anak: hasil "terkirim"
+OK    satu anak: tautannya utuh di dalam pesan
+OK    satu anak: nama dan kelas ikut disebut
+OK    satu anak: nama sekolah muncul di kaki pesan
+OK    satu anak: diingatkan agar tautan tidak diteruskan
+OK    dua anak: kedua tautan dikirim sekaligus
+OK    dua anak: kedua nama disebut
+OK    campuran: tautan yang sudah ada tetap dikirim
+OK    campuran: anak yang belum punya tautan tetap disebut
+OK    kelas yang belum diketahui tidak menghasilkan "Kelas null"
+
+--- kolom "No WA" di Apps Script (sync.js) ---
+OK    No WA terbaca dari baris bulan pertama
+OK    No WA yang baru terisi di bulan berikutnya tetap terjaring
+OK    siswa tanpa No WA tidak dikarang-karang
+OK    Alt+Enter di dalam sel tetap terbaca sebagai dua nomor
+OK    baris siswa membawa field no_wa ke /api/sync
+OK    nomor dikirim apa adanya (pembakuannya urusan /api/sync)
+OK    siswa tanpa nomor dikirim sebagai null, bukan string kosong
+
+--- nomor yang dipakai lebih dari satu siswa ---
+OK    dilaporkan sebagai satu temuan
+OK    menghitung dua nomor yang berbagi
+OK    menyebut kakak-adik bernomor sama persis
+OK    dua bentuk penulisan nomor yang sama tetap dikenali sepasang
+OK    nomor milik satu siswa saja tidak dilaporkan
+OK    nomor kembar di dalam satu sel bukan dua siswa
+OK    temuannya menjelaskan bahwa kakak-adik memang wajar
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+$ node scripts/uji-layanan-wa-server.mjs
+--- kunci webhook ---
+OK    tanpa kunci ditolak 401
+OK    tanpa kunci: tidak ada WhatsApp yang dikirim
+OK    kunci salah ditolak 401
+OK    kunci salah: tidak ada WhatsApp yang dikirim
+
+--- penanda hidup GET ---
+OK    tanpa kunci: menyebut layanan aktif
+OK    tanpa kunci: tidak membocorkan apa pun soal kunci
+OK    kunci benar: dinyatakan COCOK
+OK    kunci salah: dinyatakan TIDAK COCOK
+OK    kunci berspasi di ujung tetap dianggap cocok
+
+--- pesan tanpa kata kunci ---
+OK    dijawab 200 tanpa membalas apa pun
+OK    tidak meninggalkan catatan di wa_pesan
+OK    nomor yang sama langsung dilayani begitu kata kuncinya ada
+
+--- orang tua yang dikenali ---
+OK    dijawab 200
+OK    hasil dicatat sebagai terkirim
+OK    kedua anak ditemukan
+OK    satu balasan dikirim
+OK    balasan dikirim ke nomor pengirim
+OK    memakai token Fonnte dari env
+OK    memuat tautan kedua anak
+OK    tautan berupa alamat lengkap, bukan potongan
+OK    menyebut kelas terakhir, bukan kelas lama
+OK    nama sekolah diambil dari perangkat penerima
+OK    pesan dicatat ke wa_pesan
+OK    isi pesan orang tua tidak ikut disimpan
+
+--- badan permintaan berbentuk JSON ---
+OK    bentuk JSON bersarang ikut terbaca
+OK    nomor bentuk lokal dari Fonnte tetap cocok
+
+--- nomor yang tidak dikenali ---
+OK    hasil "tidak_dikenal"
+OK    tetap dibalas, bukan didiamkan
+OK    balasan tidak memuat satu pun tautan rapor
+
+--- nomor tak dikenal didiamkan setelah dua balasan ---
+OK    dua pesan pertama dijawab
+OK    pesan ketiga tidak dibalas
+OK    yang didiamkan tetap tercatat
+OK    pesan keempat juga tidak dibalas
+OK    catatan memisahkan yang dijawab dari yang didiamkan
+OK    orang tua terdaftar tidak ikut terkena batas
+
+--- data masuk sesudah nomor terlanjur didiamkan ---
+OK    nomornya memang sudah didiamkan
+OK    langsung dibalas begitu datanya masuk, tanpa menunggu 24 jam
+OK    balasannya berisi tautan anaknya
+OK    dikirim ke nomor yang tadi didiamkan
+
+--- tautan belum diterbitkan ---
+OK    hasil "belum_terbit"
+OK    nama anak tetap disebut
+OK    tidak ada tautan yang dikarang
+
+--- pemilahan antar sekolah ---
+OK    nomor sekolah lain tidak dikenali di perangkat ini
+OK    tidak membocorkan tautan sekolah lain
+OK    nomor yang sama dikenali di perangkat sekolahnya sendiri
+OK    kaki pesan memakai nama sekolah yang benar
+
+--- pesan grup ---
+OK    pesan grup dijawab 200 tanpa dibalas
+OK    pesan grup tidak menyisakan catatan
+
+--- balasan tidak bisa dialihkan ---
+OK    tautan tetap mendarat di nomor pengirim, bukan nomor sisipan
+
+--- pembatas laju ---
+OK    delapan pesan pertama dijawab
+OK    pesan kesembilan tidak dibalas
+OK    pembatasan dicatat sebagai "dibatasi"
+OK    nomor lain tetap dilayani
+
+Seluruh pemeriksaan lolos.
+
+[exit=0]
+
+SELESAI
+
+================================================================
+R-F3-1 (13.10): npm run build + uji-tampilan-dasbor setelah perubahan
+================================================================
+$ npm run build
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+build-exit=0
+$ node scripts/uji-tampilan-dasbor.mjs  (G3b dan pemisah baru)
+OK    G1 alasan: "MTK 78 (target 90)" ditambah " — materi: Pecahan, Desimal"; Tahfidz tidak berubah — ["MTK 78 (target 90) — materi: Pecahan, Desimal","Tahfidz 3 (target 5)"]
+OK    G1 alasan: pemisah antaralasan tetap " · " (hanya sambungan materi memakai " — ") — MTK 78 (target 90) — materi: Pecahan, Desimal · Tahfidz 3 (target 5)
+OK    G kepala sekolah (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) — materi: Pecahan, Desimal | Citra | MTK 86 (target 90) �
+OK    G wali kelas (390px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanjut
+OK    G kepala sekolah (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Bilal | MTK 78 (target 90) — materi: Pecahan, Desimal | Citra | MTK 86 (target 90) 
+OK    G wali kelas (1280px): Perlu Pendampingan Bilal: alasan MTK ditambah "— materi: Pecahan, Desimal" — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Juli, beserta aspek yang perlu ditindaklanju
+  G3b. jawaban terlambat tidak pernah tampil di bawah judul siswa/bulan lain
+OK    G3b kepala sekolah: prasyarat, kartu Bilal tampil sebelum pindah
+OK    G3b kepala sekolah: permintaan Danish benar-benar tertahan (uji tidak kosong) — 1
+OK    G3b kepala sekolah: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish
+OK    G3b kepala sekolah: sesudah jawaban Danish datang, kartu Danish tampil (tanpa sisa Bilal)
+OK    G3b kepala sekolah: jawaban Danish yang terlambat tidak menimpa kartu Bilal — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecah
+OK    G3b kepala sekolah: prasyarat, alasan materi Juli tampil
+OK    G3b kepala sekolah: selama materi Agustus ditahan, alasan tanpa nama/jumlah materi bulan Juli — Perlu Pendampingan | Ghina | MTK 72 (target 90) | 1 siswa memerlukan pendampingan. Daftar ini disusun menurut banyak
+OK    G3b kepala sekolah: sesudah materi Agustus datang, alasan Agustus tampil ("— materi: Pecahan") — Perlu Pendampingan | Ghina | MTK 72 (target 90) — materi: Pecahan | 1 siswa memerlukan pendampingan. Daftar ini
+OK    G3b wali kelas: prasyarat, kartu Bilal tampil sebelum pindah
+OK    G3b wali kelas: permintaan Danish benar-benar tertahan (uji tidak kosong) — 1
+OK    G3b wali kelas: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish
+OK    G3b wali kelas: sesudah jawaban Danish datang, kartu Danish tampil (tanpa sisa Bilal)
+OK    G3b wali kelas: jawaban Danish yang terlambat tidak menimpa kartu Bilal — Catatan Materi · Juli | B. Indonesia: seluruh materi (2 dari 2) sudah sangat baik. | Matematika: perlu pendampingan khusus pada Pecahan (
+OK    G3b wali kelas: prasyarat, alasan materi Juli tampil
+OK    G3b wali kelas: selama materi Agustus ditahan, alasan tanpa nama/jumlah materi bulan Juli — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Agustus, beserta aspek yang perlu ditindaklanjuti. | G
+OK    G3b wali kelas: sesudah materi Agustus datang, alasan Agustus tampil ("— materi: Pecahan") — Perlu Pendampingan | Siswa yang berada di bawah target pada bulan Agustus, beserta aspek yang perlu ditindaklanjuti. 
+Seluruh pemeriksaan lolos.
+exit=0
+RINGKAS: OK=306 GAGAL=0
+
+Mutasi R-F3-1
+MA useMuatMalas: return hasil.baris (tanpa banding kunci): GAGAL=2
+GAGAL G3b kepala sekolah: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish — Catatan Materi · Juli | B. Indonesia: se
+GAGAL G3b wali kelas: selama jawaban Danish ditahan, tidak ada kalimat/nama materi Bilal di bawah judul Danish — Catatan Materi · Juli | B. Indonesia: seluru
+MB useMuatMalas: tanpa pembuangan jawaban basi (!batal): GAGAL=2
+GAGAL G3b kepala sekolah: jawaban Danish yang terlambat tidak menimpa kartu Bilal
+GAGAL G3b wali kelas: jawaban Danish yang terlambat tidak menimpa kartu Bilal
