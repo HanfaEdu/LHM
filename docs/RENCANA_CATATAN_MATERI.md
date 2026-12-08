@@ -1056,3 +1056,108 @@ Perlu Pendampingan, dan hasil cetak rapor; fixture memuat siswa bersih,
 siswa dengan materi lemah, siswa dengan izin, dan siswa dengan lebih dari 3
 materi lemah (supaya `rincian` terpakai). Tangkapan tidak memuat data nyata.
 Manajer menjalankan Gerbang C sendiri sesudahnya.
+
+### 13.9 Gerbang C (Fase 3): hasil pemeriksaan manajer
+
+PR Fase 3: HanfaEdu/LHM#44. Pemeriksaan pertama pada commit `34db214`;
+satu mutasi lolos dan satu pemisah perlu diperbaiki, keduanya diselesaikan
+lewat R-F3-1 (bagian 13.10, commit `b60bbeb`; hasil verifikasi di 13.11).
+
+**Lulus**
+- `npm run build` hijau. Uji pelaksana dihitung ulang manajer: tampilan 289,
+  privasi 58, cetak dasbor 157, cetak rapor 20 (390) dan 20 (1280); regresi
+  `catatan-materi` 145, `sinkron-materi` 167, `sinkron-pg` 18,
+  `sinkron-terikat` 92, `sinkron` 24, `statistik` 34, `jenjang` 49,
+  `cakupan-jenjang` 31, `ketahanan-data` 74. Nol gagal.
+- Kode dibaca: `/api/rapor` menapis `kelas_id` dan `nis` di basis data dan
+  hanya mengambil kolom yang dibutuhkan modul; galat apa pun menjadi `[]`;
+  semua pemuat malas lewat `ambilSemua` + `.order('id')` dan gagal = `[]`;
+  hook dipanggil sebelum `return` dini; aturan cetak baru berada di dalam blok
+  `@media print` terakhir di kedua berkas CSS; modul `lib/catatan-materi.js`,
+  `sync.js`, `sync-pg.js`, `migrasi/`, `app/api/sync/route.js` tidak disentuh.
+- **Mutasi manajer (6):** menghapus penapis `kelas_id` di rapor (7 merah),
+  menganggap rata-rata `null` terisi (6 merah), alasan materi memakai baris
+  semua siswa (18 merah), bulan bawaan rapor = bulan pertama (3 merah),
+  Telusur memakai bahasa orang tua (38 merah): tertangkap. **Satu lolos:**
+  melepas penjaga jawaban terlambat di `useMuatMalas` (kembalikan
+  `hasil.baris` tanpa membandingkan `kunci`). Itu bukan mutan setara: selama
+  data siswa baru belum tiba, kartu menampilkan kalimat siswa sebelumnya di
+  bawah nama siswa baru. Kodenya sekarang benar; yang kurang adalah ujinya.
+- **Data nyata** (fungsi penyaring PR dijalankan pada seluruh siswa): Juwana
+  **839** kartu mapel-bulan untuk orang tua dan Pati **1.365**, persis sama
+  dengan rekonsiliasi Gerbang B; nol galat, nol teks rusak, kata "sangat
+  kurang" nol kali ke orang tua. Dua siswa Pati punya materi tetapi tanpa
+  rata-rata bulanan (Oktober Kelas 2 dan 3, rumus Master J100): kartunya
+  memang disembunyikan sampai sheet dibetulkan (bagian 8). Satu siswa Pati
+  tanpa kartu = siswa 5A tanpa NIS (sudah diketahui). Perlu Pendampingan:
+  Juwana 118 siswa dengan 202 alasan diperkaya, Pati 312 siswa dengan 419;
+  nol teks rusak; alasan siswa tanpa materi tidak berubah.
+- **Tangkapan layar** 390 dan 1280 (rapor, Telusur, Perlu Pendampingan, hasil
+  cetak) diperiksa: terbaca, tidak terpotong, tidak ada lembar kosong; lipatan
+  tidak tercetak, daftar `terlihat: true` tercetak.
+- **Data pribadi:** nol NIS nyata dan tidak ada nama nyata baru dalam PR (setiap
+  kecocokan nama pendek sudah ada di `main` sebelum PR).
+- **Penyimpangan pelaksana yang diterima:** berkas baru
+  `lib/tampil-catatan-materi.js` (fungsi murni, dapat diuji); pilihan bulan
+  rapor hanya bulan yang benar-benar menghasilkan kartu; lipatan guru juga tidak
+  tercetak; mapel tanpa nama hanya meninggalkan catatan guru; rapor cetak
+  fixture terberat menjadi 6 halaman (semua halaman berisi).
+
+### 13.10 Dua perubahan wajib (R-F3-1)
+
+1. **Uji penjaga jawaban terlambat.** Tambahkan pada `uji-tampilan-dasbor.mjs`
+   satu uji untuk Telusur (dan satu untuk Perlu Pendampingan bila mudah):
+   pindah dari siswa A ke siswa B (atau bulan lama ke bulan baru) dengan
+   jawaban B ditahan; selama itu halaman **tidak boleh** memuat kalimat atau
+   nama materi milik A di bawah judul B, dan sesudah jawaban B datang, kartu
+   B tampil. Uji harus merah bila `useMuatMalas` mengembalikan `hasil.baris`
+   tanpa membandingkan `kunci`; laporkan mutasinya.
+2. **Pemisah alasan di Perlu Pendampingan** (pertanyaan terbuka pelaksana).
+   Data nyata Pati: 96 siswa punya dua alasan atau lebih, dan baris menjadi
+   "B. Indo 84 (target 90) · 6 materi belum sangat baik · MTK 88 (target 90) ·
+   materi: ..." (sampai 297 huruf) karena " · " dipakai untuk dua hal.
+   Keputusan manajer: sambungan materi memakai **" — "** (spasi, tanda
+   pisah panjang, spasi), pemisah antaralasan tetap " · ":
+   "MTK 78 (target 90) — materi: Pecahan, Desimal" dan
+   "B. Indo 84 (target 90) — 6 materi belum sangat baik · MTK 88 (target 90) —
+   materi: Pecahan". Ubah di `alasanDenganMateri` beserta ujinya dan
+   tangkapan layar Perlu Pendampingan; jangan menyentuh hal lain.
+
+Setelah R-F3-1 lolos, manajer menyatakan Fase 3 selesai dan menggabungkan
+PR #44. Tangkapan layar yang dikomit di `docs/tangkapan-fase3/` boleh tetap
+(2,8 MB, dapat dibuat ulang lewat `scripts/buat-tangkapan-catatan-materi.mjs`).
+
+### 13.11 Status: Fase 3 SELESAI
+
+Dinyatakan selesai oleh manajer setelah R-F3-1 lolos QC. PR Fase 3:
+HanfaEdu/LHM#44, commit akhir `b60bbeb`, digabung ke `main` (commit gabungan
+`6fa2d89`).
+
+- **Uji, dihitung ulang manajer pada commit akhir:** tampilan dasbor 306
+  (sebelumnya 289; tambahan 17 untuk penjaga jawaban terlambat dan pemisah),
+  privasi rapor 58, cetak dasbor 157, cetak rapor 20 (390) dan 20 (1280);
+  regresi `catatan-materi` 145, `sinkron-materi` 167, `sinkron-pg` 18,
+  `sinkron-terikat` 92, `sinkron` 24, `statistik` 34, `jenjang` 49,
+  `cakupan-jenjang` 31, `ketahanan-data` 74. Build hijau. Nol gagal.
+- **Mutasi yang dulu lolos kini tertangkap:** `useMuatMalas` mengembalikan
+  `hasil.baris` tanpa membandingkan `kunci` membuat 2 pemeriksaan merah
+  (wali kelas dan kepala sekolah). Uji menahan jawaban di peramban, memastikan
+  penahanan benar terjadi, lalu memeriksa isi halaman selama dan sesudah
+  jawaban datang. Mutasi tambahan (pemisah kembali ke " · ") membuat 21
+  pemeriksaan merah.
+- **Data nyata, ulang:** Juwana 839 dan Pati 1.365 kartu mapel-bulan, sama
+  dengan rekonsiliasi; Perlu Pendampingan Juwana 202 dan Pati 419 alasan
+  diperkaya, seluruhnya berbentuk "... — materi: ..." dan nol yang memuat " · "
+  di dalam satu alasan; 96 siswa Pati dengan dua alasan atau lebih kini
+  terbaca jelas ("B. Indo 84 (target 90) — 6 materi belum sangat baik ·
+  MTK 88 (target 90) — materi: ...").
+- Hanya enam berkas yang berubah pada R-F3-1 (tiga kode/komentar, dua uji,
+  tangkapan layar dan log); tidak ada perubahan perilaku lain.
+
+**Yang belum teruji dan menjadi tugas pemilik:** kartu belum pernah dilihat
+dengan data nyata di peramban sungguhan (tabel produksi masih kosong sampai
+bagian 12.3 dijalankan). Sesuai Gerbang C, pemilik meninjau satu rapor nyata
+di Juwana sesudah sinkron materi pertama dan sebelum Pati diaktifkan.
+
+Tahap berikutnya: **Fase 4** (kapasitas kelas, wajib sebelum Pati diaktifkan)
+dan pengaktifan data (bagian 12.3). Fase 5 menunggu keputusan manajer.
