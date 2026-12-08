@@ -1269,3 +1269,88 @@ menjalankan fungsi murni pada **data nyata** Juwana dan Pati (tidak ada galat,
 tidak ada teks rusak, hanya materi dengan >= 5 siswa dinilai, daftar sulit
 masuk akal), dan memeriksa tangkapan layar. Pelaksana **tidak** menyatakan
 selesai.
+
+---
+
+## 15. Status produksi: migrasi 009 dan 010, dan Fase 4 SELESAI
+
+### 15.1 Migrasi basis data diterapkan ke produksi (8 Desember 2026)
+
+Proyek Supabase "Database LHM". Sebelum diterapkan, produksi **belum pernah
+menerima migrasi 009** (fungsi `tolak_lintas_sekolah` tidak ada, fungsi
+warisan `link_parent_by_nis_wa` masih ada, `anon` dan `authenticated` masih
+punya hak tulis penuh pada tabel inti; RLS tetap menolak penulisan karena
+tidak ada policy tulis). Migrasi 010 tidak bisa diterapkan tanpa 009, jadi
+keduanya diterapkan berurutan atas izin pemilik, oleh manajer:
+
+| Migrasi | Hasil pemeriksaan sesudahnya |
+|---|---|
+| 009 pengerasan keamanan | enam pemeriksaan semuanya **0** (baris lintas sekolah di `penempatan` dan `nilai_bulanan`, `search_path` belum tetap, izin tulis peramban, izin pada `akses_ortu`, fungsi warisan); dua pemicu terpasang |
+| 010 `nilai_materi` | RLS menyala (`true`), izin tulis peramban **0**, pemicu lintas sekolah **1**, baris lintas sekolah **0**; satu policy baca; `anon` dan `authenticated` hanya `SELECT`; tabel **0 baris** |
+
+Sebelum 009 diperiksa: semua penulisan aplikasi lewat `supabaseServer()`
+(`service_role`); satu-satunya klien kunci publik (`app/api/tautan`) hanya
+memanggil `auth.getUser`; tidak ada fungsi basis data yang menulis ke tabel
+itu sebagai pemanggil biasa; tidak ada baris lintas sekolah. Sesudahnya:
+peran `anon` dan `authenticated` tanpa identitas membaca nol baris tanpa
+galat, dan seorang kepala sekolah uji tetap melihat datanya. Pemicu diuji
+langsung: memasukkan baris `nilai_materi` dengan siswa dan kelas dari sekolah
+berbeda ditolak (SQLSTATE 23514) dan dibatalkan. Keduanya tercatat di riwayat
+migrasi Supabase (`009_pengerasan_keamanan`, `010_nilai_materi`).
+
+Cara membatalkan 010 tetap yang tertulis di berkasnya
+(`DROP TABLE IF EXISTS nilai_materi;`). 009 tidak punya pembatalan satu
+perintah; bila perlu, izin tulis dikembalikan dengan `GRANT` per tabel.
+
+### 15.2 Fase 4: kapasitas kelas dan kebersihan template (SELESAI)
+
+PR #47, kepala `c0772a1`, digabung `0226b48`. Berkas: `sync.js` (hanya
+`cekKesehatanData()` bagian 4, fungsi `kapasitasKelas()`, konstanta
+`KAPASITAS_BAWAAN`), `scripts/uji-sinkron.mjs`, `docs/KELAS_LEBIH_25.md`
+(baru). `sinkronkanSemua()`, `sync-pg.js`, `app/`, `lib/`, `migrasi/` tidak
+berubah. Tidak ada data nyata di diff.
+
+Gerbang manajer:
+
+- Semua uji dihitung ulang dan sesuai laporan: `uji-sinkron` **40**,
+  `uji-sinkron-materi` **167**, `uji-sinkron-terikat` **92**,
+  `uji-sinkron-pg` **18**, `uji-catatan-materi` **145**; Vercel hijau.
+- Mutasi manajer: ambang peringatan K-1 dan K-3, isian 0 diterima, isian
+  desimal diterima, kesalahan hanya bila N > K+1, hitung baris (bukan NIS
+  unik), kapasitas bawaan 26, pesan tanpa K: **semuanya tertangkap**.
+  Dua mutan lolos dan tidak memblokir: menghapus pemeriksaan tipe isian
+  (setara, karena `Math.floor(nilai) === nilai` sudah menolak teks), dan
+  mencari kunci lewat `parseInt` (tidak ada uji kelas berhuruf seperti
+  `2A` dan `2B` pada `KAPASITAS_KELAS_KHUSUS`; kodenya memakai kunci persis,
+  sesuai dokumen).
+- Data nyata (hanya jumlah siswa per kelas): Juwana tanpa temuan kapasitas.
+  Pati tanpa `KAPASITAS_KELAS_KHUSUS`: Kelas 6 (26 siswa) **KESALAHAN**,
+  Kelas 2 dan 3 (25 dari 25) peringatan. Dengan `{ '6': 26 }`, Kelas 6 turun
+  menjadi peringatan "26 dari kapasitas 26".
+- Dokumen `docs/KELAS_LEBIH_25.md` dicocokkan dengan bagian 2.3 dan 2.4: isi
+  sesuai; bagian 2.6 (rumus IMPORTRANGE Master) dan 2.7 (lembar Grafik Siswa)
+  **tetap BELUM DIPERIKSA** dan menjadi tugas pemilik di bawah.
+
+Catatan untuk pemilik saat memasang `sync.js` di Apps Script per sekolah:
+
+1. Pemeriksaan kapasitas hanya berlaku untuk kelas yang ada di
+   `KELAS_DIHARAPKAN` sekolah itu. Untuk Pati, daftar itu harus memuat kelas
+   Pati yang sebenarnya (mis. `2`, `3`, `4`, `5A`, `5B`, `6`); bawaan di
+   berkas adalah daftar Kudus.
+2. Isi `KAPASITAS_KELAS_KHUSUS` (mis. `{ '6': 26 }`) **hanya** setelah
+   template kelas itu dilebarkan; kuncinya persis sama dengan kolom Kelas di
+   Master Rekap.
+3. Pati Kelas 2 dan 3 sudah tepat penuh (25). Menambah satu siswa pada
+   salah satunya menuntut pelebaran template lebih dulu.
+4. Selesaikan TODO bagian 2.6 dan 2.7 dokumen `KELAS_LEBIH_25.md` dari file
+   Pati Kelas 6 sebelum dokumen itu dipakai untuk kelas lain.
+
+### 15.3 Urutan sisa menuju pengaktifan
+
+1. Fase 5 (bagian 14): sedang dikerjakan; Gerbang D oleh manajer.
+2. Pemilik memasang `sync.js` terbaru (memuat Fase 2 dan Fase 4) di Apps
+   Script tiap sekolah, mengisi `KELAS_DIHARAPKAN`, `FILE_KELAS`, dan
+   `KAPASITAS_KELAS_KHUSUS` setempat (tidak dikomit), lalu menjalankan
+   **Cek Kesehatan Materi** dan memperbaiki temuannya (bagian 8).
+3. Pengaktifan mengikuti bagian 12.3: Juwana dulu, pemilik memeriksa satu
+   rapor nyata (bagian 13.11), baru Pati.
