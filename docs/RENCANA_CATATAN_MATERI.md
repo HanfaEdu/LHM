@@ -1,5 +1,20 @@
 # Rencana Kerja: Catatan Materi di Dasbor dan Rapor
 
+> **Status saat ini** (ditulis di Fase 6, F6-6; bagian-bagian di bawah tetap
+> sebagai riwayat keputusan)
+> - **Selesai:** Fase 1 sampai Fase 5 (bagian 11, 12.4, 13.11, 15, 16).
+> - **Fase 6** (penyempurnaan dan kesiapan operasional): dikerjakan di PR
+>   tersendiri; menunggu Gerbang E oleh manajer. Ketentuannya ada di bagian 17
+>   bila PR yang memuatnya sudah digabung.
+> - **Di produksi:** migrasi 009 dan 010 (bagian 15.1). Migrasi **011**
+>   (`kerangka_materi`) ditulis di Fase 6 dan baru diterapkan manajer atas izin
+>   pemilik setelah PR Fase 6 digabung.
+> - **Langkah pemilik berikutnya:** ikuti `docs/PANDUAN_AKTIVASI_MATERI.md`
+>   (pasang `sync.js`, isi `KELAS_DIHARAPKAN`/`FILE_KELAS`, Cek Kesehatan
+>   Materi, aktifkan Juwana, periksa, pemicu harian, baru Pati).
+> - Sampai pemilik mengaktifkan, tabel `nilai_materi` kosong dan **tidak ada
+>   kartu materi yang tampil** di mana pun.
+
 Disusun 5 Desember 2026, setelah pemeriksaan langsung terhadap file kelas
 SD Juwana (6 file) dan SD Pati (7 file) beserta kedua Master Rekapnya.
 Dokumen ini adalah **perintah kerja untuk pelaksana** (chat/model lain).
@@ -559,6 +574,11 @@ berulang antar bulan hanya dicocokkan bila nama ternormalisasi **persis sama**
 (atau No Modul sama, bila terisi); selain itu diperlakukan terpisah. Rincian
 disusun manajer setelah Fase 3.
 
+> **Usang (catatan Fase 6):** kalimat "Materi berulang antar bulan hanya
+> dicocokkan bila nama ... persis sama (atau No Modul sama ...)" **dibatalkan**
+> di bagian 14.1: Fase 5 tidak mencocokkan materi antarbulan, dan "No Modul"
+> tidak tersimpan di `nilai_materi`. Yang mengikat: bagian 14.
+
 ---
 
 ## 6. Gerbang QC (dijalankan manajer)
@@ -650,6 +670,8 @@ Tidak menghambat Fase 1–3, tetapi memengaruhi ketepatan data nyata:
    **Jangan dikomit ke GitHub.**
 7. Jalankan `migrasi/010-nilai-materi.sql` di Supabase SQL Editor setelah PR
    Fase 2 disetujui manajer.
+   *(Usang, catatan Fase 6: migrasi 009 dan 010 sudah diterapkan ke produksi
+   oleh manajer atas izin pemilik, bagian 15.1. Tidak perlu dijalankan lagi.)*
 8. Kebiasaan yang membantu: isi kolom Tgl dan nama materi pada setiap
    penilaian; kolom No Modul (opsional) menjadi kunci pencocokan materi antar
    bulan di Fase 5.
@@ -909,6 +931,9 @@ dinyatakan selesai.
    baru belum dipakai siapa pun).
 2. Jalankan `migrasi/010-nilai-materi.sql` di Supabase SQL Editor, lalu
    empat pemeriksaan di akhir berkas (hasil harus: `true`, `0`, `1`, `0`).
+   *(Usang, catatan Fase 6: sudah diterapkan ke produksi, bagian 15.1; lewati
+   langkah ini. Urutan yang berlaku sekarang ada di
+   `docs/PANDUAN_AKTIVASI_MATERI.md`.)*
 3. Perbarui `sync.js` di Apps Script tiap sekolah (prosedur sama dengan
    `docs/LAYANAN_WA.md` bagian 2); isi `FILE_KELAS` (ID file kelas, **tidak
    dikomit**). Biarkan `AKTIFKAN_MATERI = false`.
@@ -1414,6 +1439,7 @@ Catatan:
 2. Label lipatan "Lihat semua (n)" memuat **jumlah seluruh butir** mapel itu,
    sedangkan isi lipatan hanya sisanya (mis. 9 dan 4 butir). Sesuai laporan
    pelaksana; bila membingungkan, ganti menjadi "Lihat {sisa} lainnya".
+   *(Selesai di Fase 6, F6-5: label kini "Lihat {sisa} lainnya".)*
 3. Dengan target 90 (ambang sangat baik 90) kartu muncul pada sekitar 84% dari
    kelas-bulan di data nyata, karena 40% siswa di bawah 90 mudah tercapai.
    Itu akibat aturan yang disepakati, bukan galat; bila terlalu ramai di
