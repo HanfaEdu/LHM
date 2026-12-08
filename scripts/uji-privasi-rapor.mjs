@@ -22,9 +22,18 @@
  *      galat / [] membuat rapor identik; halaman orang tua tidak pernah
  *      memuat "sangat kurang", catatan guru, atau nama materi teman.
  *
+ *   D. Ringkasan materi sekelas (Fase 5, RENCANA_CATATAN_MATERI 14.1 dan
+ *      14.4 butir 3): rapor orang tua TIDAK memuat kartu "Materi yang Perlu
+ *      Diperkuat Sekelas" maupun agregat kelas; respons /api/rapor identik
+ *      dengan sebelum Fase 5 (sidik jari respons dipatok dari keadaan
+ *      main sebelum Fase 5); tak satu pun berkas rapor merujuk kartu itu.
+ *
  * Tidak menyentuh Supabase.
  */
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { register } from 'node:module';
 import { createRequire } from 'node:module';
 
@@ -270,6 +279,40 @@ console.log('\n--- C. Catatan Materi di /api/rapor ---');
   globalThis.__materiGalat = galat.isi;
 }
 
+
+/* ================================================================ D */
+console.log('\n--- D. Fase 5: rapor tidak memuat ringkasan sekelas ---');
+{
+  /* Sidik jari respons /api/rapor untuk fixture di atas, diukur pada main
+     SEBELUM Fase 5 (route.js tidak disentuh Fase 5). Berubahnya satu huruf
+     di respons -- kolom baru, agregat kelas, urutan lain -- mengubah sidik
+     jari ini. Bila perubahan itu disengaja (fase lain), perbarui angka ini
+     bersama keputusan manajernya; di Fase 5 ia TIDAK BOLEH berubah. */
+  const SIDIK_JARI_RESPONS = 'b50a1ad7349a0ef04855f8030d7292d0c00b44de6d1b22f2d2b17d46ebd8e28b';
+  const sidik = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
+  periksa('respons /api/rapor IDENTIK dengan sebelum Fase 5 (sidik jari sha256)', sidik(h1.isi) === SIDIK_JARI_RESPONS, sidik(h1.isi));
+  periksa('kunci tingkat atas respons tidak bertambah',
+    Object.keys(h1.isi).sort().join() === 'anak,bulanan,kelas,materi,perbandingan,sekolah,tahunAjaranTersedia', Object.keys(h1.isi).sort().join());
+  const mentahD = JSON.stringify(h1.isi);
+  periksa('respons tidak memuat agregat kelas ("dari N siswa", persentase kelas, ringkasan, sulit)',
+    !/\d+ dari \d+ siswa|belum sangat baik|diperkuat|ringkasan|sekelas|sulit/i.test(mentahD), mentahD.match(/\d+ dari \d+ siswa|belum sangat baik|diperkuat|ringkasan|sekelas|sulit/i)?.[0]);
+  periksa('pembacaan nilai_materi oleh rute selalu menyaring nis anak itu (tidak ada pembacaan sekelas)',
+    h1.db.dibaca.filter((q) => q.tabel === 'nilai_materi').every((q) => q.eq.some(([k]) => k === 'nis')));
+
+  /* Tak satu berkas pun di sisi orang tua merujuk kartu atau fungsinya. */
+  const akar = new URL('..', import.meta.url).pathname;
+  const kumpul = (dir) => readdirSync(dir).flatMap((n) => {
+    const j = join(dir, n);
+    return statSync(j).isDirectory() ? kumpul(j) : [j];
+  });
+  const berkasOrtu = [...kumpul(join(akar, 'app/rapor')), ...kumpul(join(akar, 'app/api/rapor')), join(akar, 'app/dashboard/orang-tua/page.jsx')]
+    .filter((f) => /\.(jsx?|css)$/.test(f));
+  const rujukan = berkasOrtu.filter((f) => /ringkasan-materi-kelas|MateriPerluDiperkuat|ringkasMateriKelas|Diperkuat Sekelas|kartuMateriKelas/.test(readFileSync(f, 'utf8')));
+  periksa(`tak satu berkas rapor orang tua merujuk kartu/fungsi ringkasan sekelas (${berkasOrtu.length} berkas diperiksa)`, berkasOrtu.length >= 3 && rujukan.length === 0, rujukan.join(','));
+  const modulRapor = readFileSync(join(akar, 'lib/tampil-catatan-materi.js'), 'utf8') + readFileSync(join(akar, 'lib/catatan-materi.js'), 'utf8').split('\n').filter((l) => /^import/.test(l)).join('\n');
+  periksa('modul Catatan Materi yang dipakai rapor tidak mengimpor ringkasan sekelas', !/ringkasan-materi-kelas/.test(modulRapor));
+}
+
 /* ================================================================ B */
 console.log('\n--- B. halaman rapor di peramban ---');
 const require_ = createRequire(import.meta.url);
@@ -401,6 +444,9 @@ try {
     periksa('"sangat kurang" tidak ada pula di respons /api/rapor yang disajikan', !/sangat kurang/i.test(JSON.stringify(h1.isi)));
     periksa('tidak ada nama/nilai materi teman, kelas lain, atau catatan guru di halaman',
       RAHASIA.every((k) => !badan.includes(k) && !html.includes(k)), RAHASIA.filter((k) => badan.includes(k) || html.includes(k)).join(','));
+    periksa('Fase 5: halaman rapor TIDAK memuat kartu "Materi yang Perlu Diperkuat Sekelas" ataupun kalimat agregat kelas',
+      !/Diperkuat Sekelas/i.test(badan) && !/\d+ dari \d+ siswa/.test(badan) && !/Diperkuat Sekelas|kartuMateriKelas/.test(html) &&
+      (await pg.locator('section[class*="kartuMateriKelas"]').count()) === 0);
     periksa('tidak ada galat halaman', salah.length === 0, salah.join(' | '));
     await ktx.close();
 

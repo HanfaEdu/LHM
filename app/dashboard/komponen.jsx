@@ -31,6 +31,7 @@ import {
   tingkatKetuntasan,
 } from '@/lib/statistik';
 import { alasanDenganMateri, susunKartuMateri } from '@/lib/tampil-catatan-materi';
+import { AMBANG_SULIT_PERSEN, MIN_DINILAI, ringkasMateriKelas } from '@/lib/ringkasan-materi-kelas';
 import LegendaGrafik from '@/app/komponen/LegendaGrafik';
 import TombolKeluar from '@/app/komponen/TombolKeluar';
 import PenandaTarget, { LEGENDA_PENANDA_TARGET } from '@/app/komponen/PenandaTarget';
@@ -950,6 +951,58 @@ export function PeringatanDini({ baris, target, materi, bulan }) {
         banyaknya aspek yang di bawah target, bukan menurut nilai terendah.
       </p>
     </>
+  );
+}
+
+/**
+ * Kartu "Materi yang Perlu Diperkuat Sekelas" (Fase 5, RENCANA_CATATAN_MATERI
+ * bagian 14): materi pada bulan yang sedang dibuka yang belum sangat baik
+ * pada sedikitnya 40% siswa yang dinilai, per mapel, hanya bila sedikitnya 5
+ * siswa dinilai. Lima teratas terlihat; sisanya di lipatan "Lihat semua".
+ *
+ * Bahasa guru, dipasang tepat di bawah Perlu Pendampingan, hanya di dasbor
+ * wali kelas dan kepala sekolah -- TIDAK di rapor orang tua dan tidak
+ * tercetak. Memakai `materi` yang sudah dimuat untuk Perlu Pendampingan
+ * (tanpa permintaan data baru). Kosong, gagal dimuat, PG, atau belum ada
+ * materi yang memenuhi syarat: tidak merender apa pun -- tidak ada kartu
+ * kosong dan tidak ada kalimat "tidak ada" -- sehingga halaman identik
+ * dengan sebelum fitur ini ada. Seluruh aturan dan kalimat disusun
+ * lib/ringkasan-materi-kelas.js; komponen hanya merender.
+ */
+export function MateriPerluDiperkuat({ materi, bulan, target }) {
+  const mapel = useMapel();
+  const { adaData, perMapel } = ringkasMateriKelas({ baris: materi, mapel, bulan, target });
+  if (!adaData) return null;
+
+  return (
+    <section className={`${gaya.kartu} ${gaya.kartuMateriKelas}`}>
+      <h2 className={gaya.judulKartu}>Materi yang Perlu Diperkuat Sekelas · {bulan}</h2>
+      <p className={gaya.ketKartu}>
+        Materi yang belum sangat baik pada sedikitnya {AMBANG_SULIT_PERSEN}%
+        siswa yang dinilai, hanya bila sedikitnya {MIN_DINILAI} siswa dinilai.
+        Izin dan sakit tidak dihitung.
+      </p>
+      {perMapel.map((m) => (
+        <div key={m.kunci} className={gaya.mapelMateriKelas}>
+          <h3 className={gaya.subJudulKartu}>{m.label}</h3>
+          <ul className={gaya.daftarMateriKelas}>
+            {m.tampil.map((b) => (
+              <li key={b.baris}>{b.kalimat}</li>
+            ))}
+          </ul>
+          {m.lipat.length > 0 && (
+            <details className={gaya.lipatMateriKelas}>
+              <summary>Lihat semua ({m.jumlah})</summary>
+              <ul className={gaya.daftarMateriKelas}>
+                {m.lipat.map((b) => (
+                  <li key={b.baris}>{b.kalimat}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 
