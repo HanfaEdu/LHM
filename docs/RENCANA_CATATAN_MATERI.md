@@ -1056,3 +1056,72 @@ Perlu Pendampingan, dan hasil cetak rapor; fixture memuat siswa bersih,
 siswa dengan materi lemah, siswa dengan izin, dan siswa dengan lebih dari 3
 materi lemah (supaya `rincian` terpakai). Tangkapan tidak memuat data nyata.
 Manajer menjalankan Gerbang C sendiri sesudahnya.
+
+### 13.9 Gerbang C (Fase 3): hasil pemeriksaan manajer
+
+PR Fase 3: HanfaEdu/LHM#44, commit `34db214`. **Belum dinyatakan selesai**
+dan belum digabung: menunggu R-F3-1 (bagian 13.10).
+
+**Lulus**
+- `npm run build` hijau. Uji pelaksana dihitung ulang manajer: tampilan 289,
+  privasi 58, cetak dasbor 157, cetak rapor 20 (390) dan 20 (1280); regresi
+  `catatan-materi` 145, `sinkron-materi` 167, `sinkron-pg` 18,
+  `sinkron-terikat` 92, `sinkron` 24, `statistik` 34, `jenjang` 49,
+  `cakupan-jenjang` 31, `ketahanan-data` 74. Nol gagal.
+- Kode dibaca: `/api/rapor` menapis `kelas_id` dan `nis` di basis data dan
+  hanya mengambil kolom yang dibutuhkan modul; galat apa pun menjadi `[]`;
+  semua pemuat malas lewat `ambilSemua` + `.order('id')` dan gagal = `[]`;
+  hook dipanggil sebelum `return` dini; aturan cetak baru berada di dalam blok
+  `@media print` terakhir di kedua berkas CSS; modul `lib/catatan-materi.js`,
+  `sync.js`, `sync-pg.js`, `migrasi/`, `app/api/sync/route.js` tidak disentuh.
+- **Mutasi manajer (6):** menghapus penapis `kelas_id` di rapor (7 merah),
+  menganggap rata-rata `null` terisi (6 merah), alasan materi memakai baris
+  semua siswa (18 merah), bulan bawaan rapor = bulan pertama (3 merah),
+  Telusur memakai bahasa orang tua (38 merah): tertangkap. **Satu lolos:**
+  melepas penjaga jawaban terlambat di `useMuatMalas` (kembalikan
+  `hasil.baris` tanpa membandingkan `kunci`). Itu bukan mutan setara: selama
+  data siswa baru belum tiba, kartu menampilkan kalimat siswa sebelumnya di
+  bawah nama siswa baru. Kodenya sekarang benar; yang kurang adalah ujinya.
+- **Data nyata** (fungsi penyaring PR dijalankan pada seluruh siswa): Juwana
+  **839** kartu mapel-bulan untuk orang tua dan Pati **1.365**, persis sama
+  dengan rekonsiliasi Gerbang B; nol galat, nol teks rusak, kata "sangat
+  kurang" nol kali ke orang tua. Dua siswa Pati punya materi tetapi tanpa
+  rata-rata bulanan (Oktober Kelas 2 dan 3, rumus Master J100): kartunya
+  memang disembunyikan sampai sheet dibetulkan (bagian 8). Satu siswa Pati
+  tanpa kartu = siswa 5A tanpa NIS (sudah diketahui). Perlu Pendampingan:
+  Juwana 118 siswa dengan 202 alasan diperkaya, Pati 312 siswa dengan 419;
+  nol teks rusak; alasan siswa tanpa materi tidak berubah.
+- **Tangkapan layar** 390 dan 1280 (rapor, Telusur, Perlu Pendampingan, hasil
+  cetak) diperiksa: terbaca, tidak terpotong, tidak ada lembar kosong; lipatan
+  tidak tercetak, daftar `terlihat: true` tercetak.
+- **Data pribadi:** nol NIS nyata dan tidak ada nama nyata baru dalam PR (setiap
+  kecocokan nama pendek sudah ada di `main` sebelum PR).
+- **Penyimpangan pelaksana yang diterima:** berkas baru
+  `lib/tampil-catatan-materi.js` (fungsi murni, dapat diuji); pilihan bulan
+  rapor hanya bulan yang benar-benar menghasilkan kartu; lipatan guru juga tidak
+  tercetak; mapel tanpa nama hanya meninggalkan catatan guru; rapor cetak
+  fixture terberat menjadi 6 halaman (semua halaman berisi).
+
+### 13.10 Dua perubahan wajib (R-F3-1)
+
+1. **Uji penjaga jawaban terlambat.** Tambahkan pada `uji-tampilan-dasbor.mjs`
+   satu uji untuk Telusur (dan satu untuk Perlu Pendampingan bila mudah):
+   pindah dari siswa A ke siswa B (atau bulan lama ke bulan baru) dengan
+   jawaban B ditahan; selama itu halaman **tidak boleh** memuat kalimat atau
+   nama materi milik A di bawah judul B, dan sesudah jawaban B datang, kartu
+   B tampil. Uji harus merah bila `useMuatMalas` mengembalikan `hasil.baris`
+   tanpa membandingkan `kunci`; laporkan mutasinya.
+2. **Pemisah alasan di Perlu Pendampingan** (pertanyaan terbuka pelaksana).
+   Data nyata Pati: 96 siswa punya dua alasan atau lebih, dan baris menjadi
+   "B. Indo 84 (target 90) · 6 materi belum sangat baik · MTK 88 (target 90) ·
+   materi: ..." (sampai 297 huruf) karena " · " dipakai untuk dua hal.
+   Keputusan manajer: sambungan materi memakai **" — "** (spasi, tanda
+   pisah panjang, spasi), pemisah antaralasan tetap " · ":
+   "MTK 78 (target 90) — materi: Pecahan, Desimal" dan
+   "B. Indo 84 (target 90) — 6 materi belum sangat baik · MTK 88 (target 90) —
+   materi: Pecahan". Ubah di `alasanDenganMateri` beserta ujinya dan
+   tangkapan layar Perlu Pendampingan; jangan menyentuh hal lain.
+
+Setelah R-F3-1 lolos, manajer menyatakan Fase 3 selesai dan menggabungkan
+PR #44. Tangkapan layar yang dikomit di `docs/tangkapan-fase3/` boleh tetap
+(2,8 MB, dapat dibuat ulang lewat `scripts/buat-tangkapan-catatan-materi.mjs`).
