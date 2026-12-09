@@ -120,7 +120,7 @@ Arti baris yang **bukan** `[OK]`, dan tindakannya:
 | `[GAGAL] Materi kelas X: … HTTP 409 …` / "Sapu ditolak" | Pengaman: jumlah baris baru kurang dari separuh yang sudah ada (mulai 20 baris), seolah sheet gagal terbaca. **Tidak ada yang dihapus.** | Periksa dulu apakah sheet memang benar-benar berkurang (mis. guru menghapus banyak baris, atau ID file salah). Hanya bila pengurangan itu benar, pakai menu **Sinkronkan Materi (izinkan pengurangan besar)**. |
 | `[GAGAL] Materi kelas X: Kelas X ada di FILE_KELAS tetapi tidak ada di Master` | Nama kelas di `FILE_KELAS` tidak sama dengan kolom Kelas. | Samakan penulisannya. |
 | `[GAGAL] Materi kelas X: sheet "IPA" tidak ditemukan` (atau header berubah) | Sheet mapel dihapus/diganti namanya. | Kembalikan nama sheet atau susunan header. |
-| `[GAGAL] Batas waktu: belum diproses …` | Penjaga 270 detik berhenti rapi. | Jalankan **Sinkronkan Materi** lagi; kelas yang selesai tidak diulang tanpa guna. |
+| `[GAGAL] Batas waktu: belum diproses …` | Penjaga 270 detik berhenti rapi. | Jalankan **Sinkronkan Materi** lagi (setiap kali jalan, semua kelas diproses dari awal). Bila kelas yang sama selalu tertinggal, laporkan ke manajer. |
 | `[GAGAL] Persiapan: …` | Akses ke basis data atau Master gagal. | Baca pesannya; biasanya kunci rahasia atau jaringan. Jalankan lagi. |
 
 Kapan "izinkan pengurangan besar" boleh dipakai: **hanya** bila Anda
@@ -180,11 +180,16 @@ mematikan pengaman, jadi jangan dipakai "supaya hijau".
 **(b) Sembunyikan dari pengguna satu sekolah** (kerjakan SESUDAH (a),
 supaya tabel tidak terisi lagi):
 
+- [ ] Supabase → SQL Editor → `perawatan/pratinjau-hapus-nilai-materi-sekolah.sql`
+      (hanya membaca). Ganti `ISI_KODE_SEKOLAH`, jalankan. Pastikan ada satu
+      baris `akan_dihapus = true` dan jumlah `baris_materi`-nya masuk akal.
+      Tidak ada baris `true` berarti kodenya salah: berhenti di sini.
 - [ ] Supabase → SQL Editor → `perawatan/hapus-nilai-materi-sekolah.sql`.
-      Ganti `ISI_KODE_SEKOLAH`, jalankan **apa adanya** (berakhir
-      ROLLBACK: hanya menampilkan jumlah yang akan dihapus). Bila
-      angkanya benar, ganti `ROLLBACK;` di ujung menjadi `COMMIT;` lalu
-      jalankan lagi.
+      Ganti `ISI_KODE_SEKOLAH`, ganti `ROLLBACK;` di ujung menjadi
+      `COMMIT;`, lalu jalankan. (Dijalankan apa adanya, berkas itu
+      berakhir ROLLBACK dan tidak mengubah apa pun; SQL Editor juga tidak
+      menampilkan angkanya, karena itulah pratinjau di atas.)
+- [ ] Jalankan pratinjau sekali lagi: `baris_materi` sekolah itu harus 0.
 - [ ] Hasil: seluruh kartu Catatan Materi sekolah itu hilang sendiri
       dan halaman kembali persis seperti sebelum fitur ada. Tidak ada
       pesan galat yang tampak. Sekolah lain tidak tersentuh.

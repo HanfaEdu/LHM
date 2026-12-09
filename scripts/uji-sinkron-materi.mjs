@@ -1122,6 +1122,17 @@ console.log('\n--- D. migrasi/010-nilai-materi.sql di Postgres sungguhan ---');
       periksa('hapus (ROLLBACK): melaporkan SEBELUM dan SESUDAH; sekolah ini 0 sesudahnya, sekolah lain tetap',
         bk.some((b) => b[0] === 'SEBELUM' && b[1] === 'SDA' && Number(b[2]) > 0) && bk.some((b) => b[0] === 'SESUDAH' && b[1] === 'SDA' && b[2] === '0') &&
         bk.some((b) => b[0] === 'SESUDAH' && b[1] === 'SDB' && Number(b[2]) === awal20), bk.map((b) => b.join('/')).join(' ; '));
+      /* R-F6-1: pratinjau satu SELECT (tampil di SQL Editor), hanya membaca. */
+      const PRATINJAU = readFileSync(new URL('../perawatan/pratinjau-hapus-nilai-materi-sekolah.sql', import.meta.url), 'utf8');
+      periksa('pratinjau: hanya satu perintah dan hanya SELECT (tanpa DELETE/UPDATE/INSERT/BEGIN)',
+        (PRATINJAU.replace(/--.*$/gm, '').match(/;/g) || []).length === 1 && !/\b(DELETE|UPDATE|INSERT|BEGIN|COMMIT|TRUNCATE|DROP)\b/i.test(PRATINJAU.replace(/--.*$/gm, '')));
+      const prt = pg.sql(PRATINJAU.replaceAll('ISI_KODE_SEKOLAH', 'SDA'), { galat: true });
+      const bp = barisPeriksa(prt.keluar);
+      periksa('pratinjau: SDA ditandai akan_dihapus dengan jumlah benar, SDB tidak, dan tidak ada yang berubah',
+        prt.ok && bp.some((b) => b[0] === 'SDA' && Number(b[1]) > 0 && b[2] === 't') && bp.some((b) => b[0] === 'SDB' && Number(b[1]) === awal20 && b[2] === 'f') &&
+        jumlahSemua() === awalSemua, bp.map((b) => b.join('/')).join(' ; '));
+      const prtSalah = barisPeriksa(pg.sql(PRATINJAU, { galat: true }).keluar);
+      periksa('pratinjau: kode belum diganti -> tidak ada baris akan_dihapus = true', prtSalah.length > 0 && prtSalah.every((b) => b[2] === 'f'), prtSalah.map((b) => b.join('/')).join(' ; '));
       const nyata = pg.sql(HAPUS.replaceAll('ISI_KODE_SEKOLAH', 'SDA').replace(/\nROLLBACK;\s*$/, '\nCOMMIT;\n'), { galat: true });
       periksa('hapus (COMMIT): seluruh materi sekolah itu hilang', nyata.ok && jumlahKelas(10) === 0 && jumlahKelas(11) === 0, nyata.keluar.slice(0, 120));
       periksa('hapus (COMMIT): sekolah lain tidak tersentuh', jumlahKelas(20) === awal20);
