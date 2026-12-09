@@ -1868,3 +1868,23 @@ Catatan:
      yang seluruh namanya kosong tetapi bernilai" (11.6), kini terbukti di
      data nyata tanpa galat.
   5. `KELAS_DIHARAPKAN` bawaan di `sync.js` sudah sama dengan kelas Kudus.
+
+### 18.6 Status: Fase 6 SELESAI (9 Desember 2026)
+
+Gerbang E selesai. PR #52 (Fase 6) dan #51 (rencana, bagian 17-18)
+digabung; R-F6-1 dikerjakan manajer di PR #53 dan digabung (pratinjau hapus
+satu SELECT dengan tiga pemeriksaan Postgres baru, panduan batas waktu,
+komentar kerangka). Migrasi 011 di produksi (18.5); data nyata tiga
+sekolah bersih dari sisi kode (18.5). Vercel menerbitkan `main`.
+
+**Jadwal pemicu** (pertanyaan pemilik): `sinkronkanMateri` boleh setiap 6 jam
+seperti `sinkronkanSemua`, atau harian. Urutan tidak wajib dan keduanya boleh
+bertumpuk: tidak ada kunci bersama, `kelas` di-upsert idempoten oleh
+keduanya, dan materi hanya menulis `nilai_materi`. Akibat urutan terbalik
+hanya untuk siswa yang baru ditambahkan di Master: FK `nilai_materi.nis →
+siswa` menolak paket kelasnya, kelas itu `[GAGAL]` tanpa sapu (data lama
+utuh), lalu beres pada jalan berikutnya. Panduan bagian 5 sudah memuat ini.
+
+Tahap berikutnya sepenuhnya tugas pemilik: aktivasi Juwana mengikuti
+`docs/PANDUAN_AKTIVASI_MATERI.md`, pembetulan sheet Pati (bagian 8) dan
+Kudus (18.5), lalu Pati dan Kudus.
