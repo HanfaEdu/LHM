@@ -1,0 +1,58 @@
+{
+ "label": "master-sd",
+ "catatan": "Hanya rumus, rentang grafik, validasi, format bersyarat, dan sel gabung. Tanpa nilai sel (tidak ada nama/NIS/WA). ID file diganti <ID_FILE>.",
+ "sheet": [
+  {
+   "nama": "Sheet1",
+   "dimensi": "A1:AF2113",
+   "baris_maks": 2113,
+   "kolom_maks": 32,
+   "sel_gabung": [],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A2",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A302",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A602",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A902",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A1202",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A1502",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P301\")"
+    },
+    {
+     "rentang": "A1802",
+     "rumus_sel_pertama": "=IMPORTRANGE(\"https://docs.google.com/spreadsheets/d/<ID_FILE>/edit?usp=sharing\", \"Rekap Kelas!A2:P313\")"
+    }
+   ]
+  },
+  {
+   "nama": "users_access",
+   "dimensi": "A1:F14",
+   "baris_maks": 14,
+   "kolom_maks": 6,
+   "sel_gabung": [],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": []
+  }
+ ],
+ "grafik": [],
+ "sumber": "Master Rekap SD Pati (Sheet1 + users_access)",
+ "diambil": "2026-12-09 oleh manajer, dari ekspor xlsx Google Drive"
+}

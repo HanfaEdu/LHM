@@ -1,0 +1,931 @@
+{
+ "label": "pg-25",
+ "catatan": "Hanya rumus, rentang grafik, validasi, format bersyarat, dan sel gabung. Tanpa nilai sel (tidak ada nama/NIS/WA). ID file diganti <ID_FILE>.",
+ "sheet": [
+  {
+   "nama": "Data Siswa",
+   "dimensi": "A1:H26",
+   "baris_maks": 26,
+   "kolom_maks": 8,
+   "sel_gabung": [],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": []
+  },
+  {
+   "nama": "B. Indonesia",
+   "dimensi": "A1:AB54",
+   "baris_maks": 54,
+   "kolom_maks": 28,
+   "sel_gabung": [
+    "A2:B2",
+    "A3:B3",
+    "A5:A6",
+    "B5:B6",
+    "C5:D5",
+    "E5:F5",
+    "G5:H5",
+    "I5:J5",
+    "K5:L5",
+    "M5:N5",
+    "O5:P5",
+    "Q5:R5",
+    "S5:T5",
+    "U5:V5",
+    "W5:X5",
+    "Y5:Z5"
+   ],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A7:A31",
+     "rumus_sel_pertama": "=IF(B7=\"\", \"\", ROW()-6)"
+    },
+    {
+     "rentang": "B7:B31",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    }
+   ]
+  },
+  {
+   "nama": "Matematika",
+   "dimensi": "A1:AB54",
+   "baris_maks": 54,
+   "kolom_maks": 28,
+   "sel_gabung": [
+    "A2:B2",
+    "A3:B3",
+    "A5:A6",
+    "B5:B6",
+    "C5:D5",
+    "E5:F5",
+    "G5:H5",
+    "I5:J5",
+    "K5:L5",
+    "M5:N5",
+    "O5:P5",
+    "Q5:R5",
+    "S5:T5",
+    "U5:V5",
+    "W5:X5",
+    "Y5:Z5"
+   ],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A7:A31",
+     "rumus_sel_pertama": "=IF(B7=\"\", \"\", ROW()-6)"
+    },
+    {
+     "rentang": "B7:B31",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    }
+   ]
+  },
+  {
+   "nama": "Tahfidz",
+   "dimensi": "A1:AC54",
+   "baris_maks": 54,
+   "kolom_maks": 29,
+   "sel_gabung": [
+    "A2:B2",
+    "A3:B3",
+    "A5:A6",
+    "AC10:AC11",
+    "AC12:AC13",
+    "AC14:AC15",
+    "AC16:AC17",
+    "AC18:AC19",
+    "AC20:AC21",
+    "AC22:AC23",
+    "AC24:AC25",
+    "AC26:AC27",
+    "AC28:AC29",
+    "AC8:AC9",
+    "B5:B6",
+    "C5:D5",
+    "E5:F5",
+    "G5:H5",
+    "I5:J5",
+    "K5:L5",
+    "M5:N5",
+    "O5:P5",
+    "Q5:R5",
+    "S5:T5",
+    "U5:V5",
+    "W5:X5",
+    "Y5:Z5"
+   ],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A7:A31",
+     "rumus_sel_pertama": "=IF(B7=\"\", \"\", ROW()-6)"
+    },
+    {
+     "rentang": "B7:B31",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    }
+   ]
+  },
+  {
+   "nama": "Tahsin",
+   "dimensi": "A1:AB54",
+   "baris_maks": 54,
+   "kolom_maks": 28,
+   "sel_gabung": [
+    "A2:B2",
+    "A3:B3",
+    "A5:A6",
+    "B5:B6",
+    "C5:D5",
+    "E5:F5",
+    "G5:H5",
+    "I5:J5",
+    "K5:L5",
+    "M5:N5",
+    "O5:P5",
+    "Q5:R5",
+    "S5:T5",
+    "U5:V5",
+    "W5:X5",
+    "Y5:Z5"
+   ],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A7:A31",
+     "rumus_sel_pertama": "=IF(B7=\"\", \"\", ROW()-6)"
+    },
+    {
+     "rentang": "B7:B31",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    }
+   ]
+  },
+  {
+   "nama": "Grafik B. Indo",
+   "dimensi": "A1:P51",
+   "baris_maks": 51,
+   "kolom_maks": 16,
+   "sel_gabung": [
+    "A2:B2",
+    "A32:J33",
+    "A3:B3",
+    "H2:M2",
+    "H3:M3",
+    "H4:M4",
+    "K26:M30"
+   ],
+   "validasi": [
+    {
+     "sqref": "C3",
+     "tipe": "list",
+     "formula1": "\"Juli,Agustus,September,Oktober,November,Desember,Januari,Februari,Maret,April,Mei,Juni\""
+    }
+   ],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A6:A30",
+     "rumus_sel_pertama": "=IF(B6=\"\", \"\", ROW()-5)"
+    },
+    {
+     "rentang": "A32",
+     "rumus_sel_pertama": "=LET(tuntas,TEXT(COUNTIF(D6:D30,\">=\"&C6)/COUNTA(B6:B30),\"0%\"),belum,COUNTIF(D6:D30,\"<\"&C6),\"Secara keseluruhan, pembelajaran bahasa indonesia bulan \" & $C$3 & \" menunjukkan tingkat ketuntasan sebesar \" & tuntas & \". \" & IF(belum=0,\"Seluruh siswa telah mencapai target bulan ini. Pertahankan capaian siswa dan lanjutkan ke materi berikutnya.\",\"Terdapat \" & belum & \" siswa yang belum mencapai target \" & INDEX('B. Indonesia'!$AA$4:$AB$54,MATCH(C6,'B. Indonesia'!$AA$4:$AA$54,0),2) & \". Perlu dilakukan pendampingan khusus bagi siswa yang capaiannya masih di bawah garis merah grafik.\"))",
+     "larik": true
+    },
+    {
+     "rentang": "B6:B30",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    },
+    {
+     "rentang": "C6:C30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH(B6,'B. Indonesia'!$B$7:$B$31,0),MATCH($C$3,'B. Indonesia'!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "D6:D30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH(B6,'B. Indonesia'!$B$7:$B$31,0),MATCH($C$3,'B. Indonesia'!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "E6:E30",
+     "rumus_sel_pertama": "=IF(D6=\"\", \"\", IFERROR(VLOOKUP(D6, 'B. Indonesia'!$AA$4:$AB$54, 2, FALSE), \"Materi Belum Terdaftar\"))"
+    },
+    {
+     "rentang": "H3",
+     "rumus_sel_pertama": "=IF(OR(C2=\"\", C3=\"\"), \"Data Belum Lengkap/ Pilih Bulan\", \"Kelas \" & C2 & \" - Bulan \" & C3 & \" (2026/2027)\")"
+    },
+    {
+     "rentang": "I24",
+     "rumus_sel_pertama": "=H3"
+    },
+    {
+     "rentang": "I25",
+     "rumus_sel_pertama": "=COUNTA(B6:B30)"
+    },
+    {
+     "rentang": "I27",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\">\"&C6)"
+    },
+    {
+     "rentang": "I28",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"=\"&C6)"
+    },
+    {
+     "rentang": "I29",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"<\"&C6)"
+    },
+    {
+     "rentang": "I30",
+     "rumus_sel_pertama": "=I27+I28"
+    },
+    {
+     "rentang": "J27",
+     "rumus_sel_pertama": "=I27/I25"
+    },
+    {
+     "rentang": "J28",
+     "rumus_sel_pertama": "=I28/I25"
+    },
+    {
+     "rentang": "J29",
+     "rumus_sel_pertama": "=I29/I25"
+    },
+    {
+     "rentang": "J30",
+     "rumus_sel_pertama": "=I30/I25"
+    },
+    {
+     "rentang": "K26",
+     "rumus_sel_pertama": "=\"Pada bulan \" & $C$3 & \", sebanyak \" & COUNTIF(D6:D30, \">=\"&C6) & \" siswa (\" & TEXT(COUNTIF(D6:D30, \">=\"&C6)/COUNTA(B6:B30), \"0%\") & \") telah mencapai target pembelajaran. Siswa dengan capaian tertinggi adalah \" & INDEX(B6:B30, MATCH(MAX(D6:D30), D6:D30, 0)) & \" yang telah mencapai materi \" & INDEX(E6:E30, MATCH(MAX(D6:D20), D6:D30, 0)) & \".\"",
+     "larik": true
+    },
+    {
+     "rentang": "P3:P17",
+     "rumus_sel_pertama": "='B. Indonesia'!AB6"
+    }
+   ]
+  },
+  {
+   "nama": "Grafik Mtk",
+   "dimensi": "A1:P51",
+   "baris_maks": 51,
+   "kolom_maks": 16,
+   "sel_gabung": [
+    "A2:B2",
+    "A32:J33",
+    "A3:B3",
+    "H2:M2",
+    "H3:M3",
+    "H4:M4",
+    "K26:M30"
+   ],
+   "validasi": [
+    {
+     "sqref": "C3",
+     "tipe": "list",
+     "formula1": "\"Juli,Agustus,September,Oktober,November,Desember,Januari,Februari,Maret,April,Mei,Juni\""
+    }
+   ],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A6:A30",
+     "rumus_sel_pertama": "=IF(B6=\"\", \"\", ROW()-5)"
+    },
+    {
+     "rentang": "A32",
+     "rumus_sel_pertama": "=LET(tuntas,TEXT(COUNTIF(D6:D30,\">=\"&C6)/COUNTA(B6:B30),\"0%\"),belum,COUNTIF(D6:D30,\"<\"&C6),\"Secara keseluruhan, progres pembelajaran matematika bulan \" & $C$3 & \" menunjukkan tingkat ketuntasan sebesar \" & tuntas & \". \" & IF(belum=0,\"Seluruh siswa telah mencapai target bulan ini. Pertahankan capaian siswa dan lanjutkan ke materi berikutnya.\",\"Terdapat \" & belum & \" siswa yang belum mencapai target \" & INDEX(Matematika!$AA$4:$AB$54,MATCH(C6,Matematika!$AA$4:$AA$54,0),2) & \". Perlu dilakukan pendampingan khusus bagi siswa yang capaiannya masih di bawah garis merah grafik.\"))",
+     "larik": true
+    },
+    {
+     "rentang": "B6:B30",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    },
+    {
+     "rentang": "C6:C30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Matematika!$C$7:$Z$31,MATCH(B6,Matematika!$B$7:$B$31,0),MATCH($C$3,Matematika!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "D6:D30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Matematika!$C$7:$Z$31,MATCH(B6,Matematika!$B$7:$B$31,0),MATCH($C$3,Matematika!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "E6:E30",
+     "rumus_sel_pertama": "=IF(D6=\"\", \"\", IFERROR(VLOOKUP(D6, Matematika!$AA$4:$AB$54, 2, FALSE), \"Materi Belum Terdaftar\"))"
+    },
+    {
+     "rentang": "H3",
+     "rumus_sel_pertama": "=IF(OR(C2=\"\", C3=\"\"), \"Data Belum Lengkap/ Pilih Bulan\", \"Kelas \" & C2 & \" - Bulan \" & C3 & \" (2026/2027)\")"
+    },
+    {
+     "rentang": "I24",
+     "rumus_sel_pertama": "=H3"
+    },
+    {
+     "rentang": "I25",
+     "rumus_sel_pertama": "=COUNTA(B6:B30)"
+    },
+    {
+     "rentang": "I27",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\">\"&C6)"
+    },
+    {
+     "rentang": "I28",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"=\"&C6)"
+    },
+    {
+     "rentang": "I29",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"<\"&C6)"
+    },
+    {
+     "rentang": "I30",
+     "rumus_sel_pertama": "=I27+I28"
+    },
+    {
+     "rentang": "J27",
+     "rumus_sel_pertama": "=I27/I25"
+    },
+    {
+     "rentang": "J28",
+     "rumus_sel_pertama": "=I28/I25"
+    },
+    {
+     "rentang": "J29",
+     "rumus_sel_pertama": "=I29/I25"
+    },
+    {
+     "rentang": "J30",
+     "rumus_sel_pertama": "=I30/I25"
+    },
+    {
+     "rentang": "K26",
+     "rumus_sel_pertama": "=\"Pada bulan \" & $C$3 & \", sebanyak \" & COUNTIF(D6:D30, \">=\"&C6) & \" siswa (\" & TEXT(COUNTIF(D6:D30, \">=\"&C6)/COUNTA(B6:B30), \"0%\") & \") telah mencapai target pembelajaran matematika. Siswa dengan capaian tertinggi adalah \" & INDEX(B6:B30, MATCH(MAX(D6:D30), D6:D30, 0)) & \" yang telah mencapai materi \" & INDEX(E6:E30, MATCH(MAX(D6:D20), D6:D30, 0)) & \".\"",
+     "larik": true
+    },
+    {
+     "rentang": "P14",
+     "rumus_sel_pertama": "=Matematika!AB17"
+    }
+   ]
+  },
+  {
+   "nama": "Grafik Tahfidz",
+   "dimensi": "A1:P51",
+   "baris_maks": 51,
+   "kolom_maks": 16,
+   "sel_gabung": [
+    "A2:B2",
+    "A32:J33",
+    "A3:B3",
+    "H2:M2",
+    "H3:M3",
+    "H4:M4",
+    "K26:M30"
+   ],
+   "validasi": [
+    {
+     "sqref": "C3",
+     "tipe": "list",
+     "formula1": "\"Juli,Agustus,September,Oktober,November,Desember,Januari,Februari,Maret,April,Mei,Juni\""
+    }
+   ],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A6:A30",
+     "rumus_sel_pertama": "=IF(B6=\"\", \"\", ROW()-5)"
+    },
+    {
+     "rentang": "A32",
+     "rumus_sel_pertama": "=LET(tuntas,TEXT(COUNTIF(D6:D30,\">=\"&C6)/COUNTA(B6:B30),\"0%\"),belum,COUNTIF(D6:D30,\"<\"&C6),\"Secara keseluruhan, progres Tahfidz bulan \" & $C$3 & \" menunjukkan tingkat ketuntasan sebesar \" & tuntas & \". \" & IF(belum=0,\"Seluruh siswa telah mencapai target bulan ini. Pertahankan capaian hafalan siswa dan lanjutkan ke materi berikutnya.\",\"Terdapat \" & belum & \" siswa yang belum mencapai target \" & INDEX(Tahfidz!$AA$4:$AB$54,MATCH(C6,Tahfidz!$AA$4:$AA$54,0),2) & \". Perlu dilakukan pendampingan khusus bagi siswa yang capaiannya masih di bawah garis merah grafik.\"))",
+     "larik": true
+    },
+    {
+     "rentang": "B6:B30",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    },
+    {
+     "rentang": "C6:C30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Tahfidz!$C$7:$Z$31,MATCH(B6,Tahfidz!$B$7:$B$31,0),MATCH($C$3,Tahfidz!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "D6:D30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Tahfidz!$C$7:$Z$31,MATCH(B6,Tahfidz!$B$7:$B$31,0),MATCH($C$3,Tahfidz!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "E6:E30",
+     "rumus_sel_pertama": "=IF(D6=\"\",\"\",IFERROR(VLOOKUP(D6,Tahfidz!$AA$4:$AB$54,2,FALSE),\"Materi Belum Terdaftar\"))"
+    },
+    {
+     "rentang": "H3",
+     "rumus_sel_pertama": "=IF(OR(C2=\"\", C3=\"\"), \"Data Belum Lengkap/ Pilih Bulan\", \"Kelas \" & C2 & \" - Bulan \" & C3 & \" (2026/2027)\")"
+    },
+    {
+     "rentang": "I24",
+     "rumus_sel_pertama": "=H3"
+    },
+    {
+     "rentang": "I25",
+     "rumus_sel_pertama": "=COUNTA(B6:B30)"
+    },
+    {
+     "rentang": "I27",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\">\"&C6)"
+    },
+    {
+     "rentang": "I28",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"=\"&C6)"
+    },
+    {
+     "rentang": "I29",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"<\"&C6)"
+    },
+    {
+     "rentang": "I30",
+     "rumus_sel_pertama": "=I27+I28"
+    },
+    {
+     "rentang": "J27",
+     "rumus_sel_pertama": "=I27/I25"
+    },
+    {
+     "rentang": "J28",
+     "rumus_sel_pertama": "=I28/I25"
+    },
+    {
+     "rentang": "J29",
+     "rumus_sel_pertama": "=I29/I25"
+    },
+    {
+     "rentang": "J30",
+     "rumus_sel_pertama": "=I30/I25"
+    },
+    {
+     "rentang": "K26",
+     "rumus_sel_pertama": "=\"Pada bulan \" & $C$3 & \", sebanyak \" & COUNTIF(D6:D30, \">=\"&C6) & \" siswa (\" & TEXT(COUNTIF(D6:D30, \">=\"&C6)/COUNTA(B6:B30), \"0%\") & \") telah mencapai target hafalan. Siswa dengan capaian tertinggi adalah \" & INDEX(B6:B30, MATCH(MAX(D6:D30), D6:D30, 0)) & \" yang telah mencapai hafalan \" & INDEX(E6:E30, MATCH(MAX(D6:D20), D6:D30, 0)) & \".\"",
+     "larik": true
+    },
+    {
+     "rentang": "P3:P27",
+     "rumus_sel_pertama": "=Tahfidz!AB6"
+    }
+   ]
+  },
+  {
+   "nama": "Grafik Tahsin",
+   "dimensi": "A1:P51",
+   "baris_maks": 51,
+   "kolom_maks": 16,
+   "sel_gabung": [
+    "A2:B2",
+    "A32:J33",
+    "A3:B3",
+    "H2:M2",
+    "H3:M3",
+    "H4:M4",
+    "K26:M30"
+   ],
+   "validasi": [
+    {
+     "sqref": "C3",
+     "tipe": "list",
+     "formula1": "\"Juli,Agustus,September,Oktober,November,Desember,Januari,Februari,Maret,April,Mei,Juni\""
+    }
+   ],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A6:A30",
+     "rumus_sel_pertama": "=IF(B6=\"\", \"\", ROW()-5)"
+    },
+    {
+     "rentang": "A32",
+     "rumus_sel_pertama": "=LET(tuntas,TEXT(COUNTIF(D6:D30,\">=\"&C6)/COUNTA(B6:B30),\"0%\"),belum,COUNTIF(D6:D30,\"<\"&C6),\"Secara keseluruhan, progres Tahsin bulan \" & $C$3 & \" menunjukkan tingkat ketuntasan sebesar \" & tuntas & \". \" & IF(belum=0,\"Seluruh siswa telah mencapai target bulan ini. Pertahankan kualitas bacaan siswa dan lanjutkan ke materi berikutnya.\",\"Terdapat \" & belum & \" siswa yang belum mencapai target materi \" & IFERROR(INDEX(Tahsin!$AA$4:$AB$54,MATCH(C6,Tahsin!$AA$4:$AA$54,0),2),\"yang ditentukan\") & \". Perlu dilakukan pendampingan khusus agar kualitas bacaan siswa dapat meningkat.\"))",
+     "larik": true
+    },
+    {
+     "rentang": "B6:B30",
+     "rumus_sel_pertama": "='Data Siswa'!C2"
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    },
+    {
+     "rentang": "C6:C30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Tahsin!$C$7:$Z$31,MATCH(B6,Tahsin!$B$7:$B$31,0),MATCH($C$3,Tahsin!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "D6:D30",
+     "rumus_sel_pertama": "=IF(B6=\"\",\"\",IFERROR(INDEX(Tahsin!$C$7:$Z$31,MATCH(B6,Tahsin!$B$7:$B$31,0),MATCH($C$3,Tahsin!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "E6:E30",
+     "rumus_sel_pertama": "=IF(D6=\"\",\"\",IFERROR(VLOOKUP(D6,Tahsin!$AA$4:$AB$54,2,FALSE),\"Materi Tahsin Belum Terdaftar\"))"
+    },
+    {
+     "rentang": "H3",
+     "rumus_sel_pertama": "=IF(OR(C2=\"\", C3=\"\"), \"Data Belum Lengkap/ Pilih Bulan\", \"Kelas \" & C2 & \" - Bulan \" & C3 & \" (2026/2027)\")"
+    },
+    {
+     "rentang": "H4",
+     "rumus_sel_pertama": "='Grafik Tahfidz'!H4"
+    },
+    {
+     "rentang": "I24",
+     "rumus_sel_pertama": "=H3"
+    },
+    {
+     "rentang": "I25",
+     "rumus_sel_pertama": "=COUNTA(B6:B30)"
+    },
+    {
+     "rentang": "I27",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\">\"&C6)"
+    },
+    {
+     "rentang": "I28",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"=\"&C6)"
+    },
+    {
+     "rentang": "I29",
+     "rumus_sel_pertama": "=COUNTIF(D6:D30,\"<\"&C6)"
+    },
+    {
+     "rentang": "I30",
+     "rumus_sel_pertama": "=I27+I28"
+    },
+    {
+     "rentang": "J27",
+     "rumus_sel_pertama": "=I27/I25"
+    },
+    {
+     "rentang": "J28",
+     "rumus_sel_pertama": "=I28/I25"
+    },
+    {
+     "rentang": "J29",
+     "rumus_sel_pertama": "=I29/I25"
+    },
+    {
+     "rentang": "J30",
+     "rumus_sel_pertama": "=I30/I25"
+    },
+    {
+     "rentang": "K26",
+     "rumus_sel_pertama": "=\"Pada bulan \" & $C$3 & \", sebanyak \" & COUNTIF(D6:D30, \">=\"&C6) & \" siswa (\" & TEXT(COUNTIF(D6:D30, \">=\"&C6)/COUNTA(B6:B30), \"0%\") & \") telah mencapai target materi Tahsin. Siswa dengan capaian materi terjauh adalah \" & TEXTJOIN(\", \", TRUE, FILTER(B6:B30, D6:D30=MAX(D6:D30))) & \" yang telah sampai pada materi \" & INDEX(E6:E30, MATCH(MAX(D6:D30), D6:D30, 0)) & \".\""
+    },
+    {
+     "rentang": "P3:P27",
+     "rumus_sel_pertama": "=Tahsin!AB6"
+    }
+   ]
+  },
+  {
+   "nama": "Grafik Siswa",
+   "dimensi": "A1:J20",
+   "baris_maks": 20,
+   "kolom_maks": 10,
+   "sel_gabung": [
+    "A18:B18",
+    "A19:J20",
+    "A4:A5",
+    "B4:B5",
+    "C4:D4",
+    "E4:F4",
+    "G4:H4",
+    "I4:J4"
+   ],
+   "validasi": [
+    {
+     "sqref": "B1",
+     "tipe": "list",
+     "formula1": "Tahfidz2!$B$7:$B$31"
+    }
+   ],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A19",
+     "rumus_sel_pertama": "=IFERROR(LET(bulan,INDEX($B$6:$B$17,MAX(COUNT($C$6:$C$17),COUNT($D$6:$D$17),COUNT($E$6:$E$17),COUNT($F$6:$F$17),COUNT($G$6:$G$17),COUNT($H$6:$H$17),COUNT($I$6:$I$17),COUNT($J$6:$J$17))),tercapai,(C18>=D18)+(E18>=F18)+(G18>=H18)+(I18>=J18),\"Berdasarkan data hingga bulan \" & bulan & \", perkembangan Ananda \" & $B$1 & \" adalah sebagai berikut. Bahasa Indonesia: rata-rata capaian \" & ROUND(C18,1) & \" (target \" & ROUND(D18,1) & \"). Matematika: rata-rata capaian \" & ROUND(E18,1) & \" (target \" & ROUND(F18,1) & \"). Tahfidz: rata-rata capaian \" & ROUND(G18,1) & \" (target \" & ROUND(H18,1) & \"), poin tertinggi \" & MAX(G6:G17) & \". Tahsin: rata-rata capaian \" & ROUND(I18,1) & \" (target \" & ROUND(J18,1) & \"), poin tertinggi \" & MAX(I6:I17) & \". \" & IF(tercapai=4,\"Ananda telah mencapai target pada seluruh mata pelajaran dengan sangat baik.\",IF(tercapai=0,\"Ananda masih memerlukan bimbingan tambahan pada seluruh mata pelajaran untuk mencapai target.\",\"Ananda telah mencapai target pada \" & tercapai & \" dari 4 mata pelajaran; perlu bimbingan tambahan pada mata pelajaran lainnya.\"))), \"Menunggu data diinput...\")",
+     "larik": true
+    },
+    {
+     "rentang": "B2",
+     "rumus_sel_pertama": "='Data Siswa'!H2"
+    },
+    {
+     "rentang": "C6:C17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($B$1,'B. Indonesia'!$B$7:$B$31,0),MATCH($B6,'B. Indonesia'!$C$5:$Y$5,0)+1)=0,\"\",INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($B$1,'B. Indonesia'!$B$7:$B$31,0),MATCH($B6,'B. Indonesia'!$C$5:$Y$5,0)+1)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "C18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(C6:C17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "D6:D17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($B$1,'B. Indonesia'!$B$7:$B$31,0),MATCH($B6,'B. Indonesia'!$C$5:$Y$5,0))=0,\"\",INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($B$1,'B. Indonesia'!$B$7:$B$31,0),MATCH($B6,'B. Indonesia'!$C$5:$Y$5,0))),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "D18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(D6:D17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "E6:E17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Matematika!$C$7:$Z$31,MATCH($B$1,Matematika!$B$7:$B$31,0),MATCH($B6,Matematika!$C$5:$Y$5,0)+1)=0,\"\",INDEX(Matematika!$C$7:$Z$31,MATCH($B$1,Matematika!$B$7:$B$31,0),MATCH($B6,Matematika!$C$5:$Y$5,0)+1)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "E18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(E6:E17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "F6:F17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Matematika!$C$7:$Z$31,MATCH($B$1,Matematika!$B$7:$B$31,0),MATCH($B6,Matematika!$C$5:$Y$5,0))=0,\"\",INDEX(Matematika!$C$7:$Z$31,MATCH($B$1,Matematika!$B$7:$B$31,0),MATCH($B6,Matematika!$C$5:$Y$5,0))),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "F18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(F6:F17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "G6:G17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Tahfidz!$C$7:$Z$31,MATCH($B$1,Tahfidz!$B$7:$B$31,0),MATCH($B6,Tahfidz!$C$5:$Y$5,0)+1)=0,\"\",INDEX(Tahfidz!$C$7:$Z$31,MATCH($B$1,Tahfidz!$B$7:$B$31,0),MATCH($B6,Tahfidz!$C$5:$Y$5,0)+1)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "G18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(G6:G17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "H6:H17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Tahfidz!$C$7:$Z$31,MATCH($B$1,Tahfidz!$B$7:$B$31,0),MATCH($B6,Tahfidz!$C$5:$Y$5,0))=0,\"\",INDEX(Tahfidz!$C$7:$Z$31,MATCH($B$1,Tahfidz!$B$7:$B$31,0),MATCH($B6,Tahfidz!$C$5:$Y$5,0))),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "H18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(H6:H17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "I6:I17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Tahsin!$C$7:$Z$31,MATCH($B$1,Tahsin!$B$7:$B$31,0),MATCH($B6,Tahsin!$C$5:$Y$5,0)+1)=0,\"\",INDEX(Tahsin!$C$7:$Z$31,MATCH($B$1,Tahsin!$B$7:$B$31,0),MATCH($B6,Tahsin!$C$5:$Y$5,0)+1)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "I18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(I6:I17, \"<>0\"), \"\")"
+    },
+    {
+     "rentang": "J6:J17",
+     "rumus_sel_pertama": "=IF($B$1=\"\",\"\",IFERROR(IF(INDEX(Tahsin!$C$7:$Z$31,MATCH($B$1,Tahsin!$B$7:$B$31,0),MATCH($B6,Tahsin!$C$5:$Y$5,0))=0,\"\",INDEX(Tahsin!$C$7:$Z$31,MATCH($B$1,Tahsin!$B$7:$B$31,0),MATCH($B6,Tahsin!$C$5:$Y$5,0))),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "J18",
+     "rumus_sel_pertama": "=IFERROR(AVERAGEIF(J6:J17, \"<>0\"), \"\")"
+    }
+   ]
+  },
+  {
+   "nama": "Rekap Kelas",
+   "dimensi": "A1:R998",
+   "baris_maks": 998,
+   "kolom_maks": 18,
+   "sel_gabung": [],
+   "validasi": [],
+   "format_bersyarat": [],
+   "rumus": [
+    {
+     "rentang": "A2",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$301), \"\", 'Data Siswa'!$H$4)",
+     "larik": true
+    },
+    {
+     "rentang": "B2",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$301), \"\", 'Data Siswa'!$H$2)",
+     "larik": true
+    },
+    {
+     "rentang": "C2",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$301), \"\", 'Data Siswa'!$H$3)",
+     "larik": true
+    },
+    {
+     "rentang": "D2",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D27",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D52",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D77",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D102",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D127",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D152",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D177",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D202",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D227",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D252",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "D277",
+     "rumus_sel_pertama": "=FILTER('Data Siswa'!$B$2:$E$26, 'Data Siswa'!$C$2:$C$26 <> \"\")"
+    },
+    {
+     "rentang": "H2",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Juli\")",
+     "larik": true
+    },
+    {
+     "rentang": "H27",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Agustus\")",
+     "larik": true
+    },
+    {
+     "rentang": "H52",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"September\")",
+     "larik": true
+    },
+    {
+     "rentang": "H77",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Oktober\")",
+     "larik": true
+    },
+    {
+     "rentang": "H102",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"November\")",
+     "larik": true
+    },
+    {
+     "rentang": "H127",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Desember\")",
+     "larik": true
+    },
+    {
+     "rentang": "H152",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Januari\")",
+     "larik": true
+    },
+    {
+     "rentang": "H177",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Februari\")",
+     "larik": true
+    },
+    {
+     "rentang": "H202",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Maret\")",
+     "larik": true
+    },
+    {
+     "rentang": "H227",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"April\")",
+     "larik": true
+    },
+    {
+     "rentang": "H252",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Mei\")",
+     "larik": true
+    },
+    {
+     "rentang": "H277",
+     "rumus_sel_pertama": "=IF(ISBLANK($E$2:$E$26), \"\", \"Juni\")",
+     "larik": true
+    },
+    {
+     "rentang": "I2:I301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($E2,'B. Indonesia'!$B$7:$B$31,0),MATCH($H2,'B. Indonesia'!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "J2:J301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX('B. Indonesia'!$C$7:$Z$31,MATCH($E2,'B. Indonesia'!$B$7:$B$31,0),MATCH($H2,'B. Indonesia'!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "K2:K301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Matematika!$C$7:$Z$31,MATCH($E2,Matematika!$B$7:$B$31,0),MATCH($H2,Matematika!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "L2:L301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Matematika!$C$7:$Z$31,MATCH($E2,Matematika!$B$7:$B$31,0),MATCH($H2,Matematika!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "M2:M301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Tahfidz!$C$7:$Z$31,MATCH($E2,Tahfidz!$B$7:$B$31,0),MATCH($H2,Tahfidz!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "N2:N301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Tahfidz!$C$7:$Z$31,MATCH($E2,Tahfidz!$B$7:$B$31,0),MATCH($H2,Tahfidz!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "O2:O301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Tahsin!$C$7:$Z$31,MATCH($E2,Tahsin!$B$7:$B$31,0),MATCH($H2,Tahsin!$C$5:$Y$5,0)),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "P2:P301",
+     "rumus_sel_pertama": "=IF($E2=\"\",\"\",IFERROR(INDEX(Tahsin!$C$7:$Z$31,MATCH($E2,Tahsin!$B$7:$B$31,0),MATCH($H2,Tahsin!$C$5:$Y$5,0)+1),\"\"))",
+     "larik": true
+    },
+    {
+     "rentang": "R1",
+     "rumus_sel_pertama": "=FORMULATEXT(#REF!)"
+    }
+   ]
+  }
+ ],
+ "grafik": [
+  {
+   "sheet": "Grafik B. Indo",
+   "grafik": "chart1.xml",
+   "jenis": [
+    "lineChart"
+   ],
+   "rentang": []
+  },
+  {
+   "sheet": "Grafik Mtk",
+   "grafik": "chart2.xml",
+   "jenis": [
+    "lineChart"
+   ],
+   "rentang": []
+  }
+ ],
+ "sumber": "File kelas PG Kudus \"PG Kecil\" 2026-2027",
+ "diambil": "2026-12-09 oleh manajer, dari ekspor xlsx Google Drive"
+}
