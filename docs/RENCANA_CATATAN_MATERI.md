@@ -1782,5 +1782,63 @@ satu per butir). Diperiksa 8 Desember 2026.
 ### 18.4 Status
 
 Fase 6 **lulus Gerbang E dengan tiga perbaikan kecil** (18.2). Urutan:
-gabungkan #51 dan #52, terapkan migrasi 011, kerjakan R-F6-1 (boleh
-sesudah penggabungan, satu PR kecil), lalu aktivasi mengikuti panduan.
+gabungkan #51 dan #52, kerjakan R-F6-1 (boleh sesudah penggabungan, satu PR
+kecil), lalu aktivasi mengikuti panduan. Migrasi 011 dan pemeriksaan data
+nyata sudah selesai (18.5), jadi 18.3 tidak berlaku lagi.
+
+### 18.5 Migrasi 011 diterapkan dan data nyata diperiksa (9 Desember 2026)
+
+**Migrasi 011** diterapkan manajer ke proyek Supabase "Database LHM" atas izin
+pemilik, sebelum PR #52 digabung (aman: view belum dibaca kode mana pun di
+produksi). Isinya persis berkas di PR #52 tanpa `BEGIN`/`COMMIT` (alat migrasi
+membungkus transaksi sendiri). Pemeriksaan sesudahnya: `security_invoker=true`;
+hak `anon`/`authenticated`/`PUBLIC` **0**; kolom persis tujuh (`kelas_id`,
+`mapel`, `bulan`, `urutan_bulan`, `baris_sheet`, `nama_materi`, `tanggal`);
+isi 0 baris (tabel `nilai_materi` masih kosong); `anon` dan `authenticated`
+tidak bisa SELECT, `service_role` bisa. Tercatat di riwayat migrasi sebagai
+`011_kerangka_materi`. Pembatalan tetap `DROP VIEW IF EXISTS kerangka_materi;`.
+
+**Data nyata** (ekspor file kelas dan Master Rekap Juwana, Pati, Kudus dari
+Google Drive pemilik, diubah ke tabel 2D di luar repo, dijalankan dengan kode
+`ad52de2`: `bacaMateriDariTabel`, `rekonsiliasiMateri`, `temuanMateri`,
+penyaringan roster seperti `prosesMateriKelas`, lalu modul tampilan dengan
+kerangka):
+
+| | Juwana | Pati | Kudus (pertama kali) |
+|---|---|---|---|
+| Kelas terbaca, galat | 6, 0 | 7, 0 | 7, 0 |
+| Siswa per kelas | 17/13/5/5/7/10 | 24/25/25/22/14/17/**26** | 19/16/16/20/22/18/24 |
+| Baris `nilai_materi` | 5.978 | 8.164 | 17.163 |
+| Rekonsiliasi cocok / master kosong / tanpa NIS / hilang / selisih | **849** / 0 / 0 / 0 / 0 | **1.374** / 6 / 9 / 0 / 0 | **1.970** / 2 / 0 / 0 / 0 |
+| Kartu mapel-bulan orang tua | 849 | 1.365 | 1.898 (guru 1.970; selisihnya mapel yang seluruh barisnya tanpa nama) |
+| Label beda antarsiswa (guru / orang tua) | 0 / 0 | 0 / 0 | 0 / 0 |
+| Label kartu siswa ≠ kartu sekelas (pasangan diperiksa) | 0 (1.380) | 0 (2.323) | 0 (3.437) |
+| Kalimat berubah karena kerangka | 0 | 0 | 0 |
+| Teks rusak / "sangat kurang" ke orang tua | 0 / 0 | 0 / 0 | 0 / 0 |
+| Kelas-bulan berkartu sekelas | 27 dari 31 | 26 dari 29 | 31 dari 35 |
+
+Catatan:
+- Pati **persis sama** dengan Gerbang B (12.4): 1.374 / 6 / 9, kartu 1.365,
+  tanpa Bulan 5, teks 2, NIS kembar 3, kolom tanpa NIS 3, nyasar 2, nama
+  kosong 1. Kelas 6 terbaca 26 siswa. Temuan bagian 8 untuk Pati belum
+  dibetulkan di sheet.
+- Juwana bertambah dari 839 menjadi 849 kartu (data baru sejak 5 Desember),
+  tetap nol selisih; nama materi kosong turun dari 4 menjadi **2** (Kelas 4
+  B. Indonesia).
+- "Kalimat berubah 0" berarti data nyata saat ini belum memuat keadaan C1
+  (penilaian susulan sebagian siswa). Kerangka tidak mengubah apa pun pada
+  data yang ada, dan akan menyeragamkan label begitu keadaan itu muncul.
+- **Kudus, temuan baru untuk pemilik** (tidak menghalangi Juwana/Pati):
+  1. Teks di sel nilai: Kelas 1 B. Indonesia sel J10 (`-`), Kelas 4 IPA sel
+     L30 (`1 00`). Ketik ulang sebagai angka atau kosongkan.
+  2. Nilai di luar 0-100: Kelas 2A IPA sel M28 dan H29 (`108`).
+  3. Rekonsiliasi Kelas 2A, Oktober, IPA: satu siswa punya nilai materi
+     (rata-rata 100) tetapi rata-rata di Master kosong; periksa rumus Rekap
+     Kelas baris siswa itu (pola sama dengan cacat J100 Pati, bagian 2.2).
+  4. Baris bernilai tanpa nama materi: 36 (Kelas 3 Matematika 12, Kelas 5
+     Matematika 6, Kelas 6 B. Indonesia 3, Kelas 6 IPA 15). Kartu tetap
+     aman (label "penilaian ke-N"), tetapi orang tua tidak mendapat kalimat
+     untuk mapel yang seluruh barisnya tanpa nama. Ini juga kasus "bulan
+     yang seluruh namanya kosong tetapi bernilai" (11.6), kini terbukti di
+     data nyata tanpa galat.
+  5. `KELAS_DIHARAPKAN` bawaan di `sync.js` sudah sama dengan kelas Kudus.
