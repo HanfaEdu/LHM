@@ -958,7 +958,7 @@ export function PeringatanDini({ baris, target, materi, bulan }) {
  * Kartu "Materi yang Perlu Diperkuat Sekelas" (Fase 5, RENCANA_CATATAN_MATERI
  * bagian 14): materi pada bulan yang sedang dibuka yang belum sangat baik
  * pada sedikitnya 40% siswa yang dinilai, per mapel, hanya bila sedikitnya 5
- * siswa dinilai. Lima teratas terlihat; sisanya di lipatan "Lihat semua".
+ * siswa dinilai. Lima teratas terlihat; sisanya di lipatan "Lihat N lainnya".
  *
  * Bahasa guru, dipasang tepat di bawah Perlu Pendampingan, hanya di dasbor
  * wali kelas dan kepala sekolah -- TIDAK di rapor orang tua dan tidak
@@ -992,7 +992,7 @@ export function MateriPerluDiperkuat({ materi, bulan, target }) {
           </ul>
           {m.lipat.length > 0 && (
             <details className={gaya.lipatMateriKelas}>
-              <summary>Lihat semua ({m.jumlah})</summary>
+              <summary>Lihat {m.lipat.length} lainnya</summary>
               <ul className={gaya.daftarMateriKelas}>
                 {m.lipat.map((b) => (
                   <li key={b.baris}>{b.kalimat}</li>
@@ -1046,10 +1046,14 @@ const EMPTY = [];
  * sini dan tidak pernah di rapor orang tua. Daftar lengkap (4 materi atau
  * lebih) ada di <details>, tidak ikut tercetak.
  */
-export function CatatanMateriSiswa({ materi, bulanan, bulan, target }) {
+export function CatatanMateriSiswa({ materi, bulanan, bulan, target, kerangka }) {
   const mapel = useMapel();
+  /* `kerangka` (F6-1): penilaian seluruh kelas pada bulan ini, supaya satu
+     penilaian berlabel sama di kartu setiap siswa dan di kartu sekelas.
+     Kosong atau belum datang: label dihitung dari baris siswa ini saja,
+     lalu menyesuaikan sendiri begitu kerangkanya tiba. */
   const { perMapel } = susunKartuMateri({
-    baris: materi, bulanan, mapel, bulan, target, pembaca: 'guru',
+    baris: materi, bulanan, mapel, bulan, target, pembaca: 'guru', kerangka,
   });
   if (!perMapel.length) return null;
 

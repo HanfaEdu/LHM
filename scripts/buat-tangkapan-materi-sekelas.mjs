@@ -11,7 +11,7 @@
  *
  * Yang dihasilkan, pada ponsel 390 dan desktop 1280, skala 2:
  *   sekelas-{peran}-{lebar}.png          kartu saja, lipatan tertutup
- *   sekelas-{peran}-{lebar}-terbuka.png  kartu saja, "Lihat semua (9)" dibuka
+ *   sekelas-{peran}-{lebar}-terbuka.png  kartu saja, "Lihat 4 lainnya" dibuka
  *   sekelas-{peran}-{lebar}-konteks.png  Perlu Pendampingan dan kartu tepat di bawahnya
  *   sekelas-{peran}-{lebar}-agustus.png  bulan Agustus (isi lain, tanpa sisa Juli)
  *   cetak-bulanan-wali-kelas-halaman-N.png  hasil cetak laporan bulanan (kartu tidak ada)

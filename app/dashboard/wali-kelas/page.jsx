@@ -27,6 +27,7 @@ import {
   trenKetuntasan,
 } from '@/lib/statistik';
 import { poinUntuk } from '@/lib/poin';
+import { susunKerangka } from '@/lib/catatan-materi';
 import { tampilKelas } from '@/lib/kelas';
 import {
   CatatanMateriSiswa,
@@ -238,6 +239,10 @@ export default function DasborWaliKelas() {
     adaSkor && kelasId && bulan && baris.length ? `kelas|${kelasId}|${bulan}` : '',
     () => muatMateriKelas(kelasId, bulan)
   );
+  /* Kerangka penilaian kelas (F6-1): diturunkan dari materiKelas yang SUDAH
+     ada -- tanpa permintaan baru -- supaya label satu penilaian sama di kartu
+     siswa mana pun dan di kartu sekelas. */
+  const kerangkaMateri = useMemo(() => susunKerangka(materiKelas), [materiKelas]);
 
   if (galat) return <LayarGalat pesan={galat} />;
 
@@ -477,6 +482,7 @@ export default function DasborWaliKelas() {
                       bulanan={bulananSiswa}
                       bulan={bulan}
                       target={target}
+                      kerangka={kerangkaMateri}
                     />
                   </>
                 )}

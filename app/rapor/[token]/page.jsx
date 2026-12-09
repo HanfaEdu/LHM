@@ -396,6 +396,7 @@ export default function HalamanRapor({ params }) {
             server, atau salinan luring lama yang belum punya `materi`). */}
         <CatatanMateri
           materi={data.materi}
+          kerangka={data.kerangkaMateri}
           bulanan={data.bulanan}
           target={data.kelas.target_akademik}
           namaAnak={data.anak.nama_panggilan}
@@ -551,14 +552,14 @@ function GrafikAkademik({ bulanan, target }) {
    sini. Syarat tampil (RENCANA_CATATAN_MATERI 13.3): mapel hanya muncul
    bila anak punya rata-rata bulanan terisi untuk mapel dan bulan itu --
    disaring lib/tampil-catatan-materi.js. */
-function CatatanMateri({ materi, bulanan, target, namaAnak }) {
+function CatatanMateri({ materi, kerangka, bulanan, target, namaAnak }) {
   const jenjang = useJenjang();
   const mapel = useMemo(() => mapelUntuk(jenjang), [jenjang]);
   const baris = Array.isArray(materi) ? materi : [];
 
   const opsiBulan = useMemo(
-    () => bulanKartuMateri({ baris, bulanan, mapel, target, pembaca: 'ortu', namaPanggilan: namaAnak }),
-    [baris, bulanan, mapel, target, namaAnak]
+    () => bulanKartuMateri({ baris, kerangka, bulanan, mapel, target, pembaca: 'ortu', namaPanggilan: namaAnak }),
+    [baris, kerangka, bulanan, mapel, target, namaAnak]
   );
   const [pilihan, setPilihan] = useState('');
 
@@ -568,7 +569,7 @@ function CatatanMateri({ materi, bulanan, target, namaAnak }) {
   // (mis. berganti tahun ajaran) jatuh ke bawaan, tanpa efek samping.
   const bulan = opsiBulan.includes(pilihan) ? pilihan : opsiBulan[opsiBulan.length - 1];
   const { perMapel } = susunKartuMateri({
-    baris, bulanan, mapel, bulan, target, pembaca: 'ortu', namaPanggilan: namaAnak,
+    baris, kerangka, bulanan, mapel, bulan, target, pembaca: 'ortu', namaPanggilan: namaAnak,
   });
   if (!perMapel.length) return null;
 
