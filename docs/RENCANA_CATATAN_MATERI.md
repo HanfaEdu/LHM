@@ -1462,3 +1462,409 @@ Catatan:
    Juwana, lalu periksa satu rapor nyata dan dasbor wali kelas/kepala sekolah
    Juwana (termasuk kartu sekelas).
 4. Baru sesudah itu Pati (setelah Kelas 6 dilebarkan dan Fase 4 dipasang).
+
+---
+
+## 17. Fase 6: penyempurnaan dan kesiapan operasional (ketentuan dari manajer)
+
+Disusun 8 Desember 2026 setelah pemeriksaan ulang menyeluruh atas Fase 1-5
+(build, seluruh skrip uji dihitung ulang, kode sapu, `/api/rapor`, dan status
+produksi dibaca langsung). Bagian ini **mengikat**; bila bertentangan dengan
+bagian sebelumnya, bagian 17 menang. Aturan kerja bagian 0 tetap berlaku.
+
+### 17.1 Hasil pemeriksaan ulang (titik awal)
+
+- Seluruh uji hijau dengan jumlah persis seperti bagian 16; `npm run build`
+  bersih. Produksi sesuai bagian 15.1: `nilai_materi` RLS menyala, 0 baris,
+  izin tulis peramban 0, satu pemicu, `tolak_lintas_sekolah` ada, fungsi
+  warisan hilang, riwayat migrasi memuat 009 dan 010.
+- **Satu cacat yang terbukti (C1): label materi tidak konsisten antarsiswa
+  dan antara kartu siswa dengan kartu sekelas.** Label "…, ke-N" dan
+  "penilaian ke-N" dihitung dari baris milik **satu siswa** (Fase 1), sedangkan
+  kartu sekelas menghitung dari **gabungan baris kelas** (Fase 5). Karena sel
+  kosong hanya disimpan pada baris yang mayoritas terisi (4.3 langkah 4),
+  siswa yang tidak ikut penilaian susulan tidak punya baris itu, sehingga
+  nomornya bergeser. Contoh sintetis yang terbukti: 8 siswa, "Pecahan" di
+  baris 10 untuk semua dan "Pecahan" susulan di baris 20 untuk 3 siswa; baris
+  31 tanpa nama untuk semua dan baris 30 tanpa nama untuk 2 siswa.
+  Kartu sekelas: "Pecahan, ke-1" dan "penilaian ke-4 bulan Juli". Kartu siswa
+  ke-8: "Pecahan" dan "penilaian ke-2 bulan Juli" untuk penilaian yang sama.
+  Ini pertentangan di dalam aturan (bagian 11.2 R1 lawan 14.2), bukan
+  kelalaian pelaksana; pemeriksaan data nyata tidak menangkapnya karena
+  keadaannya belum muncul di data yang diperiksa.
+- Belum pernah dibuktikan: alur penuh **sheet → pembaca → modul → kartu**
+  dalam satu uji (tiap lapis diuji terpisah), dan pengalaman pemilik saat
+  aktivasi pertama (log, pemeriksaan sesudahnya, cara mundur).
+
+### 17.2 Tujuan Fase 6
+
+1. Memperbaiki C1 sehingga **satu penilaian (satu `baris_sheet`) selalu
+   berlabel sama** di rapor orang tua, Telusur, Perlu Pendampingan, dan kartu
+   sekelas, untuk siswa mana pun.
+2. Menutup celah uji dengan satu uji ujung-ke-ujung.
+3. Membuat aktivasi oleh pemilik aman dan mudah diperiksa: panduan langkah
+   demi langkah, kueri pemeriksaan hanya-baca, dan cara mundur yang jelas.
+4. Merapikan dua hal kecil yang sudah dicatat (bagian 16 catatan 2, dokumen).
+
+Bukan tujuan: mengubah kalimat yang disetujui di Gerbang A, ambang
+golongan, ambang 40% / 5 siswa, atau jalur `sinkronkanSemua()`.
+
+### 17.3 Butir kerja
+
+Satu cabang, satu PR draf, dengan **satu commit per butir** (supaya manajer
+bisa memeriksa dan, bila perlu, menolak per butir). Urutan wajib F6-1 → F6-6.
+
+#### F6-1 (M) Kerangka penilaian kelas: label konsisten
+
+**Keputusan manajer:** label dihitung dari **kerangka kelas** = daftar unik
+`(mapel, bulan, baris_sheet, nama_materi, tanggal)` seluruh siswa satu kelas.
+Penomoran ", ke-N" dan "penilaian ke-N" mengikuti urutan `baris_sheet` di
+kerangka itu. Akibat yang **diterima**: siswa yang hanya ikut penilaian
+pertama melihat "Pecahan, ke-1" walau ia tidak punya "ke-2"; label itu tetap
+bisa ditelusuri guru ke baris sheet yang sama.
+
+Perubahan:
+
+1. `lib/catatan-materi.js` (**izin khusus** untuk butir ini saja):
+   - `siapkanBaris(semuaBaris, kode, bulan, pembaca, kerangka)` menerima
+     parameter kelima opsional `kerangka` (larik baris berbentuk sama, tanpa
+     `nis`/`nilai`/`status`). Bila `kerangka` larik tak kosong, `jumlah`,
+     `urutan`, dan nomor "penilaian ke-N" dihitung dari kerangka (disaring
+     mapel dan bulan, diurut `baris_sheet`, unik per `baris_sheet`), lalu label
+     ditempelkan ke baris siswa menurut `baris_sheet`. Baris siswa yang
+     `baris_sheet`-nya tidak ada di kerangka memakai perilaku lama (aman,
+     tidak melempar). Tanpa `kerangka`, perilaku **identik** dengan sekarang.
+   - `susunCatatanSiswa({ ..., kerangka })` dan
+     `alasanMateri(baris, mapel, bulan, target, kerangka)` meneruskannya.
+   - Nama, tanggal, dan bulan untuk label diambil dari kerangka bila ada
+     (satu sumber), supaya baris tanpa nama di satu siswa tidak berbeda
+     dengan siswa lain.
+   - **Kalimat tidak berubah** selain label. `uji-catatan-materi` lama (145)
+     wajib tetap hijau **tanpa diubah**; uji baru ditambahkan.
+2. `lib/ringkasan-materi-kelas.js`: bangun kerangka dengan fungsi bersama
+   (lihat butir 3) dan teruskan ke `siapkanBaris`, sehingga kode label tidak
+   ditulis dua kali.
+3. Fungsi bersama `susunKerangka(baris)` di `lib/catatan-materi.js`: dari baris
+   (dengan atau tanpa `nis`), kembalikan kerangka unik per
+   `(mapel, bulan dibakukan, baris_sheet)`; nama = nama pertama yang tidak
+   kosong, tanggal = tanggal sah pertama. Murni dan tahan `null`/bukan larik.
+4. **Dasbor** (`lib/tampil-catatan-materi.js`, `app/dashboard/komponen.jsx`,
+   kedua halaman):
+   - Perlu Pendampingan dan kartu sekelas: kerangka dari `materiKelas` yang
+     sudah dimuat (tanpa permintaan baru).
+   - Telusur wali kelas: bila bulan Telusur sama dengan bulan halaman, pakai
+     kerangka dari `materiKelas`; Telusur memang mengikuti bulan halaman (13.5),
+     jadi ini selalu benar di wali kelas.
+   - Telusur kepala sekolah: kelas siswa bisa berbeda dari kelas fokus. Bila
+     sama, pakai `materiKelas`; bila berbeda, muat kerangka malas lewat fungsi
+     baru `muatKerangkaMateri(kelasId, bulan)` di `lib/data-dasbor.js`
+     (`ambilSemua`, `.order('id')`, kolom `mapel, bulan, baris_sheet,
+     nama_materi, tanggal` saja). Kunci `useMuatMalas` memuat kelas dan bulan.
+   - Gagal memuat kerangka = `[]` = perilaku lama (label per siswa), tanpa
+     pesan galat. Kartu **tidak boleh** menunggu kerangka untuk tampil; bila
+     kerangka datang belakangan, label menyesuaikan.
+5. **Rapor orang tua** (`app/api/rapor/route.js`, `app/rapor/[token]/page.jsx`):
+   - Respons mendapat bidang baru `kerangkaMateri`: kerangka kelas anak itu
+     untuk tahun ajaran yang dipilih, **hanya** kolom `mapel, bulan,
+     baris_sheet, nama_materi, tanggal`. Dilarang memuat `nis`, `nilai`,
+     `status`, jumlah siswa, atau apa pun yang dapat dihitung menjadi nilai atau
+     kehadiran teman.
+   - Sumber: view baru (butir 6) agar satu permintaan cukup (kira-kira 300
+     baris per kelas per tahun, bukan ribuan). Bila view belum ada atau galat:
+     `kerangkaMateri: []` dan rapor berperilaku seperti sekarang.
+   - Ingat: rapor hanya menampilkan baris milik anak; kerangka hanya dipakai
+     untuk menomori label.
+6. **Migrasi `migrasi/011-kerangka-materi.sql`** (ditulis pelaksana, **tidak
+   dijalankan**; manajer yang menerapkan atas izin pemilik, seperti 15.1):
+   view `kerangka_materi` = `SELECT DISTINCT kelas_id, mapel, bulan,
+   urutan_bulan, baris_sheet, nama_materi, tanggal FROM nilai_materi` dengan
+   `WITH (security_invoker = true)` sehingga RLS `nilai_materi` tetap berlaku;
+   `REVOKE ALL ... FROM anon, authenticated` lalu `GRANT SELECT` hanya bila
+   dasbor memakainya (bila dasbor cukup dengan tabel, biarkan view hanya untuk
+   `service_role`, dan tulis alasannya). Pola aman diulang, bagian pemeriksaan
+   sesudah migrasi, dan pembatalan `DROP VIEW IF EXISTS kerangka_materi;` di
+   akhir, seperti 009/010. Catatan: bila guru mengubah nama materi di satu sel
+   saja, dua baris kerangka dengan `baris_sheet` sama dapat muncul;
+   `susunKerangka` di aplikasi tetap menyatukannya (nama pertama menang), jadi
+   view tidak perlu sempurna.
+
+Uji wajib F6-1:
+- `uji-catatan-materi.mjs`: kasus C1 persis seperti 17.1 (susulan 3 siswa,
+  baris tanpa nama sebagian) → label siswa mana pun = label kartu sekelas
+  untuk tiap `baris_sheet`; tanpa kerangka → keluaran lama byte demi byte;
+  kerangka berisi nama berbeda untuk `baris_sheet` sama → nama pertama;
+  kerangka `null`/`[]`/bukan larik → perilaku lama; baris siswa yang tak ada
+  di kerangka → tidak melempar, label lama.
+- `uji-ringkasan-materi-kelas.mjs` tetap 100 lolos plus kasus C1.
+- `uji-tampilan-dasbor.mjs`: Telusur wali kelas, Telusur kepala sekolah
+  (kelas siswa = dan ≠ kelas fokus), Perlu Pendampingan, kartu sekelas:
+  label sama untuk satu penilaian; kerangka gagal dimuat → halaman seperti
+  sebelum Fase 6.
+- `uji-privasi-rapor.mjs`: `kerangkaMateri` hanya memuat lima kolom yang
+  diizinkan; tidak ada `nis`, `nilai`, `status`; token siswa A tidak
+  mendapat kerangka kelas lain; view tidak ada → `[]` dan halaman tetap.
+  Uji Fase 5 "respons identik" diganti menjadi "identik kecuali bidang
+  `kerangkaMateri`", dan alasannya ditulis di komentar uji.
+- Migrasi 011 di Postgres sungguhan seperti uji 010 bila caranya tersedia:
+  `security_invoker` membuat wali kelas kelas A tidak melihat kerangka kelas B.
+- Mutasi wajib dilaporkan: kerangka diabaikan (label per siswa lagi),
+  kerangka memuat `nilai`, urutan kerangka menurun, kerangka lintas bulan.
+
+#### F6-2 (S) Uji ujung-ke-ujung sintetis
+
+Berkas baru `scripts/uji-alur-materi.mjs`: satu kelas sintetis 26 siswa dalam
+bentuk tabel 2D sheet (tiga mapel, dua bulan) dimasukkan ke
+`bacaMateriDariTabel` (memuat `sync.js` di `vm` seperti `uji-sinkron-materi`),
+hasilnya dipetakan seperti `prosesMateriKelas` (tanpa jaringan), lalu ke
+`susunCatatanSiswa` (guru dan orang tua, dengan kerangka), `alasanMateri`, dan
+`ringkasMateriKelas`. Fixture memuat: izin/sakit huruf campur, teks `90'`,
+nilai 105, baris tanpa nama dengan dan tanpa tanggal, bulan yang seluruh
+namanya kosong **tetapi bernilai** (belum pernah teruji di data nyata, 11.6),
+nama kembar, penilaian susulan 3 siswa, nama 61 huruf, kolom tanpa NIS,
+NIS kembar. Pemeriksaan:
+- tidak ada galat dan tidak ada `undefined`/`NaN`/`null`/`[object` di kalimat;
+- untuk setiap `(mapel, bulan, baris_sheet)`, label sama di seluruh siswa dan
+  di kartu sekelas;
+- rata-rata nilai per siswa-mapel-bulan dari baris pembaca = rata-rata yang
+  dihitung langsung dari tabel 2D (meniru rekonsiliasi);
+- "sangat kurang" nol kali di kalimat orang tua;
+- siswa tanpa NIS dan kolom kembar tidak menghasilkan kalimat.
+Mutasi wajib: matikan kerangka di salah satu lapis → uji merah.
+
+#### F6-3 (S) Panduan aktivasi dan pemulihan untuk pemilik
+
+Berkas baru `docs/PANDUAN_AKTIVASI_MATERI.md`, bahasa sederhana untuk pemilik
+(bukan programmer), berurutan dan bisa dicentang. Isi wajib:
+1. Prasyarat: PR Fase 6 digabung; migrasi 011 diterapkan manajer.
+2. Memasang `sync.js` di Apps Script satu sekolah (rujuk `docs/LAYANAN_WA.md`
+   bagian 2), mengisi `KELAS_DIHARAPKAN` (**bawaan berkas adalah daftar
+   Kudus**: Juwana dan Pati wajib diganti), `FILE_KELAS`, dan
+   `KAPASITAS_KELAS_KHUSUS`. Peringatan tebal: ketiganya tidak dikomit.
+3. Menjalankan **Cek Kesehatan Materi**: contoh keluaran yang wajar untuk
+   Juwana dan Pati (dari bagian 12.3 langkah 4 dan 12.4), dan arti tiap jenis
+   temuan dengan tindakan di sheet (rujuk bagian 8).
+4. Aktivasi Juwana: `AKTIFKAN_MATERI = true`, **Sinkronkan Materi** sekali,
+   contoh log yang benar (`[OK] Materi kelas …: N siswa, M baris`), dan arti
+   tiap baris `[GAGAL]` beserta tindakannya (termasuk sapu 409 dan kapan boleh
+   memakai menu "izinkan pengurangan besar").
+5. Memasang pemicu harian `sinkronkanMateri` secara manual (Apps Script →
+   Pemicu → berbasis waktu → harian), di jam **sesudah** pemicu
+   `sinkronkanSemua`; cara memastikan surel galat pemicu aktif.
+6. Pemeriksaan sesudah sinkron: jalankan kueri di
+   `perawatan/periksa-nilai-materi.sql` (F6-4) dan bandingkan dengan log;
+   lalu buka satu rapor nyata dan dasbor wali kelas/kepala sekolah Juwana
+   (kartu siswa, Perlu Pendampingan, kartu sekelas). Daftar hal yang dilihat.
+7. **Cara mundur**, dari yang paling ringan:
+   (a) `AKTIFKAN_MATERI = false` dan hapus pemicu: data berhenti diperbarui,
+   tampilan tetap; (b) sembunyikan dari pengguna untuk satu sekolah: kueri
+   hapus `nilai_materi` per sekolah yang ada di `perawatan/` (F6-4), setelah
+   langkah (a) agar tidak terisi lagi; semua kartu otomatis hilang dan halaman
+   kembali seperti sebelum fitur; (c) pembatalan total: bagian pembatalan
+   migrasi 011 lalu 010 (manajer).
+8. Baru sesudah Juwana bersih satu minggu: Pati (Kelas 6 dilebarkan sesuai
+   `docs/KELAS_LEBIH_25.md`, temuan bagian 8 dibereskan).
+9. Pemeriksaan rutin bulanan (5 menit): pemicu masih ada, log terakhir
+   `[OK]`, Cek Kesehatan Materi tidak bertambah temuan baru.
+
+#### F6-4 (S) Kueri perawatan hanya-baca dan kueri mundur
+
+- `perawatan/periksa-nilai-materi.sql`: **hanya SELECT**, dengan parameter
+  kode sekolah di satu tempat di atas berkas. Isi: jumlah baris per kelas,
+  mapel, bulan; sebaran `status`; jumlah siswa berbeda per kelas; waktu
+  `disinkron_pada` terbaru per kelas (untuk melihat data basi); siswa yang
+  punya `nilai_materi` tetapi tidak punya `nilai_bulanan` di bulan sama
+  (cocok dengan rekonsiliasi); baris dengan NIS atau kelas sekolah lain
+  (harus 0).
+- `perawatan/hapus-nilai-materi-sekolah.sql`: hapus `nilai_materi` satu
+  sekolah, dibungkus `BEGIN; … SELECT jumlah; -- ROLLBACK/COMMIT` dengan
+  komentar besar "jalankan hanya setelah AKTIFKAN_MATERI = false". Ikuti gaya
+  `perawatan/bersihkan-data.sql`.
+- Tidak ada yang dijalankan ke produksi oleh pelaksana. Bila tersedia
+  Postgres lokal, uji keduanya di sana dan tempel keluarannya.
+
+#### F6-5 (S) Rapikan teks lipatan kartu sekelas
+
+Bagian 16 catatan 2: `Lihat semua ({m.jumlah})` menjadi
+`Lihat {m.lipat.length} lainnya`, karena lipatan hanya berisi sisanya.
+Perbarui uji yang memeriksa teks itu dan tangkapan layar
+`docs/tangkapan-fase5/` yang memuat lipatan (buat ulang lewat skrip yang
+ada). Tidak ada perubahan lain pada kartu.
+
+#### F6-6 (S) Kebersihan dokumen
+
+Di dokumen ini saja, tanpa mengubah keputusan:
+- tambahkan di paling atas (sesudah judul) kotak **"Status saat ini"** 5-8
+  baris: fase yang selesai, migrasi yang sudah di produksi, langkah pemilik
+  berikutnya, dan rujukan ke `docs/PANDUAN_AKTIVASI_MATERI.md`;
+- tandai kalimat yang sudah usang dengan catatan pendek, bukan dihapus:
+  bagian 5 Fase 5 (pencocokan "No Modul", dibatalkan 14.1), bagian 12.3
+  langkah 2 (migrasi 010 sudah diterapkan, 15.1), bagian 8 butir 7 (idem).
+
+### 17.4 Yang TIDAK boleh disentuh di Fase 6
+
+- `sinkronkanSemua()`, `sinkronkanDariMaster`, `bacaMasterRekap`, `kirim`,
+  `bacaMateriDariTabel`, `rekonsiliasiMateri`, `sync-pg.js`,
+  `app/api/sync/route.js`, `lib/sinkron-terikat.js`, migrasi 001-010.
+  (`sync.js` sama sekali tidak perlu berubah di Fase 6. Bila ternyata
+  perlu, **berhenti dan laporkan**.)
+- Kalimat dan ambang di `lib/catatan-materi.js` dan
+  `lib/ringkasan-materi-kelas.js`; satu-satunya perubahan modul yang
+  diizinkan adalah F6-1 butir 1 dan 3.
+- Tidak ada pustaka baru, tidak ada data nyata siswa, tidak ada SQL ke
+  produksi.
+
+### 17.5 Gerbang E (manajer)
+
+Manajer: menghitung ulang semua uji (seluruh daftar bagian 16 ditambah
+`uji-alur-materi`); membaca diff per commit; membuat mutasi sendiri pada F6-1;
+menjalankan kerangka pada data nyata Juwana dan Pati dan memastikan **nol**
+`baris_sheet` dengan label berbeda antarsiswa atau antara kartu siswa dan
+kartu sekelas, sambil memastikan jumlah kartu mapel-bulan orang tua tetap
+839 (Juwana) dan 1.365 (Pati) dan seluruh kalimat lain tidak berubah selain
+label; memeriksa `kerangkaMateri` di respons rapor (hanya lima kolom);
+menerapkan migrasi 011 atas izin pemilik dan memeriksanya; meninjau panduan
+F6-3 dari sudut pandang pemilik. Pelaksana **tidak** menyatakan fase selesai.
+
+### 17.6 Sesudah Fase 6
+
+Pengaktifan mengikuti `docs/PANDUAN_AKTIVASI_MATERI.md`: Juwana dulu, rapor
+dan dasbor nyata ditinjau pemilik, satu minggu berjalan bersih, baru Pati.
+Hal yang **ditunda sampai ada data lapangan** (jangan dikerjakan di Fase 6):
+ambang 40% kartu sekelas (bagian 16 catatan 3), pencatatan waktu sinkron
+materi bila log pertama menunjukkan lebih dari 150 detik (penjaga 270 detik
+sudah ada; bila kelas yang sama berulang kali tidak terproses, manajer akan
+merancang "lanjutkan dari kelas terakhir"), dan penyeragaman istilah
+PTS/PAS (bagian 9).
+
+---
+
+## 18. Gerbang E (Fase 6): hasil pemeriksaan manajer
+
+PR Fase 6: HanfaEdu/LHM#52, kepala `ad52de2`, enam commit (F6-1 sampai F6-6,
+satu per butir). Diperiksa 8 Desember 2026.
+
+### 18.1 Yang lulus
+
+- **Batas sentuh (17.4):** `sync.js`, `sync-pg.js`, `app/api/sync/route.js`,
+  `lib/sinkron-terikat.js`, dan migrasi 001-010 tidak berubah. Kasus uji lama
+  tidak diubah (uji catatan-materi hanya bertambah; uji ringkasan hanya
+  satu baris `import`).
+- **Uji, dihitung ulang manajer:** catatan-materi **175** (145 + 30),
+  ringkasan-materi-kelas **105**, alur-materi **27** (baru), sinkron-materi
+  **202** (termasuk migrasi 011 di Postgres sungguhan), sinkron-pg 18,
+  sinkron-terikat 92, sinkron 40, statistik 34, jenjang 49, cakupan-jenjang 31,
+  ketahanan-data 74, tampilan-dasbor **424**, privasi-rapor **90**,
+  cetak-dasbor 239, cetak-rapor 20. Build bersih. Nol gagal.
+- **Cacat C1 beres:** kasus 17.1 dijalankan ulang pada kode baru. Penilaian
+  yang sama kini berlabel "Pecahan, ke-1" dan "penilaian ke-4 bulan Juli" di
+  kartu sekelas, kartu siswa (guru dan orang tua), dan Perlu Pendampingan.
+  Tanpa kerangka, atau dengan kerangka bulan lain, keluaran sama persis
+  dengan sebelum Fase 6.
+- **Mutasi manajer, 6 dari 6 tertangkap:** kerangka diabaikan (11 merah di
+  tiga uji), kerangka lintas bulan (3), Perlu Pendampingan tanpa kerangka
+  (6 merah di uji tampilan), nama terakhir menang (1), kerangka membawa
+  `nilai` (2), urutan kerangka menurun (20).
+- **Privasi:** `/api/rapor` membaca view `kerangka_materi` per `kelas_id`,
+  lima kolom, dan menyaringnya lagi lewat `susunKerangka`; galat atau view
+  belum ada berarti `[]` dan rapor seperti sebelum Fase 6. Migrasi 011:
+  view `security_invoker`, tanpa hak `anon`/`authenticated`, aman diulang,
+  ada pembatalan. Dasbor tidak bergantung pada view (memakai tabel ber-RLS).
+- **Panduan dan kueri:** `docs/PANDUAN_AKTIVASI_MATERI.md` lengkap dan
+  terbaca untuk pemilik; `perawatan/periksa-nilai-materi.sql` satu kueri
+  SELECT tunggal (cocok untuk SQL Editor); kueri hapus dijaga kode sekolah
+  dan berakhir `ROLLBACK`.
+- PR #51 dan #52 dapat digabung tanpa konflik dalam urutan mana pun.
+
+### 18.2 Tiga perbaikan kecil (R-F6-1), tidak menghalangi penggabungan
+
+1. **Panduan bagian 4, baris "Batas waktu"** menulis "kelas yang selesai
+   tidak diulang tanpa guna". Itu keliru: `jalankanSinkronMateri` selalu
+   mulai dari kelas pertama `FILE_KELAS`. Ganti dengan: "Jalankan lagi. Bila
+   kelas yang sama selalu tertinggal, laporkan ke manajer (bagian 17.6)."
+2. **Kueri hapus di SQL Editor Supabase:** editor itu umumnya hanya
+   menampilkan hasil perintah **terakhir**, padahal perintah terakhirnya
+   `ROLLBACK`, jadi uji kering kemungkinan tidak memperlihatkan jumlah apa
+   pun. Pisahkan menjadi dua langkah: (a) satu kueri SELECT pratinjau
+   (jumlah yang akan dihapus); (b) `BEGIN; DELETE …; SELECT` sesudah; lalu
+   `COMMIT`, dengan petunjuk panduan bagian 7(b) disesuaikan.
+3. **Komentar `siapkanBaris`** menyebut baris siswa yang tak ada di kerangka
+   "tidak menggeser penilaian lain". Sebenarnya ia ikut disisipkan ke
+   penomoran, sehingga nomor "penilaian ke-N" sesudahnya bergeser untuk
+   siswa itu. Ini hanya terjadi bila kerangka dan baris siswa berasal dari
+   sumber berbeda (praktis tidak terjadi, karena keduanya dari tabel yang
+   sama). Cukup perbaiki komentarnya; perilakunya diterima.
+
+### 18.3 Belum dapat dilakukan di sini
+
+- **Data nyata Juwana dan Pati** (17.5: nol label berbeda, 839 dan 1.365
+  kartu tetap) belum dijalankan ulang karena berkas data nyata tidak ada di
+  lingkungan pemeriksaan ini. Pengganti sementara: uji alur 26 siswa dan
+  kasus C1. Wajib dibuktikan lewat pemeriksaan panduan bagian 6 setelah
+  sinkron pertama Juwana.
+- **Migrasi 011 belum diterapkan.** Diterapkan manajer setelah PR #52
+  digabung dan pemilik memberi izin tertulis; lalu empat pemeriksaan di
+  akhir berkasnya.
+
+### 18.4 Status
+
+Fase 6 **lulus Gerbang E dengan tiga perbaikan kecil** (18.2). Urutan:
+gabungkan #51 dan #52, kerjakan R-F6-1 (boleh sesudah penggabungan, satu PR
+kecil), lalu aktivasi mengikuti panduan. Migrasi 011 dan pemeriksaan data
+nyata sudah selesai (18.5), jadi 18.3 tidak berlaku lagi.
+
+### 18.5 Migrasi 011 diterapkan dan data nyata diperiksa (9 Desember 2026)
+
+**Migrasi 011** diterapkan manajer ke proyek Supabase "Database LHM" atas izin
+pemilik, sebelum PR #52 digabung (aman: view belum dibaca kode mana pun di
+produksi). Isinya persis berkas di PR #52 tanpa `BEGIN`/`COMMIT` (alat migrasi
+membungkus transaksi sendiri). Pemeriksaan sesudahnya: `security_invoker=true`;
+hak `anon`/`authenticated`/`PUBLIC` **0**; kolom persis tujuh (`kelas_id`,
+`mapel`, `bulan`, `urutan_bulan`, `baris_sheet`, `nama_materi`, `tanggal`);
+isi 0 baris (tabel `nilai_materi` masih kosong); `anon` dan `authenticated`
+tidak bisa SELECT, `service_role` bisa. Tercatat di riwayat migrasi sebagai
+`011_kerangka_materi`. Pembatalan tetap `DROP VIEW IF EXISTS kerangka_materi;`.
+
+**Data nyata** (ekspor file kelas dan Master Rekap Juwana, Pati, Kudus dari
+Google Drive pemilik, diubah ke tabel 2D di luar repo, dijalankan dengan kode
+`ad52de2`: `bacaMateriDariTabel`, `rekonsiliasiMateri`, `temuanMateri`,
+penyaringan roster seperti `prosesMateriKelas`, lalu modul tampilan dengan
+kerangka):
+
+| | Juwana | Pati | Kudus (pertama kali) |
+|---|---|---|---|
+| Kelas terbaca, galat | 6, 0 | 7, 0 | 7, 0 |
+| Siswa per kelas | 17/13/5/5/7/10 | 24/25/25/22/14/17/**26** | 19/16/16/20/22/18/24 |
+| Baris `nilai_materi` | 5.978 | 8.164 | 17.163 |
+| Rekonsiliasi cocok / master kosong / tanpa NIS / hilang / selisih | **849** / 0 / 0 / 0 / 0 | **1.374** / 6 / 9 / 0 / 0 | **1.970** / 2 / 0 / 0 / 0 |
+| Kartu mapel-bulan orang tua | 849 | 1.365 | 1.898 (guru 1.970; selisihnya mapel yang seluruh barisnya tanpa nama) |
+| Label beda antarsiswa (guru / orang tua) | 0 / 0 | 0 / 0 | 0 / 0 |
+| Label kartu siswa ≠ kartu sekelas (pasangan diperiksa) | 0 (1.380) | 0 (2.323) | 0 (3.437) |
+| Kalimat berubah karena kerangka | 0 | 0 | 0 |
+| Teks rusak / "sangat kurang" ke orang tua | 0 / 0 | 0 / 0 | 0 / 0 |
+| Kelas-bulan berkartu sekelas | 27 dari 31 | 26 dari 29 | 31 dari 35 |
+
+Catatan:
+- Pati **persis sama** dengan Gerbang B (12.4): 1.374 / 6 / 9, kartu 1.365,
+  tanpa Bulan 5, teks 2, NIS kembar 3, kolom tanpa NIS 3, nyasar 2, nama
+  kosong 1. Kelas 6 terbaca 26 siswa. Temuan bagian 8 untuk Pati belum
+  dibetulkan di sheet.
+- Juwana bertambah dari 839 menjadi 849 kartu (data baru sejak 5 Desember),
+  tetap nol selisih; nama materi kosong turun dari 4 menjadi **2** (Kelas 4
+  B. Indonesia).
+- "Kalimat berubah 0" berarti data nyata saat ini belum memuat keadaan C1
+  (penilaian susulan sebagian siswa). Kerangka tidak mengubah apa pun pada
+  data yang ada, dan akan menyeragamkan label begitu keadaan itu muncul.
+- **Kudus, temuan baru untuk pemilik** (tidak menghalangi Juwana/Pati):
+  1. Teks di sel nilai: Kelas 1 B. Indonesia sel J10 (`-`), Kelas 4 IPA sel
+     L30 (`1 00`). Ketik ulang sebagai angka atau kosongkan.
+  2. Nilai di luar 0-100: Kelas 2A IPA sel M28 dan H29 (`108`).
+  3. Rekonsiliasi Kelas 2A, Oktober, IPA: satu siswa punya nilai materi
+     (rata-rata 100) tetapi rata-rata di Master kosong; periksa rumus Rekap
+     Kelas baris siswa itu (pola sama dengan cacat J100 Pati, bagian 2.2).
+  4. Baris bernilai tanpa nama materi: 36 (Kelas 3 Matematika 12, Kelas 5
+     Matematika 6, Kelas 6 B. Indonesia 3, Kelas 6 IPA 15). Kartu tetap
+     aman (label "penilaian ke-N"), tetapi orang tua tidak mendapat kalimat
+     untuk mapel yang seluruh barisnya tanpa nama. Ini juga kasus "bulan
+     yang seluruh namanya kosong tetapi bernilai" (11.6), kini terbukti di
+     data nyata tanpa galat.
+  5. `KELAS_DIHARAPKAN` bawaan di `sync.js` sudah sama dengan kelas Kudus.
