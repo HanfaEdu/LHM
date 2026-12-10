@@ -43,8 +43,8 @@ const kodeAsli = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
 function muat({ aktif = false, fileKelas = {}, jaringan = null, berkas = {} } = {}) {
   let kode = kodeAsli;
   if (aktif) {
-    if (!kode.includes('const AKTIFKAN_MATERI = false;')) throw new Error('baris AKTIFKAN_MATERI tidak ditemukan');
-    kode = kode.replace('const AKTIFKAN_MATERI = false;', 'const AKTIFKAN_MATERI = true;');
+    if (!kode.includes('const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;')) throw new Error('baris AKTIFKAN_MATERI tidak ditemukan');
+    kode = kode.replace('const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;', 'const AKTIFKAN_MATERI = true;');
   }
   const dialog = [];
   const log = [];

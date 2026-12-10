@@ -285,7 +285,7 @@ console.log('\n--- pembacaan kolom di Apps Script (sync.js) ---');
     const c = { ...ctx };
     vm.createContext(c);
     vm.runInContext(
-      kode.replace(/const JENJANG_SEKOLAH = '[^']*';/, `const JENJANG_SEKOLAH = '${nilai}';`),
+      kode.replace(/const JENJANG_SEKOLAH = KONFIG\.ada \? \(KONFIG\.jenjang \|\| '[^']*'\) : '[^']*';/, `const JENJANG_SEKOLAH = '${nilai}';`),
       c
     );
     return c.jenjangRapi();
