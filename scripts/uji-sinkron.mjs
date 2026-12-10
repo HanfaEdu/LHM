@@ -248,7 +248,7 @@ const barisKapasitas = (nilai, kapasitasKhusus) => temuanKesehatan(nilai, kapasi
 
   /* Kegagalan materi tidak mengganggu sinkron nilai: nilai tetap jalan walau
      jalur materi dinyalakan dan gagal total. */
-  const aktif = kode.replace('const AKTIFKAN_MATERI = KONFIG.aktifkanMateri || false;', 'const AKTIFKAN_MATERI = true;');
+  const aktif = kode.replace('const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;', 'const AKTIFKAN_MATERI = true;');
   if (aktif === kode) throw new Error('baris AKTIFKAN_MATERI tidak ditemukan');
   const ctx2 = {
     Logger: { log() {} },

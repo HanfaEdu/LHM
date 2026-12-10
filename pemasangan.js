@@ -2833,7 +2833,7 @@ function pasangKunciSinkron(opsi) {
       throw pmTolak('Alamat aplikasi harus diawali https:// dan tanpa spasi. Tidak ada yang disimpan.');
     }
     const b = ui.prompt('Pasang Kunci Sinkron (2 dari 2)',
-      'Kunci sinkron: HARUS SAMA PERSIS dengan yang terdaftar di Vercel untuk sekolah ini. Nilainya tidak akan ditampilkan lagi.', ui.ButtonSet.OK_CANCEL);
+      'Kunci sinkron bersama (sama untuk semua sekolah, sama dengan SYNC_SHARED_SECRET di Vercel). Nilainya tidak akan ditampilkan lagi.', ui.ButtonSet.OK_CANCEL);
     if (b.getSelectedButton() !== ui.Button.OK) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang disimpan.' };
     const kunci = String(b.getResponseText() || '').trim();
     if (kunci.length < PM_MIN_KUNCI || /\s/.test(kunci)) {

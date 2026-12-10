@@ -10,7 +10,7 @@
  *   A. muatKonfigurasi_ identik di sync.js dan sync-pg.js (teks fungsi)
  *   B. pemuat tanpa/separuh layanan Google: tidak pernah melempar, semua null, konstanta = nilai kode
  *   C. Pengaturan sah: nilai, peta kelas, konstanta turunan
- *   D. setiap jenis Pengaturan rusak: KONFIG.galat berisi pesan, nilai rusak jatuh ke kode, menu tetap tampil
+ *   D. setiap jenis Pengaturan rusak: KONFIG.galat berisi pesan, nilai TIDAK jatuh ke kode, menu tetap tampil
  *   E. Script Properties (APP_URL, SYNC_SECRET); sheet Pengaturan kosong = belum ada
  *   F. siapkanPengaturan: tata letak, validasi, proteksi, nilai awal dari konstanta, menolak menimpa
  *   G. onOpen dan submenu Pemasangan (hanya item yang sudah ada fungsinya)
@@ -19,6 +19,7 @@
  *   J. Pasang Kunci Sinkron: nilai kunci tidak pernah ke log, dialog, laporan, atau sheet
  *   K. kepala Cek Kesehatan Data
  *   L. lingkup global: sync.js + pemasangan.js dalam kedua urutan
+ *   N. gagal-tertutup (R1): Pengaturan ada tetapi bermasalah -> tidak ada pengiriman; konstanta dari Pengaturan saja
  *   M. "tidak tersentuh": fungsi lama sync.js / sync-pg.js identik dengan versi di main (selain onOpen)
  */
 import { execFileSync } from 'node:child_process';
@@ -188,9 +189,9 @@ for (const berkas of BERKAS) {
   periksa(`${berkas} area dan link kosong di Pengaturan -> "" (bukan nilai kode)`, w.ev('AREA_SEKOLAH') === '' && w.ev('LINK_LHM') === '' && w.galat() === '');
   const w2 = muat({ berkas, pemasangan: false, siapkan: dengan({ a: { 10: '', 11: '', 12: '', 13: '', 14: '', 15: '', 7: '', 8: '', 9: '' }, kelas: [] }) });
   const k = w2.konfig();
-  periksa(`${berkas} sel opsional kosong -> null, tanpa galat; tanpa baris kelas -> daftar kode dipakai`,
+  periksa(`${berkas} sel opsional kosong -> null, tanpa galat; tanpa baris kelas -> KELAS_DIHARAPKAN = [] (bukan daftar kode)`,
     k.cadangan === null && k.aktifkanMateri === null && k.modeMaster === null && k.jamSinkron === null && k.tahunAjaran === null &&
-    k.idFolder === null && k.galat.length === 0 && k.kelasDiharapkan === null && w2.ev('KELAS_DIHARAPKAN').length === (berkas === 'sync.js' ? 7 : 1));
+    k.idFolder === null && k.galat.length === 0 && k.kelasDiharapkan === null && JSON.stringify(w2.ev('KELAS_DIHARAPKAN')) === '[]');
   const w3 = muat({ berkas, pemasangan: false, siapkan: dengan({ kelas: [[1, 'Wali', 24, '', '', '', '', ''], [2.0, '', '', '', '', '', '', '']] }) });
   periksa(`${berkas} nama kelas yang tersimpan sebagai angka (1, 2) dibaca sebagai "1", "2"`, JSON.stringify(w3.konfig().kelasDiharapkan) === JSON.stringify(['1', '2']) && w3.galat() === '');
   const w4 = muat({ berkas, pemasangan: false, siapkan: dengan({ a: { 2: 'SDYFJ', 11: 'ya', 12: 'salin', 5: 'sd' } }) });
@@ -198,7 +199,7 @@ for (const berkas of BERKAS) {
 }
 
 /* =================================================================== D */
-console.log('\n--- D. Pengaturan rusak: galat dicatat, nilai rusak jatuh ke kode, menu tetap tampil ---');
+console.log('\n--- D. Pengaturan rusak: galat dicatat, nilai rusak tidak jatuh ke kode, menu tetap tampil ---');
 const RUSAK = [
   ['kode huruf kecil', { a: { 2: 'sdyfj' } }, 'Kode Sekolah (B2)'],
   ['kode terlalu pendek', { a: { 2: 'AB' } }, 'Kode Sekolah (B2)'],
@@ -246,10 +247,11 @@ for (const berkas of BERKAS) {
     const menuOk = lempar(() => w.ctx.onOpen()) === null && w.d.menu && w.d.menu.nama === 'SiPaGi' && w.d.menu.butir.length >= 5;
     periksa(`${berkas} rusak (${nama}): onOpen tetap menampilkan menu`, menuOk);
   }
-  // nilai rusak jatuh ke nilai di kode (bukan nilai rusaknya)
+  // nilai rusak TIDAK jatuh ke nilai di kode (R1): konstanta berisi penanda "Pengaturan"; isi sel rusak juga tidak dipakai
   const w = muat({ berkas, siapkan: dengan({ a: { 2: 'sdyfj', 5: 'SDIT', 7: '2026-2028' } }) });
-  periksa(`${berkas} kode/jenjang rusak -> konstanta memakai nilai di kode, bukan isi sel rusak`,
-    w.ev('KODE_SEKOLAH') === nk.kode && w.ev('JENJANG_SEKOLAH') === nk.jenjang && w.konfig().tahunAjaran === null);
+  periksa(`${berkas} kode/jenjang rusak -> konstanta TIDAK memakai nilai di kode (penanda "Pengaturan"), tahun ajaran null`,
+    w.ev('KODE_SEKOLAH') === 'Pengaturan' && w.ev('KODE_SEKOLAH') !== nk.kode && w.ev('JENJANG_SEKOLAH') === 'Pengaturan' && w.ev('JENJANG_SEKOLAH') !== nk.jenjang &&
+    w.ev('NAMA_SEKOLAH') === 'SD Uji Satu' && w.konfig().tahunAjaran === null);
   // beberapa galat sekaligus dikumpulkan, tidak berhenti di yang pertama
   const banyak = muat({ berkas, siapkan: dengan({ a: { 2: 'x', 5: 'ZZ', 7: 'abcd' } }) });
   periksa(`${berkas} beberapa kesalahan sekaligus: semua tercatat`, banyak.konfig().galat.length >= 3, 'galat=' + banyak.konfig().galat.length);
@@ -671,7 +673,7 @@ console.log('\n--- K. kepala Cek Kesehatan Data ---');
 /* sync-pg.js bawaan berisi placeholder LINK_LHM yang membuat identitasSekolah() sendiri melempar (perilaku lama, tidak
    diubah di fase ini); untuk bagian K konstanta placeholder (link, kode, nama) diganti nilai uji di teks yang dimuat. */
 const UBAH_LINK_PG = { 'sync-pg.js': (k) => k.replace("'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI'", "'https://lhm.uji.example/'")
-  .replace("KONFIG.kodeSekolah || 'ISIKODE'", "KONFIG.kodeSekolah || 'PGUJI'").replace("KONFIG.namaSekolah || 'ISI_NAMA_LENGKAP_SEKOLAH_INI'", "KONFIG.namaSekolah || 'PG Uji'") };
+  .replace(": 'ISIKODE'", ": 'PGUJI'").replace(": 'ISI_NAMA_LENGKAP_SEKOLAH_INI'", ": 'PG Uji'") };
 for (const berkas of BERKAS) {
   const d = buatDunia(); d.buatMaster('Master Rekap');
   const w = muat({ berkas, d, ubahKode: UBAH_LINK_PG });
@@ -735,6 +737,103 @@ for (const berkas of BERKAS) {
   periksa('pemasangan.js: deklarasi tingkat atas tidak merujuk KONFIG/KODE_SEKOLAH/APP_URL/SYNC_SECRET/FILE_KELAS', !/\b(KONFIG|VERSI_SKRIP|KODE_SEKOLAH|NAMA_SEKOLAH|APP_URL|SYNC_SECRET|FILE_KELAS|KELAS_DIHARAPKAN|KAPASITAS_KELAS_KHUSUS|AKTIFKAN_MATERI)\b/.test(tanpaFungsi));
 }
 
+/* =================================================================== N */
+console.log('\n--- N. gagal-tertutup: Pengaturan bermasalah tidak pernah mengirim; konstanta dari Pengaturan saja ---');
+function pasangFetch(w) {
+  const panggilan = [];
+  w.ctx.UrlFetchApp = { fetch(url, opsi) { panggilan.push([url, opsi]); return { getResponseCode: () => 200, getContentText: () => '{"data":[{"id":"SEK-UJI"}]}' }; } };
+  return panggilan;
+}
+const gagalDengan = (fn, kata) => { const m = lempar(fn); return m !== null && kata.every((k) => m.includes(k)); };
+for (const berkas of BERKAS) {
+  const nk = NILAI_KODE[berkas];
+  const sync = berkas === 'sync.js';
+  /* ---- N1: B2 salah ketik ---- */
+  {
+    const w = muat({ berkas, pemasangan: false, siapkan: (d) => { dengan({ a: { 2: 'sd-uji' } })(d); d.properti.set('FONNTE_TOKEN_UJI', 'TOKEN-UJI'); } });
+    const hitung = pasangFetch(w);
+    periksa(`${berkas} N1 B2 "sd-uji": ada=true, galat memuat Kode Sekolah`, w.konfig().ada === true && w.galat().includes('Kode Sekolah'));
+    periksa(`${berkas} N1 KODE_SEKOLAH BUKAN nilai di kode (${nk.kode})`, w.ev('KODE_SEKOLAH') !== nk.kode && w.ev('KODE_SEKOLAH') === 'Pengaturan');
+    const pesan = lempar(() => w.ev('sinkronkanSemua()'));
+    periksa(`${berkas} N1 sinkronkanSemua melempar dan ringkasannya memuat kata "Pengaturan"`, pesan !== null && pesan.includes('Pengaturan'), String(pesan).slice(0, 200));
+    periksa(`${berkas} N1 ringkasan di log dan dialog juga memuat "Pengaturan"`, w.log.join('\n').includes('Pengaturan') && JSON.stringify(w.d.ui.dialog).includes('Pengaturan'));
+    periksa(`${berkas} N1 sinkronkanSemua: UrlFetchApp.fetch dipanggil NOL kali`, hitung.length === 0, 'panggilan=' + hitung.length);
+    periksa(`${berkas} N1 kirim() menolak: "Sheet Pengaturan bermasalah (N): ... Tidak ada data yang dikirim."`,
+      gagalDengan(() => w.ev('kirim("siswa", [], "nis")'), ['Sheet Pengaturan bermasalah (', 'Kode Sekolah', 'Tidak ada data yang dikirim.']) && hitung.length === 0);
+    periksa(`${berkas} N1 kirimWaPengingat() menolak dan tidak memanggil fetch`, gagalDengan(() => w.ev('kirimWaPengingat("TOKEN-UJI", "62800000000", "uji")'), ['Pengaturan', 'Tidak ada data yang dikirim.']) && hitung.length === 0);
+    w.d.properti.set(w.ev('PROPERTI_TOKEN_FONNTE'), 'TOKEN-UJI');
+    lempar(() => w.ev('kirimPengingatWaliKelas()'));
+    periksa(`${berkas} N1 kirimPengingatWaliKelas: fetch NOL kali`, hitung.length === 0, 'panggilan=' + hitung.length);
+    if (sync) {
+      periksa('sync.js N1 kirimSapuMateri() menolak dan tidak memanggil fetch', gagalDengan(() => w.ev('kirimSapuMateri("K1", "2026-01-01T00:00:00.000Z", 0, false)'), ['Pengaturan', 'Tidak ada data yang dikirim.']) && hitung.length === 0);
+      lempar(() => w.ev('sinkronkanMateri()'));
+      periksa('sync.js N1 sinkronkanMateri: fetch NOL kali', hitung.length === 0, 'panggilan=' + hitung.length);
+    } else {
+      periksa('sync-pg.js tidak punya kirimSapuMateri/sinkronkanMateri', w.ev('typeof kirimSapuMateri') === 'undefined' && w.ev('typeof sinkronkanMateri') === 'undefined');
+    }
+  }
+  /* ---- N1b: jenis kerusakan lain juga menutup pengiriman (kode sah) ---- */
+  for (const [nama, opsi] of [
+    ['jenjang salah', { a: { 5: 'ZZ' } }],
+    ['nama kelas > 20 karakter', { kelas: [['K'.repeat(21), '', 10, '', '', '', '', '']] }],
+    ['nama kelas ganda', { kelas: [['1', '', 10, '', '', '', '', ''], ['1', '', 10, '', '', '', '', '']] }],
+    ['tahun ajaran salah', { a: { 7: '2026-2028' } }],
+    ['tata letak berubah (label A5)', { label: LABEL_A.map((l, i) => (i === 3 ? 'Jenjangg' : l)) }],
+  ]) {
+    const w = muat({ berkas, pemasangan: false, siapkan: dengan(opsi) });
+    const hitung = pasangFetch(w);
+    periksa(`${berkas} N1b ${nama}: kirim() menolak, fetch nol`, gagalDengan(() => w.ev('kirim("siswa", [], "nis")'), ['Sheet Pengaturan bermasalah (', 'Tidak ada data yang dikirim.']) && hitung.length === 0);
+    const pesan = lempar(() => w.ev('sinkronkanSemua()'));
+    periksa(`${berkas} N1b ${nama}: sinkronkanSemua melempar, fetch nol`, pesan !== null && hitung.length === 0);
+  }
+  /* ---- N2: Pengaturan sah, bagian B kosong ---- */
+  {
+    const w = muat({ berkas, pemasangan: false, siapkan: dengan({ kelas: [] }) });
+    const hitung = pasangFetch(w);
+    periksa(`${berkas} N2 Pengaturan sah + bagian B kosong: galat kosong, KELAS_DIHARAPKAN = []`, w.galat() === '' && JSON.stringify(w.ev('KELAS_DIHARAPKAN')) === '[]');
+    if (sync) periksa('sync.js N2 FILE_KELAS = {} dan KAPASITAS_KELAS_KHUSUS = {}', JSON.stringify(w.ev('FILE_KELAS')) === '{}' && JSON.stringify(w.ev('KAPASITAS_KELAS_KHUSUS')) === '{}');
+    periksa(`${berkas} N2 Pengaturan sah tidak menutup pengiriman (kirim lolos gerbang, fetch 1 kali)`, lempar(() => w.ev('kirim("siswa", [], "nis")')) === null && hitung.length === 1);
+  }
+  /* ---- N2b: semua konstanta dari Pengaturan, tanpa nilai di kode, walau sel kosong ---- */
+  {
+    const w = muat({ berkas, pemasangan: false, siapkan: dengan({ a: { 4: '', 6: '' }, kelas: [] }) });
+    periksa(`${berkas} N2b area/link dikosongkan -> '' (bukan nilai di kode)`, w.ev('AREA_SEKOLAH') === '' && w.ev('LINK_LHM') === '');
+    periksa(`${berkas} N2b kode, nama, jenjang, kelas = isi Pengaturan (bukan kode)`,
+      w.ev('KODE_SEKOLAH') === 'SDYFJ' && w.ev('NAMA_SEKOLAH') === 'SD Uji Satu' && w.ev('JENJANG_SEKOLAH') === 'SD' && JSON.stringify(w.ev('KELAS_DIHARAPKAN')) === '[]');
+  }
+  /* ---- N3: B11 "Tidak" mematikan AKTIFKAN_MATERI walau kode = true ---- */
+  if (sync) {
+    const ubah = { 'sync.js': (k) => {
+      const a = 'const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;';
+      if (!k.includes(a)) throw new Error('pola AKTIFKAN_MATERI tidak ditemukan');
+      return k.replace(a, 'const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : true;');
+    } };
+    const tidak = muat({ berkas, pemasangan: false, ubahKode: ubah, siapkan: dengan({ a: { 11: 'Tidak' } }) });
+    periksa('sync.js N3 B11 = "Tidak" dan nilai kode true -> AKTIFKAN_MATERI = false', tidak.ev('AKTIFKAN_MATERI') === false);
+    const kosong = muat({ berkas, pemasangan: false, ubahKode: ubah, siapkan: dengan({ a: { 11: '' } }) });
+    periksa('sync.js N3 B11 kosong dan nilai kode true -> AKTIFKAN_MATERI = false (bukan nilai kode)', kosong.ev('AKTIFKAN_MATERI') === false && kosong.galat() === '');
+    const ya = muat({ berkas, pemasangan: false, ubahKode: ubah, siapkan: dengan({ a: { 11: 'Ya' } }) });
+    periksa('sync.js N3 B11 = "Ya" -> true', ya.ev('AKTIFKAN_MATERI') === true);
+    const tanpa = muat({ berkas, pemasangan: false, ubahKode: ubah });
+    periksa('sync.js N3 tanpa sheet Pengaturan -> nilai kode (true) dipakai', tanpa.konfig().ada === false && tanpa.ev('AKTIFKAN_MATERI') === true);
+  }
+  /* ---- N4: tanpa Pengaturan = perilaku lama ---- */
+  {
+    const w = muat({ berkas, pemasangan: false });
+    const hitung = pasangFetch(w);
+    periksa(`${berkas} N4 tanpa Pengaturan: ada=false, konstanta = nilai di kode`,
+      w.konfig().ada === false && w.ev('KODE_SEKOLAH') === nk.kode && w.ev('NAMA_SEKOLAH') === nk.nama && w.ev('JENJANG_SEKOLAH') === nk.jenjang &&
+      w.ev('KELAS_DIHARAPKAN').length === (sync ? 7 : 1));
+    periksa(`${berkas} N4 tanpa Pengaturan: gerbang tidak menghalangi kirim() (fetch 1 kali)`, lempar(() => w.ev('kirim("siswa", [], "nis")')) === null && hitung.length === 1);
+    periksa(`${berkas} N4 pastikanPengaturanSah_() tidak melempar tanpa Pengaturan`, lempar(() => w.ev('pastikanPengaturanSah_()')) === null);
+  }
+}
+for (const f of ['pastikanPengaturanSah_']) {
+  const a = ambilFungsi(KODE['sync.js'], f);
+  const b = ambilFungsi(KODE['sync-pg.js'], f);
+  periksa(`${f}: ada di kedua berkas dan teksnya identik`, !!a && a.length > 100 && a === b, a ? a.length + ' karakter' : 'tidak ada');
+}
+
 /* =================================================================== M */
 console.log('\n--- M. "tidak tersentuh": fungsi lama identik dengan versi di main ---');
 function gitTampil(ref, berkas) {
@@ -750,7 +849,17 @@ function semuaFungsi(kode) {
   }
   return peta;
 }
-let dasar = process.env.DASAR_REF || 'main';
+// Acuan: origin/main bila ada (clone dengan cabang main lokal yang basi tetap benar), selain itu main.
+function acuanDasar() {
+  if (process.env.DASAR_REF) return process.env.DASAR_REF;
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '-q', 'origin/main^{commit}'], { stdio: 'ignore', cwd: new URL('..', import.meta.url).pathname });
+    return 'origin/main';
+  } catch (e) { return 'main'; }
+}
+let dasar = acuanDasar();
+const GERBANG = '  pastikanPengaturanSah_();\n';
+const PENGIRIM = ['kirim', 'kirimWaPengingat', 'kirimSapuMateri'];
 for (const berkas of BERKAS) {
   let asli = null;
   const g = lempar(() => { asli = gitTampil(dasar, berkas); });
@@ -763,10 +872,19 @@ for (const berkas of BERKAS) {
   for (const f of dijaga) {
     periksa(`${berkas}: ${f} identik dengan ${dasar}`, !!lama[f] && lama[f].length > 60 && lama[f] === baru[f], lama[f] ? `${lama[f].length} karakter` : 'tidak ada di dasar');
   }
-  const beda = nama.filter((f) => f !== 'onOpen' && lama[f] !== baru[f]);
-  periksa(`${berkas}: SEMUA ${nama.length - 1} fungsi lain (selain onOpen) identik dengan ${dasar}`, beda.length === 0, beda.join(','));
+  // Tiga fungsi pengirim hanya boleh berbeda satu baris: pemanggilan pastikanPengaturanSah_() tepat sesudah baris tanda tangan fungsi.
+  const pengirim = PENGIRIM.filter((f) => lama[f]);
+  periksa(`${berkas}: pengirim yang ada (${pengirim.join(', ')}) = ${berkas === 'sync.js' ? 3 : 2}`, pengirim.length === (berkas === 'sync.js' ? 3 : 2));
+  for (const f of pengirim) {
+    const barisLama = lama[f].split('\n');
+    const barisBaru = baru[f].split('\n');
+    const harapan = [barisLama[0], '  pastikanPengaturanSah_();', ...barisLama.slice(1)].join('\n');
+    periksa(`${berkas}: ${f} hanya berbeda SATU baris (pastikanPengaturanSah_() di baris pertama)`, baru[f] === harapan && barisBaru.length === barisLama.length + 1 && barisBaru[1] === '  pastikanPengaturanSah_();');
+  }
+  const beda = nama.filter((f) => f !== 'onOpen' && !PENGIRIM.includes(f) && lama[f] !== baru[f]);
+  periksa(`${berkas}: SEMUA fungsi lain (selain onOpen dan pengirim) identik dengan ${dasar}`, beda.length === 0, beda.join(','));
   const baruSaja = Object.keys(baru).filter((f) => !lama[f]).sort();
-  periksa(`${berkas}: fungsi baru hanya muatKonfigurasi_, kepalaKesehatan_, cekKesehatanDenganKepala`, JSON.stringify(baruSaja) === JSON.stringify(['cekKesehatanDenganKepala', 'kepalaKesehatan_', 'muatKonfigurasi_']), baruSaja.join(','));
+  periksa(`${berkas}: fungsi baru hanya muatKonfigurasi_, pastikanPengaturanSah_, kepalaKesehatan_, cekKesehatanDenganKepala`, JSON.stringify(baruSaja) === JSON.stringify(['cekKesehatanDenganKepala', 'kepalaKesehatan_', 'muatKonfigurasi_', 'pastikanPengaturanSah_']), baruSaja.join(','));
   periksa(`${berkas}: onOpen berubah (diizinkan) dan tetap fungsi yang sama namanya`, lama.onOpen !== baru.onOpen && !!baru.onOpen);
 }
 for (const tersentuh of ['lib/poin.js', 'quran_mapping.js']) {

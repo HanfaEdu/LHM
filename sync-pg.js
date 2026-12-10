@@ -63,8 +63,13 @@ const VERSI_SKRIP = '2027.1';
 
 // Konfigurasi dari sheet Pengaturan + Script Properties (fungsinya di bagian
 // "PEMUAT KONFIGURASI" di bawah). Tidak pernah melempar galat. Konstanta di
-// bawah memakai pola KONFIG.x || <nilai di kode>: isi Pengaturan menang, nilai
-// di kode dipakai bila sheet Pengaturan belum ada atau selnya kosong/tidak sah.
+// bawah memakai pola KONFIG.ada ? <dari Pengaturan> : <nilai di kode>: bila
+// sheet Pengaturan ADA, semua nilainya dari Pengaturan SAJA (sel kosong atau
+// rusak = kosong, tidak pernah jatuh ke nilai di kode); nilai di kode hanya
+// dipakai bila sheet Pengaturan belum ada. Pengaturan bermasalah menghentikan
+// semua pengiriman (pastikanPengaturanSah_). Kode, nama, dan jenjang yang
+// kosong/rusak di Pengaturan diisi kata "Pengaturan" (bukan nilai di kode),
+// supaya setiap pesan galat dan ringkasan menunjuk ke sumbernya.
 const KONFIG = muatKonfigurasi_();
 
 // URL aplikasi Next.js Anda di Vercel (tanpa garis miring di akhir).
@@ -73,15 +78,14 @@ const KONFIG = muatKonfigurasi_();
 const APP_URL = KONFIG.appUrl || 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';
 
 // Kunci rahasia antara GAS dan endpoint /api/sync di Vercel.
-// SETIAP SEKOLAH PUNYA KUNCI SENDIRI: isi dengan kunci sekolah ini, yang
-// HARUS SAMA PERSIS dengan nilai untuk KODE_SEKOLAH ini di env var
-// SYNC_SECRETS di Vercel (JSON: {"SDYFK":"<kunci>", ...}). Kunci itu
-// hanya boleh menulis baris milik sekolah ini -- dipakai di sekolah lain,
-// permintaannya ditolak. Jangan membagikannya antar sekolah.
-// (Masa peralihan: kunci lama bersama, env var SYNC_SHARED_SECRET, masih
-// diterima sampai pemilik menghapusnya dari Vercel.)
-// Ini BUKAN kunci Supabase -- buat sendiri, string acak panjang (>= 32
-// karakter).
+// KUNCI SINKRON BERSAMA (sudah dikonfirmasi pemilik): satu kunci yang sama
+// untuk semua sekolah, SAMA PERSIS dengan env var SYNC_SHARED_SECRET di
+// Vercel. Cara memasangnya: menu SiPaGi > Pemasangan > Pasang Kunci Sinkron
+// (disimpan di Script Properties, tidak ditulis di kode). Server masih
+// mendukung kunci per sekolah (env var SYNC_SECRETS, JSON {"KODE":"<kunci>"}),
+// yang hanya boleh menulis baris milik sekolahnya -- dipakai bila suatu saat
+// diperlukan. Ini BUKAN kunci Supabase -- buat sendiri, string acak panjang
+// (>= 32 karakter).
 const SYNC_SECRET = KONFIG.syncSecret || 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DENGAN_VERCEL';
 
 /**
@@ -123,10 +127,10 @@ const SYNC_SECRET = KONFIG.syncSecret || 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DEN
  * dengan penamaan seperti apa pun cukup mengisi dua baris ini -- tidak
  * ada daftar di dalam kode yang perlu ikut ditambah.
  */
-const KODE_SEKOLAH = KONFIG.kodeSekolah || 'ISIKODE';       // pola <jenjang><singkatan>, mis. PGYFK -- maks 16 karakter
-const NAMA_SEKOLAH = KONFIG.namaSekolah || 'ISI_NAMA_LENGKAP_SEKOLAH_INI';  // tampil apa adanya di kepala dasbor
-const AREA_SEKOLAH = KONFIG.areaSekolah !== null ? KONFIG.areaSekolah : 'Pati Raya';   // Tim Manajemen; SAMA PERSIS antar sekolah se-area
-const JENJANG_SEKOLAH = KONFIG.jenjang || 'PG';       // PG | TK | SD | SMP | SMA
+const KODE_SEKOLAH = KONFIG.ada ? (KONFIG.kodeSekolah || 'Pengaturan') : 'ISIKODE';       // pola <jenjang><singkatan>, mis. PGYFK -- maks 16 karakter
+const NAMA_SEKOLAH = KONFIG.ada ? (KONFIG.namaSekolah || 'Sheet Pengaturan bermasalah') : 'ISI_NAMA_LENGKAP_SEKOLAH_INI';  // tampil apa adanya di kepala dasbor
+const AREA_SEKOLAH = KONFIG.ada ? (KONFIG.areaSekolah || '') : 'Pati Raya';   // Tim Manajemen; SAMA PERSIS antar sekolah se-area
+const JENJANG_SEKOLAH = KONFIG.ada ? (KONFIG.jenjang || 'Pengaturan') : 'PG';       // PG | TK | SD | SMP | SMA
 
 /**
  * Jenjang yang dikenal sistem.
@@ -164,7 +168,7 @@ function jenjangRapi() {
  * Harus diawali https:// -- alamat http biasa ditolak oleh peramban HP
  * ketika dibuka dari halaman yang sudah https.
  */
-const LINK_LHM = KONFIG.linkLhm !== null ? KONFIG.linkLhm : 'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI';
+const LINK_LHM = KONFIG.ada ? (KONFIG.linkLhm || '') : 'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI';
 
 /**
  * KENAPA LEWAT PROXY, BUKAN LANGSUNG KE SUPABASE
@@ -205,7 +209,7 @@ const LINK_LHM = KONFIG.linkLhm !== null ? KONFIG.linkLhm : 'ISI_DENGAN_ALAMAT_A
  * Boleh dikosongkan ([]) kalau daftar kelasnya belum tetap: pemeriksaan
  * IMPORTRANGE dilewati, pemeriksaan lain tetap berjalan.
  */
-const KELAS_DIHARAPKAN = KONFIG.kelasDiharapkan || ['ISI_SESUAI_NAMA_KELAS_DI_MASTER_REKAP'];  // mis. ['PG Kecil', 'PG Besar 1', 'PG Besar 2']
+const KELAS_DIHARAPKAN = KONFIG.ada ? (KONFIG.kelasDiharapkan || []) : ['ISI_SESUAI_NAMA_KELAS_DI_MASTER_REKAP'];  // mis. ['PG Kecil', 'PG Besar 1', 'PG Besar 2']
 
 /**
  * KELAS_DIHARAPKAN yang sudah dirapikan seperti kolom Kelas.
@@ -471,6 +475,18 @@ function muatKonfigurasi_() {
     galat('Sheet Pengaturan tidak bisa dibaca: ' + (e && e.message ? e.message : e));
   }
   return k;
+}
+
+// Gagal-tertutup. Dipanggil di BARIS PERTAMA fungsi yang mengirim data
+// ke server (kirim, kirimSapuMateri, kirimWaPengingat). Bila sheet
+// Pengaturan ADA tetapi bermasalah, tidak ada yang boleh dikirim: nilai
+// konstanta bisa salah (mis. kode sekolah) sehingga data masuk atas nama
+// sekolah lain. Tanpa sheet Pengaturan (KONFIG.ada false) tidak berbuat apa-apa.
+function pastikanPengaturanSah_() {
+  if (KONFIG.ada && KONFIG.galat.length) {
+    throw new Error('Sheet Pengaturan bermasalah (' + KONFIG.galat.length + '): ' +
+      KONFIG.galat.join(' | ') + ' Tidak ada data yang dikirim.');
+  }
 }
 
 /**
@@ -1772,6 +1788,7 @@ function sinkronkanUserAccess() {
  * Mengembalikan baris hasil bila diminta.
  */
 function kirim(tabel, data, kolomKonflik, kembalikan) {
+  pastikanPengaturanSah_();
   const respons = UrlFetchApp.fetch(APP_URL + '/api/sync', {
     method: 'post',
     contentType: 'application/json',
@@ -2359,6 +2376,7 @@ function pesanPengingat(namaWali, k, waktu, linkLhm) {
 
 /** Mengirim satu pesan lewat Fonnte. Tidak pernah melempar. */
 function kirimWaPengingat(token, target, pesan) {
+  pastikanPengaturanSah_();
   let respons;
   try {
     respons = UrlFetchApp.fetch(API_FONNTE, {

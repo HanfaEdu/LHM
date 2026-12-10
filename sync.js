@@ -62,8 +62,13 @@ const VERSI_SKRIP = '2027.1';
 
 // Konfigurasi dari sheet Pengaturan + Script Properties (fungsinya di bagian
 // "PEMUAT KONFIGURASI" di bawah). Tidak pernah melempar galat. Konstanta di
-// bawah memakai pola KONFIG.x || <nilai di kode>: isi Pengaturan menang, nilai
-// di kode dipakai bila sheet Pengaturan belum ada atau selnya kosong/tidak sah.
+// bawah memakai pola KONFIG.ada ? <dari Pengaturan> : <nilai di kode>: bila
+// sheet Pengaturan ADA, semua nilainya dari Pengaturan SAJA (sel kosong atau
+// rusak = kosong, tidak pernah jatuh ke nilai di kode); nilai di kode hanya
+// dipakai bila sheet Pengaturan belum ada. Pengaturan bermasalah menghentikan
+// semua pengiriman (pastikanPengaturanSah_). Kode, nama, dan jenjang yang
+// kosong/rusak di Pengaturan diisi kata "Pengaturan" (bukan nilai di kode),
+// supaya setiap pesan galat dan ringkasan menunjuk ke sumbernya.
 const KONFIG = muatKonfigurasi_();
 
 // URL aplikasi Next.js Anda di Vercel (tanpa garis miring di akhir).
@@ -72,15 +77,14 @@ const KONFIG = muatKonfigurasi_();
 const APP_URL = KONFIG.appUrl || 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';
 
 // Kunci rahasia antara GAS dan endpoint /api/sync di Vercel.
-// SETIAP SEKOLAH PUNYA KUNCI SENDIRI: isi dengan kunci sekolah ini, yang
-// HARUS SAMA PERSIS dengan nilai untuk KODE_SEKOLAH ini di env var
-// SYNC_SECRETS di Vercel (JSON: {"SDYFK":"<kunci>", ...}). Kunci itu
-// hanya boleh menulis baris milik sekolah ini -- dipakai di sekolah lain,
-// permintaannya ditolak. Jangan membagikannya antar sekolah.
-// (Masa peralihan: kunci lama bersama, env var SYNC_SHARED_SECRET, masih
-// diterima sampai pemilik menghapusnya dari Vercel.)
-// Ini BUKAN kunci Supabase -- buat sendiri, string acak panjang (>= 32
-// karakter).
+// KUNCI SINKRON BERSAMA (sudah dikonfirmasi pemilik): satu kunci yang sama
+// untuk semua sekolah, SAMA PERSIS dengan env var SYNC_SHARED_SECRET di
+// Vercel. Cara memasangnya: menu SiPaGi > Pemasangan > Pasang Kunci Sinkron
+// (disimpan di Script Properties, tidak ditulis di kode). Server masih
+// mendukung kunci per sekolah (env var SYNC_SECRETS, JSON {"KODE":"<kunci>"}),
+// yang hanya boleh menulis baris milik sekolahnya -- dipakai bila suatu saat
+// diperlukan. Ini BUKAN kunci Supabase -- buat sendiri, string acak panjang
+// (>= 32 karakter).
 const SYNC_SECRET = KONFIG.syncSecret || 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DENGAN_VERCEL';
 
 /**
@@ -119,10 +123,10 @@ const SYNC_SECRET = KONFIG.syncSecret || 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DEN
  * dengan penamaan seperti apa pun cukup mengisi dua baris ini -- tidak
  * ada daftar di dalam kode yang perlu ikut ditambah.
  */
-const KODE_SEKOLAH = KONFIG.kodeSekolah || 'SDYFK';
-const NAMA_SEKOLAH = KONFIG.namaSekolah || 'SD Yaumi Fatimah Kudus';
-const AREA_SEKOLAH = KONFIG.areaSekolah !== null ? KONFIG.areaSekolah : 'Pati Raya';   // Tim Manajemen; boleh dikosongkan
-const JENJANG_SEKOLAH = KONFIG.jenjang || 'SD';       // PG | TK | SD | SMP | SMA
+const KODE_SEKOLAH = KONFIG.ada ? (KONFIG.kodeSekolah || 'Pengaturan') : 'SDYFK';
+const NAMA_SEKOLAH = KONFIG.ada ? (KONFIG.namaSekolah || 'Sheet Pengaturan bermasalah') : 'SD Yaumi Fatimah Kudus';
+const AREA_SEKOLAH = KONFIG.ada ? (KONFIG.areaSekolah || '') : 'Pati Raya';   // Tim Manajemen; boleh dikosongkan
+const JENJANG_SEKOLAH = KONFIG.ada ? (KONFIG.jenjang || 'Pengaturan') : 'SD';       // PG | TK | SD | SMP | SMA
 
 /**
  * Jenjang yang dikenal sistem.
@@ -160,7 +164,7 @@ function jenjangRapi() {
  * Harus diawali https:// -- alamat http biasa ditolak oleh peramban HP
  * ketika dibuka dari halaman yang sudah https.
  */
-const LINK_LHM = KONFIG.linkLhm !== null ? KONFIG.linkLhm : 'https://laporan-akademik.vercel.app/';
+const LINK_LHM = KONFIG.ada ? (KONFIG.linkLhm || '') : 'https://laporan-akademik.vercel.app/';
 
 /**
  * KENAPA LEWAT PROXY, BUKAN LANGSUNG KE SUPABASE
@@ -201,7 +205,7 @@ const LINK_LHM = KONFIG.linkLhm !== null ? KONFIG.linkLhm : 'https://laporan-aka
  * Boleh dikosongkan ([]) kalau daftar kelasnya belum tetap: pemeriksaan
  * IMPORTRANGE dilewati, pemeriksaan lain tetap berjalan.
  */
-const KELAS_DIHARAPKAN = KONFIG.kelasDiharapkan || ['1', '2A', '2B', '3', '4', '5', '6'];
+const KELAS_DIHARAPKAN = KONFIG.ada ? (KONFIG.kelasDiharapkan || []) : ['1', '2A', '2B', '3', '4', '5', '6'];
 
 /**
  * KELAS_DIHARAPKAN yang sudah dirapikan seperti kolom Kelas.
@@ -482,6 +486,18 @@ function muatKonfigurasi_() {
   return k;
 }
 
+// Gagal-tertutup. Dipanggil di BARIS PERTAMA fungsi yang mengirim data
+// ke server (kirim, kirimSapuMateri, kirimWaPengingat). Bila sheet
+// Pengaturan ADA tetapi bermasalah, tidak ada yang boleh dikirim: nilai
+// konstanta bisa salah (mis. kode sekolah) sehingga data masuk atas nama
+// sekolah lain. Tanpa sheet Pengaturan (KONFIG.ada false) tidak berbuat apa-apa.
+function pastikanPengaturanSah_() {
+  if (KONFIG.ada && KONFIG.galat.length) {
+    throw new Error('Sheet Pengaturan bermasalah (' + KONFIG.galat.length + '): ' +
+      KONFIG.galat.join(' | ') + ' Tidak ada data yang dikirim.');
+  }
+}
+
 /**
  * Baris kepala Cek Kesehatan Data: versi skrip, sumber konfigurasi, status kunci
  * sinkron, Mode Master. Hanya status; isi kunci TIDAK PERNAH ditulis.
@@ -551,11 +567,11 @@ const SHEET_USER = 'users_access';
  */
 
 // true hanya untuk SD yang sudah siap (migrasi 010 sudah dijalankan).
-const AKTIFKAN_MATERI = KONFIG.aktifkanMateri || false;
+const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;
 
 // { '1': '<ID file Kelas 1>', '5A': '<ID file Kelas 5A>' ... }
 // Kuncinya HARUS sama persis dengan nilai kolom "Kelas" di Master Rekap.
-const FILE_KELAS = KONFIG.fileKelas || {};
+const FILE_KELAS = KONFIG.ada ? (KONFIG.fileKelas || {}) : {};
 
 // { '6': 26 } -- kelas yang template-nya sudah dilebarkan melebihi 25 siswa.
 // Kuncinya nama kelas seperti di Master Rekap (setelah normalKelas()).
@@ -563,7 +579,7 @@ const FILE_KELAS = KONFIG.fileKelas || {};
 // Isi HANYA setelah template kelas itu benar-benar dilebarkan
 // (docs/KELAS_LEBIH_25.md), kalau tidak kesalahan kapasitas akan menutupi
 // kerusakan sungguhan di spreadsheet.
-const KAPASITAS_KELAS_KHUSUS = KONFIG.kapasitasKhusus || {};
+const KAPASITAS_KELAS_KHUSUS = KONFIG.ada ? (KONFIG.kapasitasKhusus || {}) : {};
 
 /** Kapasitas bawaan blok bulan di template baku (siswa per kelas). */
 const KAPASITAS_BAWAAN = 25;
@@ -1762,6 +1778,7 @@ function sinkronkanUserAccess() {
  * Mengembalikan baris hasil bila diminta.
  */
 function kirim(tabel, data, kolomKonflik, kembalikan) {
+  pastikanPengaturanSah_();
   const respons = UrlFetchApp.fetch(APP_URL + '/api/sync', {
     method: 'post',
     contentType: 'application/json',
@@ -2337,6 +2354,7 @@ function pesanPengingat(namaWali, k, waktu, linkLhm) {
 
 /** Mengirim satu pesan lewat Fonnte. Tidak pernah melempar. */
 function kirimWaPengingat(token, target, pesan) {
+  pastikanPengaturanSah_();
   let respons;
   try {
     respons = UrlFetchApp.fetch(API_FONNTE, {
@@ -2839,6 +2857,7 @@ function petaKelasIdMateri(isi, sekolahId) {
 
 /** Aksi sapu: hapus baris kelas yang tidak tersentuh sinkron ini. */
 function kirimSapuMateri(kelasId, sebelumIso, jumlahBaru, paksa) {
+  pastikanPengaturanSah_();
   const respons = UrlFetchApp.fetch(APP_URL + '/api/sync', {
     method: 'post',
     contentType: 'application/json',

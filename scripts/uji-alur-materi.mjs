@@ -43,7 +43,7 @@ const kodeAsli = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
 
 /* ---------------------------------------------------------------- VM */
 function muatSync({ fileKelas, berkas, jaringan }) {
-  const kode = kodeAsli.replace('const AKTIFKAN_MATERI = KONFIG.aktifkanMateri || false;', 'const AKTIFKAN_MATERI = true;');
+  const kode = kodeAsli.replace('const AKTIFKAN_MATERI = KONFIG.ada ? KONFIG.aktifkanMateri === true : false;', 'const AKTIFKAN_MATERI = true;');
   if (kode === kodeAsli) throw new Error('baris AKTIFKAN_MATERI tidak ditemukan');
   const ctx = {
     Logger: { log() {} },

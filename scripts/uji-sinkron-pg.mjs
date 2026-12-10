@@ -28,10 +28,10 @@ function konfigurasi(kode, { kodeSekolah = 'PGYFK', nama = 'PG Yaumi Fatimah Kud
     kode = kode.replace(dari, ke);
   };
   ganti("const APP_URL = KONFIG.appUrl || 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';", "const APP_URL = 'https://uji.app';");
-  ganti(/const KODE_SEKOLAH = KONFIG\.kodeSekolah \|\| '[^']*';/.exec(kode)[0], `const KODE_SEKOLAH = '${kodeSekolah}';`);
-  ganti(/const NAMA_SEKOLAH = KONFIG\.namaSekolah \|\| '[^']*';/.exec(kode)[0], `const NAMA_SEKOLAH = '${nama}';`);
-  ganti(/const LINK_LHM = KONFIG\.linkLhm !== null \? KONFIG\.linkLhm : '[^']*';/.exec(kode)[0], "const LINK_LHM = '';");
-  ganti(/const KELAS_DIHARAPKAN = KONFIG\.kelasDiharapkan \|\| \[[^\]]*\];/.exec(kode)[0],
+  ganti(/const KODE_SEKOLAH = KONFIG\.ada \? \(KONFIG\.kodeSekolah \|\| '[^']*'\) : '[^']*';/.exec(kode)[0], `const KODE_SEKOLAH = '${kodeSekolah}';`);
+  ganti(/const NAMA_SEKOLAH = KONFIG\.ada \? \(KONFIG\.namaSekolah \|\| '[^']*'\) : '[^']*';/.exec(kode)[0], `const NAMA_SEKOLAH = '${nama}';`);
+  ganti(/const LINK_LHM = KONFIG\.ada \? \(KONFIG\.linkLhm \|\| ''\) : '[^']*';/.exec(kode)[0], "const LINK_LHM = '';");
+  ganti(/const KELAS_DIHARAPKAN = KONFIG\.ada \? \(KONFIG\.kelasDiharapkan \|\| \[\]\) : \[[^\]]*\];/.exec(kode)[0],
     "const KELAS_DIHARAPKAN = ['PG Kecil', 'PG Besar 1'];");
   return kode;
 }
