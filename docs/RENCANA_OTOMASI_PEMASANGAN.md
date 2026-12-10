@@ -69,6 +69,11 @@ Setiap langkah bergantung pada ketelitian, dan kesalahannya tidak bersuara.
 > proteksi sel rumus (4.9) dipakai mode **peringatan saja**, sehingga tidak
 > ada daftar izin per guru yang perlu dikelola. Bila tafsiran ini keliru,
 > pemilik meralatnya di Gerbang 0.
+>
+> **Dikonfirmasi pemilik (Gerbang 0 butir 4):** "kunci" = `SYNC_SECRET`,
+> satu kunci yang sama untuk semua sekolah. Pemilik sengaja tidak memakai
+> kunci per sekolah agar Vercel tidak perlu menyimpan satu kunci untuk
+> setiap sekolah baru.
 
 ### 1.3 Hasil akhir yang diharapkan
 
@@ -778,7 +783,8 @@ mengubah perilaku di Google selalu diakhiri gerbang uji di Google nyata
    Cadangan 5 atau 3?
 2. P11 (tabel sebaran disamakan dengan dasbor): setuju?
 3. Kode `a` (alpa): diterima validasi dan dibaca sebagai status `alpa`?
-4. Tafsiran "kunci" = `SYNC_SECRET` (1.2): benar?
+4. ~~Tafsiran "kunci" = `SYNC_SECRET` (1.2): benar?~~ **Ya, dikonfirmasi pemilik:
+   satu kunci bersama untuk semua sekolah.**
 5. Fase T (TK): lanjut? Bila ya, perlu izin tertulis menyentuh `lib/poin.js`.
 
 ### Fase 1 (M): cetak biru murni + uji golden
