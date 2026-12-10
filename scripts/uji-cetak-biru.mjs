@@ -938,9 +938,13 @@ console.log('\n--- E. uji silang: bacaMateriDariTabel (sync.js) membaca tabel me
 console.log('\n--- F. berkas, bentrok nama, dan batasan ---');
 {
   // 1. tanpa layanan Google (pindai kode, bukan komentar)
-  const tanpaKomentar = kodeAsli.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((b) => b.replace(/^\s*\/\/.*$/, '')).join('\n');
+  // Fase 2: berkas yang sama memuat BAGIAN B (operator Google) sesudah penanda di bawah; yang tetap murni adalah BAGIAN A.
+  const penandaB = '===== BAGIAN B (Fase 2): OPERATOR GOOGLE =====';
+  periksa('pemasangan.js memuat tepat satu penanda BAGIAN B', kodeAsli.split(penandaB).length === 2);
+  const bagianA = kodeAsli.split(penandaB)[0];
+  const tanpaKomentar = bagianA.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((b) => b.replace(/^\s*\/\/.*$/, '')).join('\n');
   const layanan = /\b(SpreadsheetApp|DriveApp|PropertiesService|LockService|UrlFetchApp|ScriptApp|Session|CacheService|HtmlService|Utilities|MailApp|GmailApp)\b/;
-  periksa('pemasangan.js (bagian A) tidak menyebut layanan Google di dalam kode', !layanan.test(tanpaKomentar), (layanan.exec(tanpaKomentar) || [''])[0]);
+  periksa('pemasangan.js BAGIAN A tidak menyebut layanan Google di dalam kode', !layanan.test(tanpaKomentar), (layanan.exec(tanpaKomentar) || [''])[0]);
   // 2. tidak memakai konstanta sync.js di tingkat atas
   periksa('pemasangan.js tidak memakai konstanta konfigurasi sync.js (APP_URL, SYNC_SECRET, KODE_SEKOLAH, FILE_KELAS, ...)',
     !/\b(APP_URL|SYNC_SECRET|KODE_SEKOLAH|NAMA_SEKOLAH|FILE_KELAS|KELAS_DIHARAPKAN|KAPASITAS_KELAS_KHUSUS|AKTIFKAN_MATERI|JENJANG_SEKOLAH)\b/.test(tanpaKomentar));

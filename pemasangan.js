@@ -841,3 +841,1106 @@ const PENGECUALIAN_GOLDEN = [
   { kode: 'P13', jenjang: ['TK'], objek: 'rumus', sheet: 'Grafik Tahfidz', sel: 'P3:P27', jenis: 'tambah',
     ket: 'Legenda Tahfidz TK berupa teks ketikan milik template; cetak biru PG berisi rumus. Operator TK jangan menulisnya (tanda legenda), hanya Grafik Tahfidz P3:P27.' },
 ];
+
+/* ===================================================================
+   ===== BAGIAN B (Fase 2): OPERATOR GOOGLE =====
+   ===================================================================
+ *
+ * Mulai di sini kode MEMAKAI layanan Google (SpreadsheetApp, DriveApp,
+ * LockService, PropertiesService), hanya di dalam fungsi: tidak ada layanan
+ * yang disentuh saat berkas dimuat. Bagian A di atas tetap murni.
+ *
+ * Fungsi utama (rencana 4.4):
+ *   sesuaikanKapasitas(ss, jenjang, Nlama, Nbaru, {fileBaru})   inti, idempoten
+ *   bacaKapasitasFile(ss)               N dari isi file itu sendiri
+ *   periksaRumusFile(ss, jenjang, N?)   audit satu file (hanya membaca)
+ *   buatCadangan(idFile)                salinan ke "Cadangan SiPaGi/<yyyy-mm-dd>"
+ *   buatFileKelas(daftarKelas, opsi)    salin template, sesuaikan, tulis identitas
+ *   perbesarKapasitas(daftar, opsi)     kapasitas hanya naik
+ *   periksaRumus(daftar, opsi)          audit banyak file (hanya membaca)
+ *   perbaikiRumus(daftar, opsi)         tulis ulang rumus menyimpang
+ *   isiDataContoh(ss, jenjang, opsi)    hanya file berawalan "UJI - "
+ *
+ * Aturan (rencana 2.4 dan 4.2) yang dijaga di sini:
+ *   - tidak pernah hideRows / insertCells / insertRows / deleteRows di tengah sheet.
+ *     Satu-satunya penambahan baris/kolom di luar insertColumnsAfter/deleteColumns
+ *     kolom siswa SD adalah memperpanjang UJUNG sheet (insertRowsAfter di baris
+ *     terakhir) bila kisi terlalu pendek; itu tidak menggeser isi apa pun.
+ *   - blok bawah lembar grafik dipindah dengan Range.moveTo (4.2); tujuan harus
+ *     kosong, bila tidak berhenti dengan galat SEBELUM mengubah apa pun.
+ *   - sesudah operasi struktur: flush(), lalu SELURUH rumus, nilai, rentang
+ *     grafik, validasi, dan format bersyarat ditulis ulang dari cetakBiru().
+ *     Penyesuaian rujukan otomatis Google tidak pernah dijadikan sandaran.
+ *   - sel input guru dan kolom Q ke kanan Rekap Kelas tidak pernah ditimpa.
+ *   - pengaman sel/validasi isian (4.9) adalah Fase 5; sambungan ke sheet
+ *     Pengaturan adalah Fase 3. Keduanya BELUM ada di sini.
+ * =================================================================== */
+
+const PM_BATAS_MULAI_MS = 5 * 60 * 1000;   // tidak memulai unit baru setelah 5 menit (batas Apps Script 6 menit)
+const PM_KUNCI_TUNGGU_MS = 30000;          // tunggu kunci dokumen paling lama 30 detik
+const PM_AWALAN_PROGRES = 'PEMASANGAN_PROGRES_';
+const PM_AWALAN_UJI = 'UJI - ';
+const PM_FOLDER_CADANGAN = 'Cadangan SiPaGi';
+const PM_SHEET_SISWA = 'Data Siswa';
+const PM_MAPEL_SD = ['B. Indonesia', 'Matematika', 'IPA'];
+const PM_KOLOM_SISWA_AWAL = 6;             // kolom F: siswa pertama di sheet mapel SD
+const PM_BARIS_MAPEL_AKHIR = BARIS_MAPEL_SD_AKHIR;
+
+/** Baris siswa yang diperpanjang bila N > 25: [sheet, kolomAwal, kolomAkhir, baris data pertama - 1]. */
+const PM_FORMAT_BARIS = {
+  SD: [
+    [PM_SHEET_SISWA, 1, 5, 1], ['Tahfidz', 1, 14, 6], ['Tahsin', 1, 14, 6],
+    ['Grafik 3 Mapel', 1, 6, 6], ['Grafik Tahfidz', 1, 5, 5], ['Grafik Tahsin', 1, 5, 5],
+  ],
+  PG: [
+    [PM_SHEET_SISWA, 1, 5, 1],
+    ['B. Indonesia', 1, 26, 6], ['Matematika', 1, 26, 6], ['Tahfidz', 1, 26, 6], ['Tahsin', 1, 26, 6],
+    ['Grafik B. Indo', 1, 5, 5], ['Grafik Mtk', 1, 5, 5], ['Grafik Tahfidz', 1, 5, 5], ['Grafik Tahsin', 1, 5, 5],
+  ],
+};
+
+let pmKunciAktif = false;   // kunci sudah dipegang dalam eksekusi ini (operasi bersarang tidak menunggu dirinya sendiri)
+
+/* -------------------------------------------------------------------
+   Dasar kecil
+   ------------------------------------------------------------------- */
+
+function pmKunciJenjang(jenjang) {
+  const k = jenjang === 'TK' ? 'PG' : jenjang;
+  if (k !== 'SD' && k !== 'PG') throw new Error("Jenjang tidak dikenal: " + jenjang + " (hanya 'SD', 'PG', 'TK')");
+  return k;
+}
+
+function pmSheet(ss, nama) {
+  const s = ss.getSheetByName(nama);
+  if (!s) throw new Error('Sheet "' + nama + '" tidak ditemukan di file ini');
+  return s;
+}
+
+function pmA1(k, b) { return hurufKolom(k) + b; }
+
+function pmSekarang(opsi) {
+  return opsi && typeof opsi.sekarang === 'function' ? opsi.sekarang() : new Date().getTime();
+}
+
+/** yyyy-mm-dd dan HH.mm menurut WIB (UTC+7), tanpa layanan Utilities. */
+function pmTanggalWaktu(ms) {
+  const iso = new Date(ms + 7 * 3600 * 1000).toISOString();
+  return { tanggal: iso.slice(0, 10), jam: iso.slice(11, 16).replace(':', '.') };
+}
+
+function pmDenganKunci(fn) {
+  if (pmKunciAktif) return fn();
+  const kunci = LockService.getDocumentLock() || LockService.getScriptLock();
+  if (!kunci.tryLock(PM_KUNCI_TUNGGU_MS)) {
+    throw new Error('Operasi lain sedang berjalan: kunci tidak didapat dalam 30 detik. Tidak ada yang diubah.');
+  }
+  pmKunciAktif = true;
+  try {
+    return fn();
+  } finally {
+    pmKunciAktif = false;
+    kunci.releaseLock();
+  }
+}
+
+/** Keluarga file menurut sheet yang ada: 'SD' (Grafik 3 Mapel), 'PG' (Grafik B. Indo), atau null. */
+function pmKeluargaFile(ss) {
+  if (ss.getSheetByName('Grafik 3 Mapel')) return 'SD';
+  if (ss.getSheetByName('Grafik B. Indo')) return 'PG';
+  return null;
+}
+
+/* -------------------------------------------------------------------
+   Membaca kapasitas dari file itu sendiri (4.4 bacaKapasitasFile)
+   ------------------------------------------------------------------- */
+
+/**
+ * N dari isi file, BUKAN dari Pengaturan.
+ *   SD: akhir rentang TRANSPOSE('Data Siswa'!D2:D<N+1>) di 'B. Indonesia'!F5.
+ *   PG/TK: jumlah baris berurutan dari A7 yang berisi rumus di 'B. Indonesia'.
+ */
+function bacaKapasitasFile(ss) {
+  const keluarga = pmKeluargaFile(ss);
+  if (!keluarga) throw new Error('File ini bukan file kelas SiPaGi (sheet Grafik 3 Mapel / Grafik B. Indo tidak ada)');
+  const sh = pmSheet(ss, 'B. Indonesia');
+  if (keluarga === 'SD') {
+    const f = String(sh.getRange('F5').getFormula() || '');
+    const m = /'Data Siswa'!\$?D\$?2:\$?D\$?(\d+)/.exec(f);
+    if (!m) throw new Error("Kapasitas SD tidak terbaca: 'B. Indonesia'!F5 bukan TRANSPOSE('Data Siswa'!D2:D...)");
+    return Number(m[1]) - 1;
+  }
+  const baris = Math.max(0, Math.min(sh.getMaxRows() - 6, MAKS_KAPASITAS + 2));
+  if (baris === 0) throw new Error("Kapasitas PG tidak terbaca: 'B. Indonesia' tidak punya baris 7 dst.");
+  const rumus = sh.getRange(7, 1, baris, 1).getFormulas();
+  let n = 0;
+  while (n < rumus.length && rumus[n][0] !== '') n++;
+  if (n === 0) throw new Error("Kapasitas PG tidak terbaca: 'B. Indonesia'!A7 tidak berisi rumus");
+  return n;
+}
+
+/* -------------------------------------------------------------------
+   Area input guru (tidak pernah ditimpa; dipakai uji kosong/utuh)
+   ------------------------------------------------------------------- */
+
+/** [{sheet, a1}] sel yang diisi guru pada kapasitas N. */
+function pmAreaInput(jenjang, N) {
+  const kunci = pmKunciJenjang(jenjang);
+  const hasil = [{ sheet: PM_SHEET_SISWA, a1: 'B2:E' + (N + 1) }];
+  if (kunci === 'SD') {
+    const z = hurufKolom(5 + N);
+    PM_MAPEL_SD.forEach(function (s) { hasil.push({ sheet: s, a1: 'A7:' + z + PM_BARIS_MAPEL_AKHIR }); });
+    ['Tahfidz', 'Tahsin'].forEach(function (s) { hasil.push({ sheet: s, a1: 'C6:N' + (6 + N) }); });
+  } else {
+    ['B. Indonesia', 'Matematika', 'Tahfidz', 'Tahsin'].forEach(function (s) {
+      hasil.push({ sheet: s, a1: 'C7:Z' + (6 + N) });
+    });
+  }
+  return hasil;
+}
+
+/** Sel input yang tidak kosong (nilai ATAU rumus), diperiksa sel demi sel. Maks `batas` contoh. */
+function pmSelInputTerisi(ss, jenjang, N, batas) {
+  const maks = batas || 5;
+  const ditemukan = [];
+  pmAreaInput(jenjang, N).forEach(function (a) {
+    const sh = ss.getSheetByName(a.sheet);
+    if (!sh) return;
+    const r = sh.getRange(a.a1);
+    const v = r.getValues();
+    const f = r.getFormulas();
+    const b0 = r.getRow();
+    const k0 = r.getColumn();
+    for (let i = 0; i < v.length && ditemukan.length < maks; i++) {
+      for (let j = 0; j < v[i].length && ditemukan.length < maks; j++) {
+        if ((v[i][j] !== '' && v[i][j] !== null && v[i][j] !== undefined) || (f[i][j] !== '' && f[i][j] !== undefined)) {
+          ditemukan.push(a.sheet + '!' + pmA1(k0 + j, b0 + i));
+        }
+      }
+    }
+  });
+  return ditemukan;
+}
+
+/* -------------------------------------------------------------------
+   Rumus cetak biru -> daftar sel, persegi, dan pembaca massal
+   ------------------------------------------------------------------- */
+
+/** [{sheet, k, b, f}] sel rumus cetak biru (f = teks yang ditulis, larik sudah dibungkus). TK: tanda legenda dilewati. */
+function pmEntriRumus(bp, jenjang) {
+  const hasil = [];
+  bp.rumus.forEach(function (e) {
+    if (jenjang === 'TK' && e.tanda === 'legenda') return;
+    const s = cbUraiSel(e.sel);
+    hasil.push({ sheet: e.sheet, k: s.k1, b: s.b1, f: rumusUntukTulis(e) });
+  });
+  return hasil;
+}
+
+/**
+ * Menyatukan sel (satu sheet) menjadi persegi seminimal mungkin; HANYA sel yang
+ * ada di daftar yang masuk persegi. Hasil: [{b1, k1, b2, k2, sel: {key -> entri}}].
+ */
+function pmPersegi(entri) {
+  const peta = {};
+  const baris = {};
+  entri.forEach(function (e) {
+    peta[e.b * 1000 + e.k] = e;
+    (baris[e.b] = baris[e.b] || []).push(e.k);
+  });
+  const urut = Object.keys(baris).map(Number).sort(function (a, b) { return a - b; });
+  const hasil = [];
+  let terbuka = {};   // 'k1-k2' -> persegi yang berakhir di baris sebelumnya
+  let barisSebelum = -1;
+  urut.forEach(function (b) {
+    const kolom = baris[b].sort(function (x, y) { return x - y; });
+    const baru = {};
+    let i = 0;
+    while (i < kolom.length) {
+      let j = i;
+      while (j + 1 < kolom.length && kolom[j + 1] === kolom[j] + 1) j++;
+      const kunci = kolom[i] + '-' + kolom[j];
+      let p = (barisSebelum === b - 1) ? terbuka[kunci] : null;
+      if (p) { p.b2 = b; } else { p = { b1: b, k1: kolom[i], b2: b, k2: kolom[j] }; hasil.push(p); }
+      baru[kunci] = p;
+      i = j + 1;
+    }
+    terbuka = baru;
+    barisSebelum = b;
+  });
+  hasil.forEach(function (p) {
+    p.sel = peta;
+  });
+  return hasil;
+}
+
+/** Pembaca massal: satu getFormulas per sheet untuk kotak pembatas semua sel yang diminta. */
+function pmPembaca(ss) {
+  const simpanan = {};
+  return {
+    siapkan: function (nama, sel) {
+      if (!sel.length) return;
+      let b1 = Infinity, b2 = 0, k1 = Infinity, k2 = 0;
+      sel.forEach(function (s) { b1 = Math.min(b1, s.b); b2 = Math.max(b2, s.b); k1 = Math.min(k1, s.k); k2 = Math.max(k2, s.k); });
+      const sh = pmSheet(ss, nama);
+      b2 = Math.min(b2, sh.getMaxRows());
+      k2 = Math.min(k2, sh.getMaxColumns());
+      if (b1 > b2 || k1 > k2) { simpanan[nama] = { b1: 1, k1: 1, F: [], V: null, sh: sh, b2: 0, k2: 0 }; return; }
+      const r = sh.getRange(b1, k1, b2 - b1 + 1, k2 - k1 + 1);
+      simpanan[nama] = { b1: b1, k1: k1, b2: b2, k2: k2, F: r.getFormulas(), V: null, r: r, sh: sh };
+    },
+    formula: function (nama, k, b) {
+      const s = simpanan[nama];
+      if (!s || b < s.b1 || b > s.b2 || k < s.k1 || k > s.k2) return '';
+      return s.F[b - s.b1][k - s.k1];
+    },
+    nilai: function (nama, k, b) {
+      const s = simpanan[nama];
+      if (!s || b < s.b1 || b > s.b2 || k < s.k1 || k > s.k2) return '';
+      if (!s.V) s.V = s.r.getValues();
+      return s.V[b - s.b1][k - s.k1];
+    },
+  };
+}
+
+function pmPerSheet(entri) {
+  const per = {};
+  entri.forEach(function (e) { (per[e.sheet] = per[e.sheet] || []).push(e); });
+  return per;
+}
+
+/* -------------------------------------------------------------------
+   Grafik, validasi, format bersyarat: baca dan tulis
+   ------------------------------------------------------------------- */
+
+function pmTemukanGrafik(ss, namaSheet) {
+  const sh = pmSheet(ss, namaSheet);
+  const kandidat = sh.getCharts().filter(function (c) { return c.getRanges().length > 0; });
+  if (kandidat.length !== 1) {
+    throw new Error('Grafik di sheet "' + namaSheet + '" tidak dikenali: diharapkan tepat satu grafik berseri, ditemukan ' + kandidat.length);
+  }
+  return kandidat[0];
+}
+
+function pmRentangGrafikTeks(range) {
+  return cbRentangGrafik(range.getSheet().getName(), range.getA1Notation());
+}
+
+function pmRangeDariTeks(ss, teks) {
+  const m = /^'(.+)'!\$([A-Z]+)\$(\d+)(?::\$([A-Z]+)\$(\d+))?$/.exec(teks);
+  if (!m) throw new Error('Rentang grafik tidak sah: ' + teks);
+  return pmSheet(ss, m[1]).getRange(m[2] + m[3] + (m[4] ? ':' + m[4] + m[5] : ''));
+}
+
+/** 'Tahfidz!$B$7:$B$31' -> {sheet, a1: 'B7:B31'} */
+function pmUraiFormulaValidasi(formula1) {
+  const m = /^'?([^'!]+)'?!\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)$/.exec(formula1);
+  if (!m) throw new Error('Rumus validasi tidak dikenali: ' + formula1);
+  return { sheet: m[1], a1: m[2] + m[3] + ':' + m[4] + m[5] };
+}
+
+/** Validasi "daftar dari rentang" pada sel -> 'Sheet!$B$7:$B$31', atau null bila bukan itu. */
+function pmFormulaValidasiSaatIni(sel) {
+  const dv = sel.getDataValidation();
+  if (!dv) return null;
+  if (String(dv.getCriteriaType()) !== String(SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE)) return null;
+  const r = dv.getCriteriaValues()[0];
+  return r.getSheet().getName() + '!' + r.getA1Notation().replace(/([A-Z]+)(\d+)/g, '$$$1$$$2');
+}
+
+/** Rencana format bersyarat: peta rentang lama -> baru menurut PERAN (kolom siswa F vs kolom Rata). */
+function pmRencanaFormatBersyarat(ss, bp) {
+  const hasil = [];
+  bp.formatBersyarat.forEach(function (f) {
+    const sh = pmSheet(ss, f.sheet);
+    const siswa = f.sqref.filter(function (r) { return cbUraiSel(r).k1 === PM_KOLOM_SISWA_AWAL; })[0];
+    const rata = f.sqref.filter(function (r) { return cbUraiSel(r).k1 !== PM_KOLOM_SISWA_AWAL; })[0];
+    if (!siswa || !rata) throw new Error('Format bersyarat ' + f.sheet + ': peran siswa/rata tidak terbaca dari cetak biru');
+    const aturan = sh.getConditionalFormatRules();
+    const saatIni = [];
+    const baru = aturan.map(function (a) {
+      const rentang = a.getRanges().map(function (r) { return r.getA1Notation(); });
+      rentang.forEach(function (r) { saatIni.push(r); });
+      const peta = [];
+      rentang.forEach(function (r) {
+        const t = cbUraiSel(r).k1 === PM_KOLOM_SISWA_AWAL ? siswa : rata;
+        if (peta.indexOf(t) < 0) peta.push(t);
+      });
+      return { aturan: a, rentang: peta };
+    });
+    const diharapkan = baru.reduce(function (acc, b) { return acc.concat(b.rentang); }, []);
+    if (saatIni.slice().sort().join(',') === diharapkan.slice().sort().join(',') && saatIni.join(',') === diharapkan.join(',')) return;
+    hasil.push({ sheet: f.sheet, sh: sh, baru: baru, saatIni: saatIni, diharapkan: diharapkan });
+  });
+  return hasil;
+}
+
+/* -------------------------------------------------------------------
+   Rencana tulis (membandingkan isi file dengan cetak biru)
+   ------------------------------------------------------------------- */
+
+/**
+ * Menghitung apa yang HARUS ditulis agar file sama dengan cetak biru baru. Hanya membaca.
+ *   lama: sel cetak biru LAMA pada posisi sekarang [{sheet,k,b,f}] (sudah dipetakan lewat operasi struktur)
+ */
+function pmRencanaTulis(ss, jenjang, bp, lama) {
+  const baru = pmEntriRumus(bp, jenjang);
+  const perBaru = pmPerSheet(baru);
+  const perLama = pmPerSheet(lama);
+  const adaBaru = {};
+  baru.forEach(function (e) { adaBaru[e.sheet + '|' + e.b * 1000 + '|' + e.k] = true; });
+
+  const pembaca = pmPembaca(ss);
+  Object.keys(perBaru).concat(Object.keys(perLama)).forEach(function (nama, i, semua) {
+    if (semua.indexOf(nama) !== i) return;
+    pembaca.siapkan(nama, (perBaru[nama] || []).concat(perLama[nama] || []));
+  });
+
+  const rencana = { rumus: [], bersih: [], nilai: [], nomor: [], grafik: [], validasi: [], formatBersyarat: [], sel: 0 };
+
+  // rumus yang berubah: hanya sel yang berbeda, dikelompokkan menjadi persegi (satu setFormulas per persegi)
+  Object.keys(perBaru).forEach(function (nama) {
+    // dibandingkan dalam bentuk baku (2.3): Google boleh menyeragamkan huruf/spasi rumus tanpa itu dianggap beda
+    const beda = perBaru[nama].filter(function (e) { return normalkanRumus(pembaca.formula(nama, e.k, e.b)) !== normalkanRumus(e.f); });
+    pmPersegi(beda).forEach(function (p) {
+      const data = [];
+      for (let b = p.b1; b <= p.b2; b++) {
+        const baris = [];
+        for (let k = p.k1; k <= p.k2; k++) baris.push(p.sel[b * 1000 + k].f);
+        data.push(baris);
+      }
+      rencana.rumus.push({ sheet: nama, b1: p.b1, k1: p.k1, b2: p.b2, k2: p.k2, data: data });
+      rencana.sel += (p.b2 - p.b1 + 1) * (p.k2 - p.k1 + 1);
+    });
+  });
+
+  // sisa rumus cetak biru lama yang tidak ada lagi di cetak biru baru: dihapus HANYA bila isinya masih rumus lama itu
+  Object.keys(perLama).forEach(function (nama) {
+    const usang = perLama[nama].filter(function (e) {
+      if (adaBaru[nama + '|' + e.b * 1000 + '|' + e.k]) return false;
+      const sekarang = pembaca.formula(nama, e.k, e.b);
+      return sekarang !== '' && normalkanRumus(sekarang) === normalkanRumus(e.f);
+    });
+    pmPersegi(usang).forEach(function (p) {
+      rencana.bersih.push({ sheet: nama, b1: p.b1, k1: p.k1, b2: p.b2, k2: p.k2 });
+      rencana.sel += (p.b2 - p.b1 + 1) * (p.k2 - p.k1 + 1);
+    });
+  });
+
+  // nilai (label tabel sebaran SD)
+  bp.nilai.forEach(function (n) {
+    const sel = pmSheet(ss, n.sheet).getRange(n.sel);
+    if (sel.getValue() !== n.nilai || sel.getFormula() !== '') rencana.nilai.push({ sheet: n.sheet, sel: n.sel, nilai: n.nilai });
+  });
+
+  // nomor urut Data Siswa A2:A(N+1) = 1..N; sisa nomor lama di bawahnya dihapus bila masih angka urutnya
+  const sd = pmSheet(ss, PM_SHEET_SISWA);
+  const N = bp.N;
+  const maks = Math.min(sd.getMaxRows(), MAKS_KAPASITAS + 1);
+  const nomor = sd.getRange(2, 1, Math.max(0, maks - 1), 1).getValues();
+  for (let i = 0; i < nomor.length; i++) {
+    const adaUrut = i + 1;
+    const sekarang = nomor[i][0];
+    if (adaUrut <= N) {
+      if (sekarang !== adaUrut) rencana.nomor.push({ baris: i + 2, nilai: adaUrut });
+    } else if (sekarang === adaUrut) {
+      rencana.nomor.push({ baris: i + 2, nilai: '' });   // nomor milik kapasitas lama
+    }
+  }
+
+  // grafik
+  bp.grafik.forEach(function (g) {
+    const chart = pmTemukanGrafik(ss, g.sheet);
+    const saatIni = chart.getRanges().map(pmRentangGrafikTeks);
+    if (saatIni.join('\n') !== g.rentang.join('\n')) rencana.grafik.push({ sheet: g.sheet, chart: chart, rentang: g.rentang, saatIni: saatIni });
+  });
+
+  // validasi
+  bp.validasi.forEach(function (v) {
+    const sel = pmSheet(ss, v.sheet).getRange(v.sel);
+    const saatIni = pmFormulaValidasiSaatIni(sel);
+    if (saatIni !== v.formula1) rencana.validasi.push({ sheet: v.sheet, sel: v.sel, formula1: v.formula1, saatIni: saatIni });
+  });
+
+  rencana.formatBersyarat = pmRencanaFormatBersyarat(ss, bp);
+
+  rencana.kosong = !(rencana.rumus.length || rencana.bersih.length || rencana.nilai.length || rencana.nomor.length ||
+    rencana.grafik.length || rencana.validasi.length || rencana.formatBersyarat.length);
+  return rencana;
+}
+
+/** Menerapkan rencana (urutan: bersihkan sisa, rumus, nilai, nomor, grafik, validasi, format bersyarat). */
+function pmTerapkanRencana(ss, rencana) {
+  rencana.bersih.forEach(function (p) {
+    pmSheet(ss, p.sheet).getRange(p.b1, p.k1, p.b2 - p.b1 + 1, p.k2 - p.k1 + 1).clearContent();
+  });
+  rencana.rumus.forEach(function (p) {
+    pmSheet(ss, p.sheet).getRange(p.b1, p.k1, p.b2 - p.b1 + 1, p.k2 - p.k1 + 1).setFormulas(p.data);
+  });
+  rencana.nilai.forEach(function (n) {
+    pmSheet(ss, n.sheet).getRange(n.sel).setValue(n.nilai);
+  });
+  if (rencana.nomor.length) {
+    const sd = pmSheet(ss, PM_SHEET_SISWA);
+    // satu setValues per deret berurutan
+    let i = 0;
+    while (i < rencana.nomor.length) {
+      let j = i;
+      while (j + 1 < rencana.nomor.length && rencana.nomor[j + 1].baris === rencana.nomor[j].baris + 1) j++;
+      const data = rencana.nomor.slice(i, j + 1).map(function (x) { return [x.nilai]; });
+      sd.getRange(rencana.nomor[i].baris, 1, data.length, 1).setValues(data);
+      i = j + 1;
+    }
+  }
+  rencana.grafik.forEach(function (g) {
+    let b = g.chart.modify().clearRanges();
+    g.rentang.forEach(function (r) { b = b.addRange(pmRangeDariTeks(ss, r)); });
+    pmSheet(ss, g.sheet).updateChart(b.build());
+  });
+  rencana.validasi.forEach(function (v) {
+    const u = pmUraiFormulaValidasi(v.formula1);
+    const aturan = SpreadsheetApp.newDataValidation().requireValueInRange(pmSheet(ss, u.sheet).getRange(u.a1), true).build();
+    pmSheet(ss, v.sheet).getRange(v.sel).setDataValidation(aturan);
+  });
+  rencana.formatBersyarat.forEach(function (f) {
+    const aturanBaru = f.baru.map(function (b) {
+      return b.aturan.copy().setRanges(b.rentang.map(function (r) { return f.sh.getRange(r); })).build();
+    });
+    f.sh.setConditionalFormatRules(aturanBaru);
+  });
+}
+
+/* -------------------------------------------------------------------
+   Struktur: kolom siswa SD, blok bawah lembar grafik, ujung sheet
+   ------------------------------------------------------------------- */
+
+/** Persegi [k1,b1,k2,b2] -> persegi tanpa sel yang ada di `buang` (sebagai daftar persegi sederhana). */
+function pmDalam(k, b, r) { return k >= r.k1 && k <= r.k2 && b >= r.b1 && b <= r.b2; }
+
+/**
+ * Merancang operasi struktur dan memeriksa semua prasyarat TANPA mengubah apa pun.
+ * Galat di sini = file tidak berubah.
+ *   operasi: [{t:'kolom', sheet, setelah, jumlah}] (jumlah > 0 sisip, < 0 hapus kolom (setelah+1..))
+ *            [{t:'pindah', sheet, k1,b1,k2,b2, dBaris}]
+ *            [{t:'ukuran', sheet, baris, kolom}]  (perpanjang ujung)
+ */
+function pmRancangStruktur(ss, jenjang, bpLama, bpBaru) {
+  const kunci = pmKunciJenjang(jenjang);
+  const Nlama = bpLama.N;
+  const Nbaru = bpBaru.N;
+  const operasi = [];
+  const dKolom = Nbaru - Nlama;
+  const geserKolom = {};
+  if (kunci === 'SD' && dKolom !== 0) {
+    PM_MAPEL_SD.forEach(function (nama) {
+      pmSheet(ss, nama);
+      operasi.push(dKolom > 0
+        ? { t: 'kolom', sheet: nama, setelah: 5 + Nlama, jumlah: dKolom }
+        : { t: 'kolom', sheet: nama, setelah: 5 + Nbaru, jumlah: dKolom });
+      geserKolom[nama] = dKolom;
+    });
+  }
+
+  // blok bawah lembar grafik (4.2): dipindah sejauh Tbaru - Tlama
+  const dBaris = bpBaru.T - bpLama.T;
+  const lamaPosisi = {};
+  pmEntriRumus(bpLama, jenjang).forEach(function (e) { lamaPosisi[e.sheet + '|' + e.b * 1000 + '|' + e.k] = e.f; });
+  if (dBaris !== 0) {
+    bpBaru.blokBawah.forEach(function (bl) {
+      const sh = pmSheet(ss, bl.sheet);
+      const a = cbUraiSel(bl.rentang25);
+      const sumber = { k1: a.k1, b1: a.b1 + (bpLama.T - KAPASITAS_DASAR), k2: a.k2, b2: a.b2 + (bpLama.T - KAPASITAS_DASAR) };
+      const tujuan = { k1: a.k1, b1: a.b1 + (bpBaru.T - KAPASITAS_DASAR), k2: a.k2, b2: a.b2 + (bpBaru.T - KAPASITAS_DASAR) };
+      if (tujuan.b1 !== bl.barisTujuan) throw new Error('Cetak biru tidak konsisten: blok ' + bl.sheet + ' tujuan ' + tujuan.b1 + ' != ' + bl.barisTujuan);
+      // tujuan harus kosong, kecuali bagian yang sama dengan sumber dan sisa rumus cetak biru lama yang akan diganti
+      const maksBaris = sh.getMaxRows();
+      const bawah = Math.min(tujuan.b2, maksBaris);
+      if (bawah >= tujuan.b1) {
+        const rg = sh.getRange(tujuan.b1, tujuan.k1, bawah - tujuan.b1 + 1, tujuan.k2 - tujuan.k1 + 1);
+        const v = rg.getValues();
+        const f = rg.getFormulas();
+        for (let i = 0; i < v.length; i++) {
+          for (let j = 0; j < v[i].length; j++) {
+            const b = tujuan.b1 + i;
+            const k = tujuan.k1 + j;
+            if (pmDalam(k, b, sumber)) continue;
+            const adaIsi = (v[i][j] !== '' && v[i][j] !== null) || f[i][j] !== '';
+            if (!adaIsi) continue;
+            const milikLama = lamaPosisi[bl.sheet + '|' + b * 1000 + '|' + k];
+            if (milikLama !== undefined && f[i][j] !== '' && normalkanRumus(f[i][j]) === normalkanRumus(milikLama)) continue;
+            throw new Error('Wilayah tujuan pemindahan tidak kosong: ' + bl.sheet + '!' + pmA1(k, b) +
+              ' (blok ' + bl.rentang25 + ' akan dipindah ke baris ' + tujuan.b1 + '). Tidak ada yang diubah.');
+          }
+        }
+      }
+      // sel gabung asing yang menyentuh tujuan (di luar sumber)
+      if (tujuan.b1 <= maksBaris) {
+        const area = sh.getRange(tujuan.b1, tujuan.k1, Math.min(tujuan.b2, maksBaris) - tujuan.b1 + 1, tujuan.k2 - tujuan.k1 + 1);
+        area.getMergedRanges().forEach(function (m) {
+          const mk = cbUraiSel(m.getA1Notation());
+          const dalamSumber = mk.k1 >= sumber.k1 && mk.k2 <= sumber.k2 && mk.b1 >= sumber.b1 && mk.b2 <= sumber.b2;
+          if (!dalamSumber) throw new Error('Wilayah tujuan pemindahan berisi sel gabung ' + bl.sheet + '!' + m.getA1Notation() + '. Tidak ada yang diubah.');
+        });
+      }
+      operasi.push({ t: 'pindah', sheet: bl.sheet, k1: sumber.k1, b1: sumber.b1, k2: sumber.k2, b2: sumber.b2, dBaris: dBaris });
+    });
+  }
+
+  // kisi terlalu pendek: perpanjang UJUNG sheet (tidak menggeser isi)
+  const butuh = {};
+  const perluTambah = function (nama, baris, kolom) {
+    const b = butuh[nama] || (butuh[nama] = { baris: 0, kolom: 0 });
+    b.baris = Math.max(b.baris, baris);
+    b.kolom = Math.max(b.kolom, kolom);
+  };
+  pmEntriRumus(bpBaru, jenjang).forEach(function (e) { perluTambah(e.sheet, e.b, e.k); });
+  perluTambah(PM_SHEET_SISWA, Nbaru + 1, 8);
+  bpBaru.blokBawah.forEach(function (bl) {
+    const a = cbUraiSel(bl.rentang25);
+    perluTambah(bl.sheet, a.b2 + (bpBaru.T - KAPASITAS_DASAR), a.k2);
+  });
+  Object.keys(butuh).forEach(function (nama) {
+    const sh = pmSheet(ss, nama);
+    const kolomSaatIni = sh.getMaxColumns() + (geserKolom[nama] || 0);
+    const tambahBaris = Math.max(0, butuh[nama].baris - sh.getMaxRows());
+    const tambahKolom = Math.max(0, butuh[nama].kolom - kolomSaatIni);
+    if (tambahBaris || tambahKolom) operasi.push({ t: 'ukuran', sheet: nama, baris: tambahBaris, kolom: tambahKolom });
+  });
+
+  // grafik yang dikelola harus bisa dikenali sebelum apa pun diubah
+  bpBaru.grafik.forEach(function (g) { pmTemukanGrafik(ss, g.sheet); });
+  return operasi;
+}
+
+/** Posisi sekarang sebuah sel cetak biru lama setelah operasi: null bila sel itu terhapus. */
+function pmPetakan(operasi, nama, k, b) {
+  let kk = k;
+  let bb = b;
+  for (let i = 0; i < operasi.length && kk !== null; i++) {
+    const o = operasi[i];
+    if (o.sheet !== nama) continue;
+    if (o.t === 'kolom') {
+      if (o.jumlah > 0) {
+        if (kk > o.setelah) kk += o.jumlah;
+      } else {
+        const hapusAwal = o.setelah + 1;
+        const hapusAkhir = o.setelah - o.jumlah;
+        if (kk >= hapusAwal && kk <= hapusAkhir) kk = null;
+        else if (kk > hapusAkhir) kk += o.jumlah;
+      }
+    } else if (o.t === 'pindah') {
+      if (kk >= o.k1 && kk <= o.k2 && bb >= o.b1 && bb <= o.b2) bb += o.dBaris;
+    }
+  }
+  return kk === null ? null : { k: kk, b: bb };
+}
+
+function pmTerapkanStruktur(ss, operasi) {
+  operasi.forEach(function (o) {
+    const sh = pmSheet(ss, o.sheet);
+    if (o.t === 'kolom') {
+      if (o.jumlah > 0) sh.insertColumnsAfter(o.setelah, o.jumlah);
+      else sh.deleteColumns(o.setelah + 1, -o.jumlah);
+    } else if (o.t === 'ukuran') {
+      if (o.baris) sh.insertRowsAfter(sh.getMaxRows(), o.baris);
+      if (o.kolom) sh.insertColumnsAfter(sh.getMaxColumns(), o.kolom);
+    }
+  });
+  operasi.forEach(function (o) {
+    if (o.t !== 'pindah') return;
+    const sh = pmSheet(ss, o.sheet);
+    const sumber = sh.getRange(o.b1, o.k1, o.b2 - o.b1 + 1, o.k2 - o.k1 + 1);
+    sumber.moveTo(sh.getRange(o.b1 + o.dBaris, o.k1));
+  });
+}
+
+/** Baris siswa baru (di atas baris ke-25) menyalin format baris data terakhir. */
+function pmSalinFormatBarisBaru(ss, jenjang, Nlama, Nbaru) {
+  const awal = Math.max(Nlama, KAPASITAS_DASAR);
+  if (Nbaru <= awal) return;
+  PM_FORMAT_BARIS[pmKunciJenjang(jenjang)].forEach(function (d) {
+    const sh = pmSheet(ss, d[0]);
+    const barisAsal = d[3] + awal;
+    const sumber = sh.getRange(barisAsal, d[1], 1, d[2] - d[1] + 1);
+    const tujuan = sh.getRange(barisAsal + 1, d[1], Nbaru - awal, d[2] - d[1] + 1);
+    sumber.copyTo(tujuan, { formatOnly: true });
+  });
+}
+
+/* -------------------------------------------------------------------
+   Cadangan
+   ------------------------------------------------------------------- */
+
+function pmFolderAnak(induk, nama) {
+  const it = induk.getFoldersByName(nama);
+  return it.hasNext() ? it.next() : induk.createFolder(nama);
+}
+
+/**
+ * Salinan file kelas ke "Cadangan SiPaGi/<yyyy-mm-dd>" di folder sekolah (folder induk file itu).
+ * Gagal apa pun => galat; pemanggil membatalkan operasinya.
+ */
+function buatCadangan(idFile, opsi) {
+  try {
+    const file = DriveApp.getFileById(idFile);
+    const induk = file.getParents();
+    if (!induk.hasNext()) throw new Error('folder sekolah file ini tidak ditemukan');
+    const folderSekolah = induk.next();
+    const w = pmTanggalWaktu(pmSekarang(opsi));
+    const folder = pmFolderAnak(pmFolderAnak(folderSekolah, PM_FOLDER_CADANGAN), w.tanggal);
+    const salinan = file.makeCopy(file.getName() + ' (cadangan ' + w.tanggal + ' ' + w.jam + ')', folder);
+    return { id: salinan.getId(), folder: PM_FOLDER_CADANGAN + '/' + w.tanggal };
+  } catch (e) {
+    throw new Error('Cadangan gagal, operasi dibatalkan: ' + e.message);
+  }
+}
+
+/* -------------------------------------------------------------------
+   Inti: sesuaikanKapasitas
+   ------------------------------------------------------------------- */
+
+/**
+ * Menyesuaikan satu file kelas dari kapasitas Nlama ke Nbaru, lalu menulis ulang SELURUH
+ * rumus/nilai/grafik/validasi/format bersyarat dari cetakBiru(jenjang, Nbaru).
+ *
+ *   opsi.fileBaru   true bila file baru disalin dari template (tanpa data guru, tanpa cadangan)
+ *
+ * Idempoten: Nbaru == Nlama dan file sudah sesuai => tidak ada tulisan sama sekali dan tidak ada cadangan.
+ * Nbaru < Nlama hanya bila fileBaru DAN seluruh area input kosong (diperiksa sel demi sel).
+ * Galat pada pemeriksaan awal => file tidak berubah.
+ */
+function sesuaikanKapasitas(ss, jenjang, Nlama, Nbaru, opsi) {
+  opsi = opsi || {};
+  const kunci = pmKunciJenjang(jenjang);
+  const bpLama = cetakBiru(jenjang, Nlama);
+  const bpBaru = cetakBiru(jenjang, Nbaru);
+  return pmDenganKunci(function () {
+    if (pmKeluargaFile(ss) !== kunci) throw new Error('Jenjang ' + jenjang + ' tidak cocok dengan isi file (keluarga ' + pmKeluargaFile(ss) + ')');
+    const nFile = bacaKapasitasFile(ss);
+    if (nFile !== Nlama) throw new Error('Kapasitas di file (' + nFile + ') berbeda dari Nlama (' + Nlama + '). Tidak ada yang diubah.');
+    if (Nbaru < Nlama) {
+      if (!opsi.fileBaru) {
+        throw new Error('Kapasitas file berjalan hanya boleh naik (' + Nlama + ' -> ' + Nbaru + ' ditolak). Tidak ada yang diubah.');
+      }
+      const terisi = pmSelInputTerisi(ss, jenjang, Nlama, 5);
+      if (terisi.length) {
+        throw new Error('Tidak bisa menyempitkan ' + Nlama + ' -> ' + Nbaru + ': area input tidak kosong (' + terisi.join(', ') + '). Tidak ada yang diubah.');
+      }
+    }
+    const operasi = pmRancangStruktur(ss, jenjang, bpLama, bpBaru);
+    const lamaSel = pmEntriRumus(bpLama, jenjang);
+    if (!operasi.length) {
+      const rencana0 = pmRencanaTulis(ss, jenjang, bpBaru, lamaSel);
+      if (rencana0.kosong) {
+        return { diubah: false, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, operasi: [], cadangan: null };
+      }
+    }
+    let cadangan = null;
+    if (!opsi.fileBaru) cadangan = buatCadangan(ss.getId(), opsi);
+
+    pmTerapkanStruktur(ss, operasi);
+    SpreadsheetApp.flush();
+    if (Nbaru > Nlama) pmSalinFormatBarisBaru(ss, jenjang, Nlama, Nbaru);
+
+    // sel cetak biru lama pada posisi yang sekarang
+    const lamaSekarang = [];
+    lamaSel.forEach(function (e) {
+      const p = pmPetakan(operasi, e.sheet, e.k, e.b);
+      if (p) lamaSekarang.push({ sheet: e.sheet, k: p.k, b: p.b, f: e.f });
+    });
+    const rencana = pmRencanaTulis(ss, jenjang, bpBaru, lamaSekarang);
+    pmTerapkanRencana(ss, rencana);
+    SpreadsheetApp.flush();
+    return {
+      diubah: true, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, cadangan: cadangan,
+      operasi: operasi.map(function (o) { return { t: o.t, sheet: o.sheet }; }),
+      ditulis: { sel: rencana.sel, rumus: rencana.rumus.length, bersih: rencana.bersih.length, nilai: rencana.nilai.length, nomor: rencana.nomor.length,
+        grafik: rencana.grafik.length, validasi: rencana.validasi.length, formatBersyarat: rencana.formatBersyarat.length },
+    };
+  });
+}
+
+/* -------------------------------------------------------------------
+   Audit (hanya membaca)
+   ------------------------------------------------------------------- */
+
+/**
+ * Membandingkan isi file dengan cetak biru pada N file itu sendiri (2.3). Hanya membaca.
+ *   N tidak diberikan => bacaKapasitasFile(ss). Bila N diberikan dan berbeda dari N file, dilaporkan.
+ * Hasil: {jenjang, N, kapasitasFile, menyimpang[], hilang[], asing[], grafik[], validasi[], nilai[],
+ *         formatBersyarat[], catatan[], bersih}
+ */
+function periksaRumusFile(ss, jenjang, N) {
+  const kunci = pmKunciJenjang(jenjang);
+  const nFile = bacaKapasitasFile(ss);
+  const n = (N === undefined || N === null) ? nFile : N;
+  const bp = cetakBiru(jenjang, n);
+  const laporan = {
+    jenjang: jenjang, N: n, kapasitasFile: nFile, menyimpang: [], hilang: [], asing: [],
+    grafik: [], validasi: [], nilai: [], formatBersyarat: [], catatan: [],
+  };
+  if (pmKeluargaFile(ss) !== kunci) laporan.catatan.push('Jenjang ' + jenjang + ' tidak cocok dengan isi file');
+  if (nFile !== n) laporan.catatan.push('Kapasitas di file (' + nFile + ') berbeda dari yang dicatat (' + n + ')');
+
+  const entri = pmEntriRumus(bp, jenjang);
+  const per = pmPerSheet(entri);
+  const dikenal = {};
+  entri.forEach(function (e) { dikenal[e.sheet + '|' + e.b * 1000 + '|' + e.k] = true; });
+  bp.rumus.forEach(function (e) {   // sel bertanda legenda TK: bukan milik generator, jangan dianggap asing
+    if (jenjang === 'TK' && e.tanda === 'legenda') { const s = cbUraiSel(e.sel); dikenal[e.sheet + '|' + s.b1 * 1000 + '|' + s.k1] = true; }
+  });
+  const input = pmAreaInput(jenjang, n).map(function (a) { const s = cbUraiSel(a.a1); return { sheet: a.sheet, k1: s.k1, b1: s.b1, k2: s.k2, b2: s.b2 }; });
+  const pembaca = pmPembaca(ss);
+  Object.keys(per).forEach(function (nama) {
+    const sel = per[nama].slice();
+    // kotak pembatas untuk pemindai rumus asing (Rekap Kelas dibatasi A:P; Q ke kanan milik sekolah)
+    pembaca.siapkan(nama, sel);
+  });
+
+  Object.keys(per).forEach(function (nama) {
+    per[nama].forEach(function (e) {
+      const ada = pembaca.formula(nama, e.k, e.b);
+      if (normalkanRumus(ada) === normalkanRumus(e.f)) return;
+      const rec = { sheet: nama, sel: pmA1(e.k, e.b), diharapkan: e.f, ditemukan: ada };
+      if (ada === '') {
+        const v = pembaca.nilai(nama, e.k, e.b);
+        if (v === '' || v === null || v === undefined) { laporan.hilang.push(rec); return; }
+        rec.ditemukan = String(v);
+      }
+      laporan.menyimpang.push(rec);
+    });
+    // rumus asing: rumus di dalam kotak pembatas cetak biru yang bukan milik cetak biru dan bukan area input
+    let b1 = Infinity, b2 = 0, k1 = Infinity, k2 = 0;
+    per[nama].forEach(function (e) { b1 = Math.min(b1, e.b); b2 = Math.max(b2, e.b); k1 = Math.min(k1, e.k); k2 = Math.max(k2, e.k); });
+    if (nama === 'Rekap Kelas') k2 = Math.min(k2, KOLOM_REKAP_AKHIR);
+    for (let b = b1; b <= b2; b++) {
+      for (let k = k1; k <= k2; k++) {
+        if (dikenal[nama + '|' + b * 1000 + '|' + k]) continue;
+        if (input.some(function (a) { return a.sheet === nama && pmDalam(k, b, a); })) continue;
+        const f = pembaca.formula(nama, k, b);
+        if (f !== '') laporan.asing.push({ sheet: nama, sel: pmA1(k, b), ditemukan: f });
+      }
+    }
+  });
+
+  bp.nilai.forEach(function (v) {
+    const sel = pmSheet(ss, v.sheet).getRange(v.sel);
+    if (sel.getValue() !== v.nilai) laporan.nilai.push({ sheet: v.sheet, sel: v.sel, diharapkan: v.nilai, ditemukan: sel.getValue() });
+  });
+  bp.grafik.forEach(function (g) {
+    try {
+      const saatIni = pmTemukanGrafik(ss, g.sheet).getRanges().map(pmRentangGrafikTeks);
+      if (saatIni.join('\n') !== g.rentang.join('\n')) laporan.grafik.push({ sheet: g.sheet, diharapkan: g.rentang, ditemukan: saatIni });
+    } catch (e) {
+      laporan.grafik.push({ sheet: g.sheet, diharapkan: g.rentang, ditemukan: [], galat: e.message });
+    }
+  });
+  bp.validasi.forEach(function (v) {
+    const saatIni = pmFormulaValidasiSaatIni(pmSheet(ss, v.sheet).getRange(v.sel));
+    if (saatIni !== v.formula1) laporan.validasi.push({ sheet: v.sheet, sel: v.sel, diharapkan: v.formula1, ditemukan: saatIni });
+  });
+  pmRencanaFormatBersyarat(ss, bp).forEach(function (f) {
+    laporan.formatBersyarat.push({ sheet: f.sheet, diharapkan: f.diharapkan, ditemukan: f.saatIni });
+  });
+  laporan.bersih = !(laporan.menyimpang.length || laporan.hilang.length || laporan.asing.length || laporan.grafik.length ||
+    laporan.validasi.length || laporan.nilai.length || laporan.formatBersyarat.length || laporan.catatan.length);
+  return laporan;
+}
+
+/** Ringkasan satu baris untuk pratinjau/laporan. */
+function pmRingkasAudit(a) {
+  if (a.bersih) return 'sesuai cetak biru (N=' + a.N + ')';
+  return 'menyimpang ' + a.menyimpang.length + ', hilang ' + a.hilang.length + ', asing ' + a.asing.length +
+    ', grafik ' + a.grafik.length + ', validasi ' + a.validasi.length + ', nilai ' + a.nilai.length +
+    ', format bersyarat ' + a.formatBersyarat.length + (a.catatan.length ? '; ' + a.catatan.join('; ') : '');
+}
+
+/* -------------------------------------------------------------------
+   Daftar kelas: konfirmasi, kemajuan, batas waktu
+   ------------------------------------------------------------------- */
+
+/** Pratinjau + YES/NO. Dari pemicu terjadwal tidak ada dialog; hanya jalan bila opsi.diizinkan === true. */
+function pmKonfirmasi(opsi, judul, baris) {
+  if (opsi.terjadwal) {
+    if (opsi.diizinkan === true) return true;
+    throw new Error('Operasi ini tidak diizinkan dijalankan dari pemicu terjadwal');
+  }
+  const ui = SpreadsheetApp.getUi();
+  return ui.alert(judul, baris.join('\n') + '\n\nLanjutkan?', ui.ButtonSet.YES_NO) === ui.Button.YES;
+}
+
+function pmProgresBaca(operasi, tanda) {
+  const mentah = PropertiesService.getScriptProperties().getProperty(PM_AWALAN_PROGRES + operasi);
+  if (!mentah) return null;
+  try {
+    const p = JSON.parse(mentah);
+    return p && p.tanda === tanda ? p : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function pmProgresTulis(operasi, p) {
+  PropertiesService.getScriptProperties().setProperty(PM_AWALAN_PROGRES + operasi, JSON.stringify(p));
+}
+
+/**
+ * Menjalankan kerja(unit, progres, simpan) untuk tiap unit dengan catatan kemajuan di Script Properties.
+ * Unit yang sudah selesai (progres sebelumnya, daftar yang sama) dilewati; setelah PM_BATAS_MULAI_MS unit
+ * baru tidak dimulai lagi (sisanya dilanjutkan oleh pemanggilan berikutnya). Galat satu unit tidak
+ * menghentikan unit lain dan tidak dicatat sebagai selesai (dicoba lagi pada pemanggilan berikutnya).
+ */
+function pmJalankanDaftar(operasi, unit, kerja, opsi) {
+  const mulai = pmSekarang(opsi);
+  const tanda = unit.map(function (u) { return u.kunci; }).join('|');
+  const progres = pmProgresBaca(operasi, tanda) || { tanda: tanda, selesai: {}, sebagian: {} };
+  const simpan = function () { pmProgresTulis(operasi, progres); };
+  const hasil = [];
+  let tertunda = 0;
+  let gagal = 0;
+  unit.forEach(function (u) {
+    if (progres.selesai[u.kunci]) { hasil.push(progres.selesai[u.kunci]); return; }
+    if (pmSekarang(opsi) - mulai > PM_BATAS_MULAI_MS) { tertunda++; hasil.push({ kunci: u.kunci, status: 'tertunda' }); return; }
+    try {
+      const h = kerja(u, progres, simpan);
+      h.kunci = u.kunci;
+      if (h.status === 'gagal') { gagal++; } else { progres.selesai[u.kunci] = h; delete progres.sebagian[u.kunci]; simpan(); }
+      hasil.push(h);
+    } catch (e) {
+      gagal++;
+      hasil.push({ kunci: u.kunci, status: 'gagal', pesan: e.message });
+    }
+  });
+  if (!tertunda && !gagal) PropertiesService.getScriptProperties().deleteProperty(PM_AWALAN_PROGRES + operasi);
+  return { selesai: tertunda === 0 && gagal === 0, tertunda: tertunda, gagal: gagal, hasil: hasil };
+}
+
+function pmBukaFile(k) {
+  if (k.ss) return k.ss;
+  if (!k.idFile) throw new Error('Kelas "' + (k.namaKelas || '?') + '" tidak punya idFile');
+  return SpreadsheetApp.openById(k.idFile);
+}
+
+function pmNamaKelas(k) { return k.namaKelas || k.idFile || '?'; }
+
+/* -------------------------------------------------------------------
+   buatFileKelas
+   ------------------------------------------------------------------- */
+
+/**
+ * Membuat file kelas dari template. Fase 2: daftar dikirim lewat parameter; sambungan ke sheet
+ * Pengaturan (dan penulisan balik ID file) adalah Fase 3.
+ *
+ *   daftarKelas  [{namaKelas, tahunAjaran, jenjang, perkiraanSiswa, idTemplate, idFolder, waliKelas?, idFile?}]
+ *                Kelas yang sudah punya idFile DILEWATI (tidak pernah ditimpa).
+ *   opsi         {cadangan (siswa cadangan, bawaan CADANGAN_SISWA), terjadwal, diizinkan, sekarang}
+ *
+ * SEMUA kelas diperiksa dulu; satu saja tidak sah (mis. > 40 siswa: galat kapasitas() diteruskan
+ * sebagai pesan) => tidak ada file yang dibuat sama sekali.
+ */
+function buatFileKelas(daftarKelas, opsi) {
+  opsi = opsi || {};
+  const galat = [];
+  const rencana = [];
+  const dilihat = {};
+  (daftarKelas || []).forEach(function (k, i) {
+    try {
+      if (k.idFile) { rencana.push({ k: k, lewati: true, kunci: 'id:' + k.idFile }); return; }
+      ['namaKelas', 'tahunAjaran', 'idTemplate', 'idFolder'].forEach(function (f) {
+        if (typeof k[f] !== 'string' || k[f].trim() === '') throw new Error('Kolom ' + f + ' wajib diisi');
+      });
+      pmKunciJenjang(k.jenjang);
+      const N = kapasitas(k.perkiraanSiswa, opsi.cadangan);
+      const kunci = k.idFolder + '|' + k.namaKelas + '|' + k.tahunAjaran;
+      if (dilihat[kunci]) throw new Error('Nama kelas kembar dalam folder yang sama: ' + k.namaKelas + ' ' + k.tahunAjaran);
+      dilihat[kunci] = true;
+      rencana.push({ k: k, N: N, kunci: kunci });
+    } catch (e) {
+      galat.push({ indeks: i, namaKelas: k && k.namaKelas, pesan: e.message });
+    }
+  });
+  if (galat.length) {
+    return { selesai: false, dibuat: [], galat: galat, pesan: 'Tidak ada file yang dibuat: ' + galat.map(function (g) { return (g.namaKelas || '#' + g.indeks) + ': ' + g.pesan; }).join('; ') };
+  }
+  const baru = rencana.filter(function (r) { return !r.lewati; });
+  if (!baru.length) return { selesai: true, dibuat: [], dilewati: rencana.length, galat: [], pesan: 'Semua kelas sudah punya file; tidak ada yang dibuat.' };
+  const ok = pmKonfirmasi(opsi, 'Buat File Kelas', baru.map(function (r) {
+    return '- ' + r.k.namaKelas + ' ' + r.k.tahunAjaran + ' (' + r.k.jenjang + '): ' + r.k.perkiraanSiswa + ' siswa -> kapasitas ' + r.N;
+  }));
+  if (!ok) return { selesai: false, dibatalkan: true, dibuat: [], galat: [], pesan: 'Dibatalkan oleh pengguna; tidak ada file yang dibuat.' };
+
+  return pmDenganKunci(function () {
+    const unit = baru.map(function (r) { return { kunci: r.kunci, r: r }; });
+    const jalan = pmJalankanDaftar('buat', unit, function (u, progres, simpan) {
+      const k = u.r.k;
+      const N = u.r.N;
+      const sisa = progres.sebagian[u.kunci];
+      if (sisa && sisa.id) {   // pemanggilan sebelumnya berhenti di tengah: salinan setengah jadi dibuang, mulai ulang
+        try { DriveApp.getFileById(sisa.id).setTrashed(true); } catch (e) { /* sudah tidak ada */ }
+      }
+      const nama = k.namaKelas + ' ' + k.tahunAjaran;
+      const salinan = DriveApp.getFileById(k.idTemplate).makeCopy(nama, DriveApp.getFolderById(k.idFolder));
+      progres.sebagian[u.kunci] = { id: salinan.getId() };
+      simpan();
+      try {
+        const ss = SpreadsheetApp.openById(salinan.getId());
+        const nTemplate = bacaKapasitasFile(ss);
+        sesuaikanKapasitas(ss, k.jenjang, nTemplate, N, { fileBaru: true, sekarang: opsi.sekarang });
+        pmTulisIdentitas(ss, k);
+        const audit = periksaRumusFile(ss, k.jenjang, N);
+        return { status: audit.bersih ? 'dibuat' : 'perlu-diperiksa', namaKelas: k.namaKelas, idFile: salinan.getId(), nama: nama,
+          kapasitas: N, audit: pmRingkasAudit(audit) };
+      } catch (e) {
+        try { salinan.setTrashed(true); } catch (e2) { /* biarkan */ }
+        delete progres.sebagian[u.kunci];
+        return { status: 'gagal', namaKelas: k.namaKelas, pesan: e.message };
+      }
+    }, opsi);
+    return { selesai: jalan.selesai, tertunda: jalan.tertunda, gagal: jalan.gagal, hasil: jalan.hasil,
+      dibuat: jalan.hasil.filter(function (h) { return h.idFile; }), galat: [] };
+  });
+}
+
+/** Identitas yang ditulis generator: Data Siswa!H2 = nama kelas, H3 = wali kelas (bila diberikan), H4 = tahun ajaran. */
+function pmTulisIdentitas(ss, k) {
+  const sel = pmSheet(ss, PM_SHEET_SISWA).getRange('H2:H4');
+  const sekarang = sel.getValues();
+  sel.setValues([[k.namaKelas], [k.waliKelas ? k.waliKelas : sekarang[1][0]], [k.tahunAjaran]]);
+}
+
+/* -------------------------------------------------------------------
+   perbesarKapasitas, periksaRumus, perbaikiRumus
+   ------------------------------------------------------------------- */
+
+/**
+ * Menaikkan kapasitas file berjalan. daftar: [{idFile|ss, jenjang, namaKelas, perkiraanSiswa | kapasitasBaru}].
+ * Kapasitas hanya naik; yang tidak perlu naik dilewati. Urutan per kelas: cadangan -> sesuaikan -> audit.
+ */
+function perbesarKapasitas(daftar, opsi) {
+  opsi = opsi || {};
+  const rencana = (daftar || []).map(function (k, i) {
+    const ss = pmBukaFile(k);
+    const Nlama = bacaKapasitasFile(ss);
+    const Nbaru = (k.kapasitasBaru !== undefined && k.kapasitasBaru !== null) ? k.kapasitasBaru : kapasitas(k.perkiraanSiswa, opsi.cadangan);
+    return { k: k, ss: ss, Nlama: Nlama, Nbaru: Nbaru, kunci: k.idFile || ('ss' + i) };
+  });
+  const kerja = rencana.filter(function (r) { return r.Nbaru > r.Nlama; });
+  if (!kerja.length) return { selesai: true, hasil: rencana.map(function (r) { return { kunci: r.kunci, status: 'lewati', namaKelas: r.k.namaKelas, Nlama: r.Nlama, Nbaru: r.Nbaru }; }), pesan: 'Tidak ada kelas yang perlu diperbesar.' };
+  if (!pmKonfirmasi(opsi, 'Perbesar Kapasitas', kerja.map(function (r) {
+    return '- ' + pmNamaKelas(r.k) + ': ' + r.Nlama + ' -> ' + r.Nbaru + ' siswa (cadangan dibuat dulu)';
+  }))) return { selesai: false, dibatalkan: true, hasil: [], pesan: 'Dibatalkan oleh pengguna; tidak ada yang diubah.' };
+  const unit = kerja.map(function (r) { return { kunci: r.kunci, r: r }; });
+  const jalan = pmJalankanDaftar('perbesar', unit, function (u) {
+    const r = u.r;
+    const h = sesuaikanKapasitas(r.ss, r.k.jenjang, r.Nlama, r.Nbaru, { sekarang: opsi.sekarang });
+    const audit = periksaRumusFile(r.ss, r.k.jenjang, r.Nbaru);
+    return { status: audit.bersih ? 'diperbesar' : 'perlu-diperiksa', namaKelas: r.k.namaKelas, Nlama: r.Nlama, Nbaru: r.Nbaru,
+      cadangan: h.cadangan, audit: pmRingkasAudit(audit) };
+  }, opsi);
+  return jalan;
+}
+
+/** Audit banyak file (hanya membaca). daftar: [{idFile|ss, jenjang, namaKelas, N? (yang tercatat)}]. */
+function periksaRumus(daftar, opsi) {
+  return (daftar || []).map(function (k) {
+    try {
+      const a = periksaRumusFile(pmBukaFile(k), k.jenjang, k.N);
+      return { namaKelas: k.namaKelas, idFile: k.idFile, bersih: a.bersih, ringkas: pmRingkasAudit(a), audit: a };
+    } catch (e) {
+      return { namaKelas: k.namaKelas, idFile: k.idFile, bersih: false, ringkas: 'galat: ' + e.message, galat: e.message };
+    }
+  });
+}
+
+/** Menulis ulang rumus yang menyimpang dari cetak biru (tanpa mengubah struktur atau input). Cadangan dulu. */
+function perbaikiRumus(daftar, opsi) {
+  opsi = opsi || {};
+  const rencana = (daftar || []).map(function (k, i) {
+    const ss = pmBukaFile(k);
+    const audit = periksaRumusFile(ss, k.jenjang);
+    return { k: k, ss: ss, audit: audit, kunci: k.idFile || ('ss' + i) };
+  });
+  const kerja = rencana.filter(function (r) { return !r.audit.bersih; });
+  if (!kerja.length) return { selesai: true, hasil: rencana.map(function (r) { return { kunci: r.kunci, status: 'sesuai', namaKelas: r.k.namaKelas }; }), pesan: 'Semua rumus sudah sesuai cetak biru.' };
+  if (!pmKonfirmasi(opsi, 'Perbaiki Rumus', kerja.map(function (r) {
+    return '- ' + pmNamaKelas(r.k) + ': ' + pmRingkasAudit(r.audit);
+  }))) return { selesai: false, dibatalkan: true, hasil: [], pesan: 'Dibatalkan oleh pengguna; tidak ada yang diubah.' };
+  const unit = kerja.map(function (r) { return { kunci: r.kunci, r: r }; });
+  return pmJalankanDaftar('perbaiki', unit, function (u) {
+    const r = u.r;
+    const N = r.audit.kapasitasFile;
+    const h = sesuaikanKapasitas(r.ss, r.k.jenjang, N, N, { sekarang: opsi.sekarang });
+    const audit = periksaRumusFile(r.ss, r.k.jenjang, N);
+    return { status: audit.bersih ? 'diperbaiki' : 'perlu-diperiksa', namaKelas: r.k.namaKelas, N: N, cadangan: h.cadangan, audit: pmRingkasAudit(audit) };
+  }, opsi);
+}
+
+/* -------------------------------------------------------------------
+   isiDataContoh (khusus uji)
+   ------------------------------------------------------------------- */
+
+function pmAcak(benih) {   // mulberry32: deterministik supaya hasil Gerbang G bisa dihitung ulang
+  let a = benih >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mengisi siswa sintetis ("Siswa 01", NIS 9001 dst.) dan nilai acak (benih tetap).
+ * MENOLAK bila nama file tidak diawali "UJI - ". Tidak membuat cadangan: file uji sekali pakai.
+ *   opsi: {jumlahSiswa (bawaan N - CADANGAN_SISWA), benih (bawaan 1)}
+ */
+function isiDataContoh(ss, jenjang, opsi) {
+  opsi = opsi || {};
+  const nama = String(ss.getName());
+  if (nama.indexOf(PM_AWALAN_UJI) !== 0) {
+    throw new Error('Isi Data Contoh hanya untuk file berawalan "' + PM_AWALAN_UJI + '"; file ini bernama "' + nama + '". Tidak ada yang diubah.');
+  }
+  const kunci = pmKunciJenjang(jenjang);
+  return pmDenganKunci(function () {
+    const N = bacaKapasitasFile(ss);
+    const n = opsi.jumlahSiswa === undefined ? Math.max(1, N - CADANGAN_SISWA) : opsi.jumlahSiswa;
+    if (!Number.isInteger(n) || n < 1 || n > N) throw new Error('jumlahSiswa harus 1..' + N + ', diterima: ' + n);
+    const acak = pmAcak(opsi.benih === undefined ? 1 : opsi.benih);
+    const dua = function (i) { return (i < 10 ? '0' : '') + i; };
+    const siswa = [];
+    for (let i = 1; i <= n; i++) siswa.push(['Siswa ' + dua(i), 'Siswa ' + dua(i), 9000 + i, '080000000' + dua(i)]);
+    pmSheet(ss, PM_SHEET_SISWA).getRange(2, 2, n, 4).setValues(siswa);
+
+    const bulan = ['Juli', 'Agustus'];
+    if (kunci === 'SD') {
+      PM_MAPEL_SD.forEach(function (s) {
+        const baris = [];
+        for (let r = 0; r < 6; r++) {
+          const row = ['0' + (1 + r) + '/0' + (7 + Math.floor(r / 3)) + '/2026', bulan[Math.floor(r / 3)], 'Guru Uji', 'Modul ' + (1 + r), 'Materi uji ' + (1 + r)];
+          for (let i = 0; i < n; i++) {
+            const x = acak();
+            row.push(x < 0.05 ? 'i' : x < 0.08 ? 's' : x < 0.1 ? 'a' : Math.round(55 + acak() * 45));
+          }
+          baris.push(row);
+        }
+        pmSheet(ss, s).getRange(7, 1, baris.length, 5 + n).setValues(baris);
+      });
+      ['Tahfidz', 'Tahsin'].forEach(function (s) {
+        const sh = pmSheet(ss, s);
+        sh.getRange(6, 3, 1, 2).setValues([[3, 3]]);
+        const cap = [];
+        for (let i = 0; i < n; i++) cap.push([Math.floor(acak() * 5), Math.floor(acak() * 5)]);
+        sh.getRange(7, 3, n, 2).setValues(cap);
+      });
+    } else {
+      ['B. Indonesia', 'Matematika', 'Tahfidz', 'Tahsin'].forEach(function (s) {
+        const baris = [];
+        for (let i = 0; i < n; i++) baris.push([4, Math.floor(acak() * 5), 4, Math.floor(acak() * 5)]);
+        pmSheet(ss, s).getRange(7, 3, n, 4).setValues(baris);
+      });
+    }
+    SpreadsheetApp.flush();
+    return { diisi: true, jenjang: jenjang, siswa: n, N: N, benih: opsi.benih === undefined ? 1 : opsi.benih };
+  });
+}
