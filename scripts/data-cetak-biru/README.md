@@ -18,6 +18,11 @@ seluruh nama, NIS, dan nomor WA di file sumbernya; hasilnya nihil.
 | `template-master-sd.json` | Master Rekap SD Pati | slot IMPORTRANGE 300 baris |
 | `template-master-pg.json` | Master Rekap PG Kudus | slot ketiga meleset satu baris (A603) |
 
+Audit 10 Desember 2026: seluruh 10 file kelas PG (Jepara, Juwana, Pati,
+Kudus) dan TK A1 dibandingkan dengan fixture ini memakai ekstraktor yang
+sama. Rumus, validasi, format bersyarat, sel gabung, dan tabel Keterangan
+identik, kecuali satu rumus nama yang tertimpa ketikan (rencana 3.5 A2).
+
 Format: `sheet[].rumus[]` berisi `rentang` (mis. `J2:J99`) dan
 `rumus_sel_pertama`. Semua sel dalam rentang memiliki rumus yang sama secara
 relatif. Sel bertanda `larik: true` di Google ditulis sebagai

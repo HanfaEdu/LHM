@@ -173,8 +173,18 @@ Master Rekap PG  judul kolom: ... Target B. Indo | Capaian B. Indo | Target MTK 
 
 **TK memakai tata letak PG**, terbukti dari file TK A1: sheet dan rumusnya
 identik dengan PG Kecil. Peta poin B. Indonesia dan Matematika TK sama
-dengan PG, tetapi peta Tahfidz dan Tahsin TK **berbeda** dari PG dan mirip
-SD. Lihat Fase T.
+dengan PG. Peta Tahfidz dan Tahsin TK **berbeda** dari PG dan sama dengan
+peta SD (`quran_mapping.js`): Tahfidz TK = SD poin 1-48, Tahsin TK = SD poin
+1-24 (poin 22-24 Ikhfa', Idghom, Idhar dikonfirmasi pemilik 10 Desember 2026;
+file TK A1 masih memuat sisa PG di tiga poin itu, lihat P12). Lihat Fase T.
+
+Audit 10 Desember 2026 atas **seluruh** file kelas PG (Jepara 2, Juwana 1,
+Pati 4, Kudus 3) dan TK A1: rumus, validasi, format bersyarat, sel gabung,
+dan tabel Keterangan identik dengan fixture `template-pg-25.json` /
+`template-tk-25.json`. Satu-satunya penyimpangan rumus adalah rumus nama
+yang tertimpa ketikan di satu file (3.5, A2). Perbedaan rentang grafik antar
+file hanya akibat ekspor xlsx (sebagian file mengekspor seri grafik kosong),
+bukan perbedaan isi.
 
 ### 2.3 Rumus yang menyimpan larik (penting untuk Apps Script)
 
@@ -265,6 +275,9 @@ siswa dipakai sebagai **contoh kesalahan**, bukan sebagai acuan benar.
 | P9 | PG Rekap Kelas `R1` | `=FORMULATEXT(#REF!)` sisa | Hapus |
 | M1 | Master PG Kudus | Blok kelas ketiga mulai `A603`, bukan `A602` | Hilang dengan sendirinya: Master tidak lagi memakai slot (4.5) |
 | M2 | Master SD Pati | Kelas 6 (313 baris) harus ditaruh paling akhir agar tidak menimpa slot berikutnya | Hilang dengan sendirinya (4.5) |
+| P12 | TK Tahsin `AB27:AB29` (poin 22-24) | Masih huruf hijaiyah sisa template PG (`س`, `س`, `ش`); legenda `Grafik Tahsin!P24:P26` kosong | Isi `Ikhfa'`, `Idghom`, `Idhar` (keputusan pemilik) dan `P24:P26` = `=Tahsin!AB27` dst. Dikerjakan di template induk TK, bukan oleh generator rumus. |
+| P13 | TK `Grafik Tahfidz` kolom O:P | Legenda berupa teks ketikan, bukan rumus `=Tahfidz!AB..` seperti PG; tabel Keterangan TK 48 baris (`AA6:AB53`) | Biarkan sebagai nilai milik template TK; `PENGECUALIAN_GOLDEN` TK mencatatnya |
+| M3 | Master TK ("Salinan Master Rekap PG Jepara") | Hasil salin Master PG Jepara: IMPORTRANGE masih menunjuk **dua kelas PG Jepara**, TK A1 belum ada. Bila skrip TK dijalankan dengan Master ini, siswa PG Jepara masuk sebagai siswa TK. | Pemilik: ganti sebelum TK diaktifkan. Pengaman permanen: 4.5 butir 3a dan 4.8 (server menolak kiriman Master yang bukan Master resmi sekolah itu). |
 | D1 | `sync.js` komentar kepala | Memuat ID file kelas Kudus yang nyata | Hapus dari komentar (Fase 3). Riwayat git tetap memuatnya. Risikonya rendah karena file tidak dibagikan publik. |
 
 ### 3.4 P11 (sebaran nilai): usulan, menunggu persetujuan pemilik
@@ -289,6 +302,22 @@ Label teks di sel sebelah tabel diganti menjadi `< 70`, `70-79`, `80-89`,
 Bentuk rumus ini harus terbukti dihitung benar oleh Google di Gerbang G.
 **Bila pemilik menolak, P11 dilewati** dan rumus template dipertahankan apa
 adanya.
+
+### 3.5 Kesalahan isian di file yang sedang berjalan (audit 10 Desember 2026)
+
+Bukan cacat template, melainkan kesalahan saat pemasangan atau pengisian.
+Dicatat karena masing-masing harus **tertangkap otomatis** oleh sistem baru.
+
+| Kode | Letak | Dampak di produksi (dicek ke basis data) | Pengaman yang menangkapnya |
+|---|---|---|---|
+| A1 | PG Pati, file kelas "B2": `Data Siswa!H2` berisi `A2` | Kelas A2 berisi 18 siswa (11 + 7 dari B2); kelas B2 tidak ada | 4.5 butir 3 dan 3a: nama kelas di file harus sama dengan Pengaturan, dan tidak boleh ada dua file dengan nama kelas sama |
+| A2 | PG Jepara, file "PG Kecil": `B. Indonesia!B7:B13` berisi nama ketikan, bukan `='Data Siswa'!C2` dst.; satu nama berbeda dari nama panggilan di Data Siswa | Satu siswa tidak punya data B. Indonesia di dasbor walau 6 nilai sudah diisi di sheet (MATCH nama panggilan gagal) | `periksaRumus` (4.4) dan proteksi peringatan (4.9) |
+| A3 | PG Jepara, file "PG Besar": 10 nama di Data Siswa, 8 siswa di basis data | Dua siswa tidak tersinkron (dugaan: NIS kosong atau ganda; belum dipastikan) | Validasi NIS unik dan wajib (4.9) dan 4.5 butir 3b |
+
+**Nama kelas bebas per sekolah.** Setiap PG/TK memakai penamaan dari kepala
+sekolahnya ("A1/B2", "PG Kecil/PG Besar", "Playgroup"). Sistem **tidak**
+boleh memaksakan pola nama. Yang dijaga hanya: unik dalam satu sekolah, dan
+sama antara Pengaturan dan `Data Siswa!H2` file kelasnya.
 
 ---
 
@@ -472,6 +501,13 @@ Syarat umum:
 3. Periksa nilai `Kelas` (kolom B) di baris terisi = nama kelas di
    Pengaturan. Berbeda → galat. Inilah pengganti pemeriksaan "kunci
    FILE_KELAS harus sama persis".
+   3a. Sebelum membaca: nama kelas di Pengaturan unik (tanpa membedakan huruf
+   besar/kecil dan spasi tepi), ID File unik, dan `Data Siswa!H2` setiap
+   file = nama kelasnya di Pengaturan. Dua file dengan nama kelas sama →
+   galat yang menyebut kedua file (kasus 3.5 A1).
+   3b. Jumlah NIS terisi unik di Rekap Kelas (blok Juli) = jumlah nama di
+   `Data Siswa`. Berbeda → galat yang menyebut baris Data Siswa yang NIS-nya
+   kosong atau ganda (kasus 3.5 A3).
 4. **Semua kelas harus terbaca.** Satu saja gagal (file tidak bisa dibuka,
    judul salah, kelas tidak cocok) → Sheet1 **tidak disentuh**, sinkron
    dibatalkan, galat dilempar sehingga pemicu mengirim email kegagalan.
@@ -838,18 +874,19 @@ mengubah perilaku di Google selalu diakhiri gerbang uji di Google nyata
 ### Fase T (S, hanya dengan izin pemilik): TK memakai tata letak PG
 
 Bukti: file TK A1 identik dengan PG Kecil. Peta poin B. Indonesia dan
-Matematika sama dengan PG. Peta Tahfidz dan Tahsin berbeda: poin 2 Tahfidz TK
-= "An Nass" (PG: "Al Fatihah"), dan Tahsin TK berupa bab tajwid (PG: huruf
-hijaiyah).
+Matematika sama dengan PG. Peta Tahfidz dan Tahsin berbeda dari PG dan sama
+dengan peta SD: Tahfidz TK = `TAHFIDZ_MAPPING` poin 1-48 (dibandingkan butir
+per butir, identik), Tahsin TK = `TAHSIN_MAPPING` poin 1-24 (1-21 identik di
+file; 22-24 Ikhfa', Idghom, Idhar dikonfirmasi pemilik 10 Desember 2026).
 
 1. TK disinkronkan dengan `sync-pg.js`, dan Master Template TK = Master
    Template PG.
 2. `lib/statistik.js`: `MAPEL_PER_JENJANG.TK = []` dan
    `MAPEL_POIN_PER_JENJANG.TK` = poin B. Indonesia + Matematika, seperti PG.
-3. `lib/poin.js` (perlu izin): `TK` = peta B. Indonesia/MTK PG + peta
-   Tahfidz/Tahsin yang disalin dari kolom Keterangan file TK. Manajer akan
-   menyerahkan petanya sebagai fixture. Peta SD **tidak** dipakai mentah-mentah
-   sebelum dibandingkan butir per butir.
+3. `lib/poin.js` (perlu izin): `TK` = `PG_B_INDO`, `PG_MTK`, ditambah
+   Tahfidz = `TAHFIDZ_MAPPING` dibatasi poin 1-48 dan Tahsin =
+   `TAHSIN_MAPPING` dibatasi poin 1-24. Ambil dari objek SD yang sudah ada
+   (jangan diketik ulang); poin di atas batas tampil "Poin N" seperti biasa.
 4. Uji `uji-jenjang.mjs` diperluas untuk TK.
 
 ---
@@ -904,8 +941,9 @@ Gerbang khusus:
 ## 8. Tugas pemilik (bukan kode)
 
 1. Gerbang 0: jawab 5 keputusan.
-2. Tunjuk **template induk** SD dan PG: file kelas paling bersih (usulan: SD
-   dari Juwana, PG dari Kudus). Generator membuat Master Template dari
+2. Tunjuk **template induk** SD, PG, dan TK: file kelas paling bersih
+   (usulan: SD dari Juwana, PG dari Kudus, TK dari TK A1 setelah P12
+   dibetulkan). Generator membuat Master Template dari
    salinannya (Fase 3). Template asli tidak pernah diubah.
 3. Gerbang G: siapkan folder uji, jalankan menu sesuai panduan, kirim tautan
    folder ke manajer.
@@ -913,6 +951,15 @@ Gerbang khusus:
 5. Setelah semua sekolah diperbarui: nyalakan `SYNC_WAJIB_IKATAN=1` di
    Vercel (manajer bisa membantu lewat alat Vercel dengan izin).
 6. Tetap jadi satu-satunya akun pembuat pemicu.
+7. Segera, tanpa menunggu fase apa pun (3.3 dan 3.5):
+   - PG Pati file "B2": `Data Siswa!H2` diganti nama kelasnya yang benar
+     (bukan `A2`), lalu sinkron. Manajer memeriksa apakah 7 siswa pindah dari
+     A2; pembersihan basis data, bila perlu, diajukan dulu ke pemilik.
+   - PG Jepara file "PG Kecil": salin `B. Indonesia!B14` ke atas sampai `B7`.
+   - PG Jepara file "PG Besar": periksa NIS dua siswa yang tidak tersinkron.
+   - TK: Master TK diganti (jangan menunjuk kelas PG Jepara) sebelum skrip TK
+     dijalankan; Tahsin `AB27:AB29` diisi Ikhfa', Idghom, Idhar dan legenda
+     `Grafik Tahsin!P24:P26` dilengkapi.
 
 ## 9. Di luar cakupan
 
