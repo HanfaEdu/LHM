@@ -129,17 +129,33 @@ mematikan pengaman, jadi jangan dipakai "supaya hijau".
 
 ---
 
-## 5. Pemicu harian
+## 5. Pemicu otomatis
 
 - [ ] Apps Script → **Pemicu** (ikon jam) → Tambah Pemicu → fungsi
-      `sinkronkanMateri` → Berbasis waktu → Timer harian.
-- [ ] Pilih jam **SESUDAH** pemicu `sinkronkanSemua`. Misalnya bila
-      `sinkronkanSemua` jalan 00:00–01:00, pilih 02:00–03:00. Alasannya:
-      keduanya memakai waktu jalan yang sama; saling bertumpuk bisa
-      saling menunggu.
+      `sinkronkanMateri` → Berbasis waktu. Pilih salah satu:
+      - **Timer per jam, setiap 6 jam** (sama dengan `sinkronkanSemua`);
+        data materi paling lambat 6 jam di belakang sheet; atau
+      - **Timer harian** di jam sepi (cukup, karena nilai per materi tidak
+        berubah tiap jam).
+- [ ] **Urutan tidak wajib.** Bila Apps Script ternyata menjalankan
+      `sinkronkanMateri` lebih dulu, atau keduanya berjalan bersamaan,
+      tidak ada data yang rusak atau terhapus. Satu-satunya akibat:
+      siswa yang **baru ditambahkan** di Master dan belum dikirim
+      `sinkronkanSemua` belum ada di basis data, sehingga paket materi
+      kelasnya ditolak. Log menulis `[GAGAL] Materi kelas X`, surel galat
+      terkirim, data lama kelas itu tetap utuh (sapu tidak dijalankan),
+      dan kelas itu beres sendiri pada jalan berikutnya sesudah
+      `sinkronkanSemua`. Kelas lain tidak terpengaruh.
+- [ ] Supaya surel galat semacam itu jarang muncul, buat pemicu materi
+      **sekitar 1-2 jam sesudah** pemicu `sinkronkanSemua` dibuat. Apps
+      Script memilih menit jalannya sendiri, jadi selang ini tidak
+      dijamin, dan itu tidak apa-apa.
 - [ ] Pastikan **Notifikasi kegagalan** pemicu ini disetel
       **"Beri tahu saya segera"** (sama seperti pemicu `sinkronkanSemua`),
       supaya galat dikirim ke surel Anda.
+- [ ] Setelah beberapa hari, lihat **Eksekusi** di Apps Script: lama
+      jalan `sinkronkanMateri` sebaiknya jauh di bawah 4,5 menit. Bila
+      mendekati, atau muncul `[GAGAL] Batas waktu`, kabari manajer.
 
 ---
 
