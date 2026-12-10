@@ -14,6 +14,7 @@
  *   E. menyempitkan, cadangan, idempoten
  *   F. audit (periksaRumus), perbaikiRumus, isiDataContoh
  *   R. wilayah baru harus kosong (R1) dan peringatan Master lama (R2)
+ *   H. jalankanGerbangG: konfigurasi, 9 file uji, laporan, batas waktu, dilanjutkan, penolakan
  *   G. larangan: hideRows/insertCells/insertRows/deleteRows tidak pernah dipanggil
  *
  * Setiap uji "input tetap utuh" membandingkan PER SEL (nilai di koordinat yang sama).
@@ -882,6 +883,244 @@ for (const j of ['SD', 'PG', 'TK']) {
   periksa(`${j} N=40: peringatan menyebut 480 baris`, c.N === 40 && c.hasil.dibuat[0].peringatan.some((x) => /^Rekap Kelas berisi 480 baris; /.test(x)));
   const n15 = kelasBaru(w, j, 10, `UJI - ${j} peringatan kecil`);
   periksa(`${j} N=15 dan N=25 dengan sesuaikanKapasitas langsung: peringatan kosong`, n15.hasil.dibuat[0].peringatan.length === 0 && w.ctx.sesuaikanKapasitas(n15.ss, j, 15, 25, {}).peringatan.length === 0);
+}
+
+/* ============================================================= H */
+console.log('\n--- H. jalankanGerbangG (persiapan Gerbang G) ---');
+const PROP_G = ['GERBANG_G_FOLDER', 'GERBANG_G_TEMPLATE_SD', 'GERBANG_G_TEMPLATE_PG', 'GERBANG_G_TEMPLATE_TK'];
+
+/** Dunia dengan Master uji (spreadsheet aktif), folder uji, tiga template di folder itu, dan Script Properties terisi. */
+function duniaG({ tk = true, namaMaster = 'UJI - Master' } = {}) {
+  const w = dunia();
+  w.master = w.d.buatMaster(namaMaster);
+  w.folder = w.d.buatFolder('Folder uji');
+  w.t = { SD: w.d.buatTemplate('SD', 'Template SD', w.folder), PG: w.d.buatTemplate('PG', 'Template PG', w.folder), TK: w.d.buatTemplate('TK', 'Template TK', w.folder) };
+  w.d.properti.set(PROP_G[0], w.folder);
+  w.d.properti.set(PROP_G[1], w.t.SD.idFile);
+  w.d.properti.set(PROP_G[2], w.t.PG.idFile);
+  if (tk) w.d.properti.set(PROP_G[3], w.t.TK.idFile);
+  w.laporan = () => {
+    const sh = w.d.buku.get(w.master).sheets.find((x) => x.nama === 'Laporan Gerbang G');
+    if (!sh) return null;
+    const baris = [];
+    for (let b = 1; b <= 40; b++) {
+      const r = [];
+      for (let k = 1; k <= 12; k++) { const x = sh.sel.get(b * 10000 + k); r.push(x ? x.v : ''); }
+      baris.push(r);
+    }
+    while (baris.length && baris[baris.length - 1].every((x) => x === '')) baris.pop();   // baris kosong di tengah (baris 5) dipertahankan
+    return { kepala: baris.slice(0, 6), data: baris.slice(6), semua: baris };
+  };
+  w.uji = () => [...w.d.file.values()].filter((f) => !f.sampah && f.nama.startsWith('UJI - ') && !/cadangan/.test(f.nama));
+  return w;
+}
+const tanpaCadangan = (w) => [...w.d.file.values()].filter((f) => !f.sampah).length;
+const potretBuku = (w, id) => JSON.stringify(w.d.buku.get(id).sheets.map((l) => [l.nama, [...l.sel.entries()], l.gabung, l.aturanFB, l.grafik, l.proteksi]), (k, v) => (k === 'buku' ? undefined : v));
+const tolakG = (w, pola) => {
+  const fileAwal = w.d.file.size;
+  const logAwal = w.d.log.length;
+  const galat = lempar(() => w.ctx.jalankanGerbangG({}));
+  const baru = w.d.log.slice(logAwal);
+  return { galat, cocok: galat !== null && pola.test(galat), tidakUbah: w.d.file.size === fileAwal && !baru.some((x) => ['makeCopy', 'insertSheet', 'setValues', 'clear', 'createFolder'].includes(x.op)) };
+};
+
+{
+  // konfigurasi lengkap: SD + PG + TK, tiga kelas masing-masing
+  const w = duniaG();
+  const templatAwal = Object.fromEntries(['SD', 'PG', 'TK'].map((j) => [j, potretBuku(w, w.t[j].idFile)]));
+  let maksProp = 0;
+  const asli = w.ctx.PropertiesService;
+  w.ctx.PropertiesService = { getScriptProperties: () => { const p = asli.getScriptProperties(); return { getProperty: (k) => p.getProperty(k), deleteProperty: (k) => p.deleteProperty(k), setProperty(k, v) { maksProp = Math.max(maksProp, String(v).length); return p.setProperty(k, v); } }; } };
+  const h = w.ctx.jalankanGerbangG({});
+  periksa('konfigurasi lengkap: selesai, tidak ada tertunda/gagal', h.selesai === true && h.tertunda === 0 && h.gagal === 0 && h.hasil.length === 9, JSON.stringify(h.hasil.filter((x) => x.status === 'gagal')));
+  periksa('tanpa dialog (dijalankan dari editor): tidak ada dialog yang ditampilkan', w.d.ui.dialog.length === 0);
+  const uji = w.uji();
+  periksa('9 file uji (3 jenjang x 3 kelas), semua berawalan "UJI - " di folder uji', uji.length === 9 && uji.every((f) => f.induk === w.folder), uji.map((f) => f.nama).join(' | '));
+  const nama = uji.map((f) => f.nama).sort();
+  periksa('nama file: "UJI - <jenjang> <n> siswa 2026-2027" untuk n = 10, 20, 24', ['SD', 'PG', 'TK'].every((j) => [10, 20, 24].every((n) => nama.includes(`UJI - ${j} ${n} siswa 2026-2027`))), nama.join(' | '));
+  periksa('catatan kemajuan dihapus setelah semua selesai', !w.d.properti.has('PEMASANGAN_PROGRES_gerbangG') && !w.d.properti.has('PEMASANGAN_PROGRES_buat') && !w.d.properti.has('PEMASANGAN_PROGRES_perbesar'));
+  periksa(`nilai terbesar yang ditulis ke Script Properties ${maksProp} karakter (< batas 9000 per properti)`, maksProp > 0 && maksProp < 9000);
+  for (const j of ['SD', 'PG', 'TK']) {
+    const ref = {};
+    for (const n of [10, 20, 24]) {
+      const f = uji.find((x) => x.nama === `UJI - ${j} ${n} siswa 2026-2027`);
+      const ss = w.d.bukaFile(f.id);
+      const kapAkhir = n === 20 ? 29 : n === 10 ? 15 : 29;
+      periksa(`${j} ${n} siswa: kapasitas akhir ${kapAkhir} (kelas 25 diperbesar ke 29)`, w.ctx.bacaKapasitasFile(ss) === kapAkhir);
+      const cocok = cocokCetakBiru(w, ss, j, kapAkhir);
+      periksa(`${j} ${n} siswa: rumus file = cetak biru N=${kapAkhir} (${cocok.ada} sel)`, cocok.salah.length === 0 && cocok.ada > 0, cocok.salah.slice(0, 3).join(', '));
+      // data contoh = hitungan ulang independen (dunia lain, kelas dibuat langsung dengan kapasitas semula)
+      const wr = dunia();
+      const rf = kelasBaru(wr, j, n, 'UJI - Ref');
+      wr.ctx.isiDataContoh(rf.ss, j, { jumlahSiswa: n, benih: 1 });
+      const Nawal = n === 10 ? 15 : n === 20 ? 25 : 29;
+      const beda = bedaInput(potretInput(wr, rf.ss, j, Nawal), potretInput(w, ss, j, Nawal));
+      const terisi = banyakTerisi(potretInput(w, ss, j, Nawal));
+      periksa(`${j} ${n} siswa: input guru per sel sama dengan data contoh benih 1 (${terisi} sel terisi)`, beda.length === 0 && terisi > n * 2, beda.slice(0, 3).join('; '));
+      ref[n] = ss;
+    }
+  }
+  periksa('template tidak berubah sama sekali (hanya disalin)', ['SD', 'PG', 'TK'].every((j) => potretBuku(w, w.t[j].idFile) === templatAwal[j]));
+  const cad = [...w.d.file.values()].filter((f) => /cadangan/.test(f.nama));
+  periksa('tiga kelas 25 -> 29 masing-masing punya satu cadangan di "Cadangan SiPaGi" dalam folder uji', cad.length === 3 && cad.every((f) => f.nama.startsWith('UJI - ') && w.d.folder.get(f.induk) && /^\d{4}-\d\d-\d\d$/.test(w.d.folder.get(f.induk).nama)));
+
+  const lap = w.laporan();
+  periksa('sheet "Laporan Gerbang G" dibuat di Master uji; Sheet1 Master tidak disentuh', lap !== null && w.d.sel(w.d.bukaBuku(w.master), 'Sheet1') && Object.keys(w.d.sel(w.d.bukaBuku(w.master), 'Sheet1')).length === 0);
+  periksa('laporan: judul, "Status SELESAI", ringkasan 9 dari 9', lap.kepala[0][0] === 'Laporan Gerbang G' && lap.kepala[2][0] === 'Status' && lap.kepala[2][1] === 'SELESAI' && /^9 dari 9 /.test(lap.kepala[3][1]), JSON.stringify(lap.kepala.slice(0, 4)));
+  periksa('laporan: kepala kolom (nama file, ID file, kapasitas, audit, peringatan, galat)', lap.kepala[5].join('|') === 'Jenjang|Nama file|ID file|Tautan|Kapasitas awal|Kapasitas akhir|Status|Hasil audit|Input guru utuh (setelah perbesar)|ID cadangan|Peringatan|Galat');
+  periksa('laporan: 9 baris data, ID file = file yang dibuat (tanpa duplikat), tautan memuat ID', lap.data.length === 9 && new Set(lap.data.map((r) => r[2])).size === 9 && lap.data.every((r) => uji.some((f) => f.id === r[2]) && r[3].includes(r[2])));
+  periksa('laporan: semua baris SESUAI, audit "sesuai cetak biru", galat kosong', lap.data.every((r) => r[6] === 'SESUAI' && /^sesuai cetak biru \(N=\d+\)$/.test(r[7]) && r[11] === ''), lap.data.map((r) => r[6] + ':' + r[7]).join(' | '));
+  const baris20 = lap.data.filter((r) => /20 siswa/.test(r[1]));
+  periksa('laporan: kelas 25->29: kapasitas awal 25, akhir 29, input utuh "ya", ID cadangan tercatat dan ada di Drive', baris20.length === 3 && baris20.every((r) => r[4] === 25 && r[5] === 29 && r[8] === 'ya' && w.d.file.has(r[9])));
+  periksa('laporan: kelas lain input "-" dan tanpa cadangan', lap.data.filter((r) => !/20 siswa/.test(r[1])).every((r) => r[8] === '-' && r[9] === ''));
+  periksa('laporan: kapasitas 29 membawa peringatan Master lama (IMPORTRANGE), 15 dan 25 tidak', lap.data.every((r) => (r[5] === 29) === /IMPORTRANGE/.test(r[10])), lap.data.map((r) => r[5] + ':' + r[10].slice(0, 20)).join(' | '));
+  periksa('laporan memuat ID file hanya buatan emulator (tanpa email / nomor)', !/@|\b0\d{9,}\b/.test(JSON.stringify(lap.semua)));
+  const hs = w.d.log.filter((x) => x.op === 'insertSheet');
+  periksa('satu-satunya sheet yang dibuat di Master adalah "Laporan Gerbang G"', hs.length === 1 && hs[0].sheet === 'Laporan Gerbang G' && hs[0].buku === w.master);
+  // jalankan lagi setelah selesai: laporan ditulis ulang di sheet yang sama (tanpa sheet ganda)
+  const kedua = w.ctx.jalankanGerbangG({});
+  periksa('dijalankan lagi setelah selesai: laporan ditimpa di sheet yang sama (tidak ada sheet kedua)', kedua.selesai && w.d.bukaBuku(w.master).getSheets().filter((x) => x.getName() === 'Laporan Gerbang G').length === 1 && w.laporan().data.length === 9);
+}
+{
+  // TK dikosongkan => dilewati
+  for (const nilai of [null, '   ']) {
+    const w = duniaG({ tk: false });
+    if (nilai !== null) w.d.properti.set(PROP_G[3], nilai);
+    const h = w.ctx.jalankanGerbangG({});
+    const jenj = new Set(w.uji().map((f) => f.nama.split(' ')[2]));
+    periksa(`GERBANG_G_TEMPLATE_TK ${nilai === null ? 'tidak ada' : 'kosong (spasi)'}: TK dilewati, 6 file SD + PG`, h.selesai && w.uji().length === 6 && jenj.size === 2 && !jenj.has('TK') && w.laporan().data.length === 6);
+  }
+}
+{
+  // konfigurasi kurang / salah: ditolak SEBELUM ada yang dibuat
+  const kasus = [
+    ['semua kosong', (w) => PROP_G.forEach((k) => w.d.properti.delete(k)), /GERBANG_G_FOLDER, GERBANG_G_TEMPLATE_SD, GERBANG_G_TEMPLATE_PG/],
+    ['folder uji kosong', (w) => w.d.properti.delete(PROP_G[0]), /GERBANG_G_FOLDER/],
+    ['template SD kosong', (w) => w.d.properti.set(PROP_G[1], ''), /GERBANG_G_TEMPLATE_SD/],
+    ['template PG kosong', (w) => w.d.properti.delete(PROP_G[2]), /GERBANG_G_TEMPLATE_PG/],
+    ['ID folder tidak ada', (w) => w.d.properti.set(PROP_G[0], 'folder_salah'), /GERBANG_G_FOLDER: folder tidak bisa dibuka/],
+    ['ID template SD tidak ada', (w) => w.d.properti.set(PROP_G[1], 'file_salah'), /GERBANG_G_TEMPLATE_SD: spreadsheet tidak bisa dibuka/],
+    ['template SD berisi template PG', (w) => w.d.properti.set(PROP_G[1], w.t.PG.idFile), /GERBANG_G_TEMPLATE_SD: isinya bukan template SD/],
+    ['template PG berisi template SD lain', (w) => w.d.properti.set(PROP_G[2], w.d.buatTemplate('SD', 'Template SD lain', w.folder).idFile), /GERBANG_G_TEMPLATE_PG: isinya bukan template PG/],
+    ['template PG sama dengan SD', (w) => w.d.properti.set(PROP_G[2], w.t.SD.idFile), /GERBANG_G_TEMPLATE_PG sama dengan GERBANG_G_TEMPLATE_SD/],
+    ['template TK sama dengan PG', (w) => w.d.properti.set(PROP_G[3], w.t.PG.idFile), /GERBANG_G_TEMPLATE_TK sama dengan GERBANG_G_TEMPLATE_PG/],
+  ];
+  for (const [nama, ubah, pola] of kasus) {
+    const w = duniaG();
+    ubah(w);
+    const t = tolakG(w, pola);
+    periksa(`ditolak: ${nama}`, t.cocok && t.tidakUbah, t.galat || 'tidak ada galat');
+  }
+  {
+    const w = duniaG({ namaMaster: 'Master Sungguhan' });
+    const t = tolakG(w, /harus berawalan "UJI - "/);
+    periksa('ditolak: skrip berjalan di spreadsheet yang namanya tidak berawalan "UJI - "', t.cocok && t.tidakUbah, t.galat || '');
+  }
+  {
+    const w = duniaG();
+    w.d.aktif = null;
+    const t = tolakG(w, /tidak terikat pada spreadsheet/);
+    periksa('ditolak: skrip tidak terikat pada spreadsheet', t.cocok && t.tidakUbah, t.galat || '');
+  }
+  {
+    const w = duniaG();
+    w.d.properti.delete(PROP_G[0]);
+    w.d.properti.set(PROP_G[1], 'x');
+    const t = tolakG(w, /GERBANG_G_FOLDER/);
+    periksa('ditolak karena konfigurasi kurang: tidak ada sheet laporan dibuat', t.tidakUbah && w.laporan() === null);
+  }
+  {
+    const w = duniaG();
+    const t = tolakG(w, /^$/ );   // sengaja tidak cocok: konfigurasi sah tidak boleh ditolak
+    periksa('kontrol: konfigurasi sah TIDAK ditolak', t.galat === null);
+  }
+}
+{
+  // batas 6 menit: jam palsu melompat setelah dua file uji ada; jalankan lagi melanjutkan
+  const w = duniaG();
+  const jam = () => (w.uji().length >= 2 ? 10 * 60 * 1000 : 0);
+  const h1 = w.ctx.jalankanGerbangG({ sekarang: jam });
+  periksa('melewati batas waktu: belum selesai, ada kelas tertunda, tidak ada yang gagal', h1.selesai === false && h1.tertunda > 0 && h1.gagal === 0, JSON.stringify({ selesai: h1.selesai, tertunda: h1.tertunda, gagal: h1.gagal }));
+  const sudah = w.uji().length;
+  const lap1 = w.laporan();
+  periksa('laporan sementara: status BELUM SELESAI, baris tertunda berstatus TERTUNDA, 9 baris', /^BELUM SELESAI: \d+ tertunda, 0 gagal/.test(lap1.kepala[2][1]) && lap1.data.length === 9 && lap1.data.filter((r) => r[6] === 'TERTUNDA').length === h1.tertunda && lap1.data.filter((r) => r[6] === 'SESUAI').length === 9 - h1.tertunda, lap1.kepala[2][1]);
+  periksa('kemajuan tersimpan di Script Properties (PEMASANGAN_PROGRES_gerbangG)', w.d.properti.has('PEMASANGAN_PROGRES_gerbangG'));
+  const idSelesai = lap1.data.filter((r) => r[6] === 'SESUAI').map((r) => r[2]);
+  const h2 = w.ctx.jalankanGerbangG({});
+  periksa('dijalankan lagi: selesai, tepat 9 file uji (kelas yang sudah selesai tidak dibuat dua kali)', h2.selesai && w.uji().length === 9 && sudah < 9, `${sudah} -> ${w.uji().length}`);
+  const lap2 = w.laporan();
+  periksa('laporan akhir: SELESAI, 9 baris SESUAI, ID kelas yang selesai di putaran pertama tetap sama', /^SELESAI$/.test(lap2.kepala[2][1]) && lap2.data.every((r) => r[6] === 'SESUAI') && idSelesai.every((id) => lap2.data.some((r) => r[2] === id)));
+  periksa('catatan kemajuan dihapus setelah selesai', !w.d.properti.has('PEMASANGAN_PROGRES_gerbangG'));
+  // hanya kelas yang sudah selesai (SD 10 dan SD 20) lolos di putaran pertama
+  const nSd = lap1.data.filter((r) => r[0] === 'SD' && r[6] === 'SESUAI').length;
+  periksa('putaran pertama mengerjakan berurutan (SD dulu)', nSd === h1.hasil.filter((x) => x.status === 'sesuai').length && nSd >= 1);
+}
+{
+  // galat di tengah satu kelas: file yang sama dilanjutkan, tidak dibuat ulang
+  const w = duniaG();
+  const asli = w.ctx.isiDataContoh;
+  let sisa = 1;
+  w.ctx.isiDataContoh = (...a) => { if (sisa-- > 0) throw new Error('simulasi: koneksi putus'); return asli(...a); };
+  const h1 = w.ctx.jalankanGerbangG({});
+  periksa('galat saat mengisi data: kelas itu GAGAL, kelas lain tetap dikerjakan, belum selesai', h1.selesai === false && h1.gagal === 1 && h1.hasil.filter((x) => x.status === 'sesuai').length === 8);
+  const lap1 = w.laporan();
+  const gagal = lap1.data.filter((r) => r[6] === 'GAGAL');
+  periksa('laporan: baris GAGAL memuat ID file, kapasitas awal, dan pesan galat', gagal.length === 1 && gagal[0][2] !== '' && gagal[0][4] === 15 && /koneksi putus/.test(gagal[0][11]) && /BELUM SELESAI: 0 tertunda, 1 gagal/.test(lap1.kepala[2][1]), JSON.stringify(gagal));
+  const sebelum = w.uji().length;
+  const idGagal = gagal[0][2];
+  const h2 = w.ctx.jalankanGerbangG({});
+  periksa('dijalankan lagi: selesai, file yang gagal dilanjutkan (bukan dibuat baru), total tetap 9', h2.selesai && w.uji().length === 9 && sebelum === 9);
+  const lap2 = w.laporan();
+  periksa('laporan akhir: ID kelas yang tadi gagal sama, kini SESUAI; semua 9 SESUAI', lap2.data.every((r) => r[6] === 'SESUAI') && lap2.data.some((r) => r[2] === idGagal));
+  const ss = w.d.bukaFile(idGagal);
+  periksa('file yang dilanjutkan benar-benar berisi data contoh', banyakTerisi(potretInput(w, ss, 'SD', 15)) > 20);
+}
+{
+  // kegagalan membuat file: tidak ada file menggantung, dicoba lagi di putaran berikut
+  const w = duniaG();
+  w.d.gagalMakeCopy = true;
+  const h1 = w.ctx.jalankanGerbangG({});
+  periksa('Drive menolak menyalin: semua kelas GAGAL, tidak ada file uji, laporan tetap ditulis', h1.gagal === 9 && w.uji().length === 0 && w.laporan().data.every((r) => r[6] === 'GAGAL' && /gagal menyalin/.test(r[11])));
+  w.d.gagalMakeCopy = false;
+  const h2 = w.ctx.jalankanGerbangG({});
+  periksa('setelah Drive pulih dan dijalankan lagi: selesai, 9 file', h2.selesai && w.uji().length === 9);
+}
+{
+  // pemeriksaan harus benar-benar bisa gagal: input guru hilang saat memperbesar, dan rumus menyimpang
+  const w = duniaG();
+  const asli = w.ctx.perbesarKapasitas;
+  w.ctx.perbesarKapasitas = (...a) => {
+    const r = asli(...a);
+    w.d.bukaFile(a[0][0].idFile).getSheetByName('Data Siswa').getRange('B3').setValue('HILANG');
+    return r;
+  };
+  const h = w.ctx.jalankanGerbangG({});
+  const lap = w.laporan();
+  const r20 = lap.data.filter((r) => /20 siswa/.test(r[1]));
+  periksa('input guru berubah saat memperbesar: kelas itu PERLU DIPERIKSA dengan "Input guru utuh" = TIDAK', h.selesai && r20.length === 3 && r20.every((r) => r[6] === 'PERLU DIPERIKSA' && r[8] === 'TIDAK'), JSON.stringify(r20.map((r) => [r[6], r[8]])));
+  periksa('kelas yang tidak diperbesar tetap SESUAI; ringkasan 6 dari 9', lap.data.filter((r) => !/20 siswa/.test(r[1])).every((r) => r[6] === 'SESUAI') && /^6 dari 9 /.test(lap.kepala[3][1]));
+}
+{
+  const w = duniaG();
+  const asli = w.ctx.isiDataContoh;
+  w.ctx.isiDataContoh = (ss, j, o) => {
+    const r = asli(ss, j, o);
+    const e = cb(w, j, w.ctx.bacaKapasitasFile(ss)).rumus.find((x) => x.sheet === 'Rekap Kelas');
+    ss.getSheetByName(e.sheet).getRange(e.sel).setFormula('=1+1');
+    return r;
+  };
+  const h = w.ctx.jalankanGerbangG({});
+  const lap = w.laporan();
+  const lain = lap.data.filter((r) => !/20 siswa/.test(r[1]));
+  periksa('rumus menyimpang di file hasil: kelas yang tidak diperbesar PERLU DIPERIKSA, audit menyebut "menyimpang"; run tetap selesai', h.selesai && lain.length === 6 && lain.every((r) => r[6] === 'PERLU DIPERIKSA' && /menyimpang \d+/.test(r[7])), lain.map((r) => r[6] + ':' + r[7]).join(' | '));
+  periksa('kelas yang diperbesar menulis ulang seluruh rumus dari cetak biru, jadi rumus rusak tadi pulih (SESUAI)', lap.data.filter((r) => /20 siswa/.test(r[1])).every((r) => r[6] === 'SESUAI'));
+  periksa('ringkasan laporan menghitung hanya yang SESUAI (3 dari 9)', /^3 dari 9 /.test(lap.kepala[3][1]));
+}
+{
+  // isiDataContoh tetap menolak file tanpa awalan walau dipanggil lewat jalur Gerbang G
+  const w = duniaG();
+  const ks = kelasBaru(w, 'SD', 10, 'Kelas Sungguhan');
+  periksa('kontrol: isiDataContoh menolak file tanpa awalan "UJI - "', /hanya untuk file berawalan/.test(lempar(() => w.ctx.isiDataContoh(ks.ss, 'SD', {})) || ''));
 }
 
 /* ============================================================= G */

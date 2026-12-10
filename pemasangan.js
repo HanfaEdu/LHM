@@ -860,6 +860,8 @@ const PENGECUALIAN_GOLDEN = [
  *   periksaRumus(daftar, opsi)          audit banyak file (hanya membaca)
  *   perbaikiRumus(daftar, opsi)         tulis ulang rumus menyimpang
  *   isiDataContoh(ss, jenjang, opsi)    hanya file berawalan "UJI - "
+ *   jalankanGerbangG()                  Gerbang G: dijalankan pemilik dari editor Apps Script (tanpa menu);
+ *                                       konfigurasi dari Script Properties; laporan di sheet "Laporan Gerbang G"
  *
  * Aturan (rencana 2.4 dan 4.2) yang dijaga di sini:
  *   - tidak pernah hideRows / insertCells / insertRows / deleteRows di tengah sheet.
@@ -1776,6 +1778,7 @@ function pmKonfirmasi(opsi, judul, baris) {
     if (opsi.diizinkan === true) return true;
     throw new Error('Operasi ini tidak diizinkan dijalankan dari pemicu terjadwal');
   }
+  if (opsi.tanpaDialog === true) return true;   // hanya jalankanGerbangG (pemilik sudah menjalankannya sengaja dari editor)
   const ui = SpreadsheetApp.getUi();
   return ui.alert(judul, baris.join('\n') + '\n\nLanjutkan?', ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
@@ -1811,7 +1814,7 @@ function pmJalankanDaftar(operasi, unit, kerja, opsi) {
   let gagal = 0;
   unit.forEach(function (u) {
     if (progres.selesai[u.kunci]) { hasil.push(progres.selesai[u.kunci]); return; }
-    if (pmSekarang(opsi) - mulai > PM_BATAS_MULAI_MS) { tertunda++; hasil.push({ kunci: u.kunci, status: 'tertunda' }); return; }
+    if (pmSekarang(opsi) - mulai > ((opsi && opsi.batasMulaiMs) || PM_BATAS_MULAI_MS)) { tertunda++; hasil.push({ kunci: u.kunci, status: 'tertunda' }); return; }
     try {
       const h = kerja(u, progres, simpan);
       h.kunci = u.kunci;
@@ -2064,4 +2067,206 @@ function isiDataContoh(ss, jenjang, opsi) {
     SpreadsheetApp.flush();
     return { diisi: true, jenjang: jenjang, siswa: n, N: N, benih: opsi.benih === undefined ? 1 : opsi.benih };
   });
+}
+
+/* -------------------------------------------------------------------
+   Gerbang G (Fase 2): uji di Google nyata
+   -------------------------------------------------------------------
+   Dijalankan PEMILIK dari editor Apps Script (tanpa menu) di skrip yang terikat pada spreadsheet "UJI - Master".
+   Konfigurasi dibaca dari Script Properties, BUKAN dari kode:
+     GERBANG_G_FOLDER        ID folder uji
+     GERBANG_G_TEMPLATE_SD   ID salinan template SD
+     GERBANG_G_TEMPLATE_PG   ID salinan template PG
+     GERBANG_G_TEMPLATE_TK   ID salinan template TK (boleh kosong: TK dilewati)
+   Per jenjang: tiga kelas (perkiraan 10, 20, 24 siswa => kapasitas 15, 25, 29), masing-masing diisi data contoh
+   sebanyak perkiraannya; kelas berkapasitas 25 diperbesar ke 29 SETELAH diisi; semua file diaudit. Hasilnya ditulis
+   ke sheet "Laporan Gerbang G" di spreadsheet tempat skrip berjalan. Bila terkena batas 6 menit, jalankan lagi:
+   kelas yang sudah selesai dilewati (pencatat kemajuan yang sama dengan buatFileKelas). */
+
+const PM_SHEET_LAPORAN_G = 'Laporan Gerbang G';
+const PM_PROP_G = { folder: 'GERBANG_G_FOLDER', SD: 'GERBANG_G_TEMPLATE_SD', PG: 'GERBANG_G_TEMPLATE_PG', TK: 'GERBANG_G_TEMPLATE_TK' };
+const PM_KELAS_G = [10, 20, 24];          // perkiraan siswa => kapasitas 15, 25, 29
+const PM_G_DARI = 25;                     // kelas berkapasitas ini diperbesar ...
+const PM_G_KE = 29;                       // ... ke kapasitas ini
+const PM_G_BENIH = 1;                     // benih tetap isiDataContoh (hasil bisa dihitung ulang)
+const PM_G_TAHUN = '2026-2027';
+const PM_G_BATAS_MULAI_MS = 3 * 60 * 1000;   // satu kelas (salin + isi + perbesar + audit) bisa makan 1-2 menit
+
+/** FNV-1a 32 bit (heksadesimal): sidik jari isi input dan kunci konfigurasi; tanpa layanan Google. */
+function pmFnv(teks, awal) {
+  let h = awal === undefined ? 2166136261 : awal;
+  for (let i = 0; i < teks.length; i++) {
+    h ^= teks.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pmHex(n) { return ('00000000' + (n >>> 0).toString(16)).slice(-8); }
+
+/** Sidik jari seluruh area input guru (pmAreaInput) untuk kapasitas N: dibandingkan sebelum dan sesudah perbesar. */
+function pmSidikInput(ss, jenjang, N) {
+  let h;
+  pmAreaInput(jenjang, N).forEach(function (a) {
+    h = pmFnv(a.sheet + '!' + a.a1 + '=' + JSON.stringify(pmSheet(ss, a.sheet).getRange(a.a1).getValues()), h);
+  });
+  return pmHex(h);
+}
+
+function pmPotong(teks, maks) {
+  const t = String(teks === undefined || teks === null ? '' : teks);
+  return t.length > maks ? t.slice(0, maks - 3) + '...' : t;
+}
+
+function pmKonfigGerbangG() {
+  const p = PropertiesService.getScriptProperties();
+  const ambil = function (k) { return String(p.getProperty(k) || '').trim(); };
+  const konf = { folder: ambil(PM_PROP_G.folder), templat: { SD: ambil(PM_PROP_G.SD), PG: ambil(PM_PROP_G.PG), TK: ambil(PM_PROP_G.TK) } };
+  const kurang = [];
+  if (!konf.folder) kurang.push(PM_PROP_G.folder);
+  if (!konf.templat.SD) kurang.push(PM_PROP_G.SD);
+  if (!konf.templat.PG) kurang.push(PM_PROP_G.PG);
+  if (kurang.length) {
+    throw new Error('Gerbang G ditolak: Script Properties belum diisi: ' + kurang.join(', ') + ' (' + PM_PROP_G.TK + ' boleh kosong untuk melewati TK). Tidak ada yang dibuat.');
+  }
+  return konf;
+}
+
+/** Semua pemeriksaan SEBELUM ada file yang dibuat; semua masalah dikumpulkan dalam satu galat. */
+function pmPeriksaGerbangG(konf, master) {
+  const masalah = [];
+  if (!master) {
+    masalah.push('skrip ini tidak terikat pada spreadsheet; jalankan dari Apps Script milik spreadsheet "' + PM_AWALAN_UJI + 'Master"');
+  } else if (String(master.getName()).indexOf(PM_AWALAN_UJI) !== 0) {
+    masalah.push('spreadsheet tempat skrip berjalan bernama "' + master.getName() + '"; harus berawalan "' + PM_AWALAN_UJI + '" supaya Gerbang G tidak pernah berjalan dari file sungguhan');
+  }
+  try { DriveApp.getFolderById(konf.folder); } catch (e) { masalah.push(PM_PROP_G.folder + ': folder tidak bisa dibuka (' + e.message + ')'); }
+  const dilihat = {};
+  ['SD', 'PG', 'TK'].forEach(function (j) {
+    const id = konf.templat[j];
+    if (!id) return;
+    if (dilihat[id]) { masalah.push(PM_PROP_G[j] + ' sama dengan ' + PM_PROP_G[dilihat[id]] + ': tiap jenjang butuh salinan template sendiri'); return; }
+    dilihat[id] = j;
+    try {
+      const keluarga = pmKeluargaFile(SpreadsheetApp.openById(id));
+      const harus = j === 'SD' ? 'SD' : 'PG';
+      if (keluarga !== harus) masalah.push(PM_PROP_G[j] + ': isinya bukan template ' + j + ' (terbaca keluarga ' + keluarga + ')');
+    } catch (e) {
+      masalah.push(PM_PROP_G[j] + ': spreadsheet tidak bisa dibuka (' + e.message + ')');
+    }
+  });
+  if (masalah.length) throw new Error('Gerbang G ditolak, tidak ada yang dibuat:\n- ' + masalah.join('\n- '));
+}
+
+/**
+ * Satu kelas: buat -> isi data contoh -> (kapasitas 25) perbesar ke 29 -> audit. Tiap langkah dicatat di
+ * progres.sebagian sehingga pemanggilan berikutnya melanjutkan file yang sama (tidak membuat salinan kedua).
+ */
+function pmKerjaGerbangG(u, progres, simpan, opsi, konf) {
+  const sb = progres.sebagian[u.kunci] || (progres.sebagian[u.kunci] = {});
+  try {
+    if (!sb.idFile) {
+      const h = buatFileKelas([{ namaKelas: u.namaKelas, tahunAjaran: PM_G_TAHUN, jenjang: u.jenjang, perkiraanSiswa: u.perkiraan,
+        idTemplate: konf.templat[u.jenjang], idFolder: konf.folder }], { tanpaDialog: true, sekarang: opsi.sekarang });
+      const b = h.dibuat && h.dibuat[0];
+      if (!b) throw new Error('membuat file gagal: ' + ((h.hasil && h.hasil[0] && h.hasil[0].pesan) || h.pesan || 'sebab tidak diketahui'));
+      sb.idFile = b.idFile;
+      sb.kap0 = b.kapasitas;
+      sb.per = (b.peringatan || []).join(' ');
+      simpan();
+    }
+    if (!sb.diisi) {
+      const ss = SpreadsheetApp.openById(sb.idFile);
+      isiDataContoh(ss, u.jenjang, { jumlahSiswa: u.perkiraan, benih: PM_G_BENIH });
+      sb.sidik = pmSidikInput(ss, u.jenjang, sb.kap0);
+      sb.diisi = 1;
+      simpan();
+    }
+    if (sb.kap0 === PM_G_DARI && !sb.diperbesar) {
+      const h = perbesarKapasitas([{ idFile: sb.idFile, jenjang: u.jenjang, namaKelas: u.namaKelas, kapasitasBaru: PM_G_KE }],
+        { tanpaDialog: true, sekarang: opsi.sekarang });
+      const r = h.hasil && h.hasil[0];
+      if (!r || r.status === 'gagal' || r.status === 'tertunda') throw new Error('memperbesar kapasitas gagal: ' + ((r && r.pesan) || 'sebab tidak diketahui'));
+      if (r.cadangan && r.cadangan.id) sb.cad = r.cadangan.id;
+      if (r.peringatan && r.peringatan.length) sb.per = r.peringatan.join(' ');
+      sb.diperbesar = 1;
+      simpan();
+    }
+    const kap1 = sb.diperbesar ? PM_G_KE : sb.kap0;
+    const a = periksaRumus([{ idFile: sb.idFile, jenjang: u.jenjang, namaKelas: u.namaKelas }])[0];
+    if (a.galat) throw new Error('audit gagal: ' + a.galat);
+    let input = '-';
+    if (sb.diperbesar) input = pmSidikInput(SpreadsheetApp.openById(sb.idFile), u.jenjang, sb.kap0) === sb.sidik ? 'ya' : 'TIDAK';
+    return { status: a.bersih && input !== 'TIDAK' ? 'sesuai' : 'perlu-diperiksa', idFile: sb.idFile, kap0: sb.kap0, kap1: kap1,
+      audit: pmPotong(a.ringkas, 160), input: input, cad: sb.cad || '', per: pmPotong(sb.per, 160) };
+  } catch (e) {
+    simpan();
+    return { status: 'gagal', idFile: sb.idFile || '', kap0: sb.kap0 || '', pesan: pmPotong(e.message, 300) };
+  }
+}
+
+function pmBarisLaporanG(u, h) {
+  const nama = u.namaKelas + ' ' + PM_G_TAHUN;
+  const id = h.idFile || '';
+  const tautan = id ? 'https://docs.google.com/spreadsheets/d/' + id + '/edit' : '';
+  if (h.status === 'tertunda') return [u.jenjang, nama, '', '', '', '', 'TERTUNDA', 'belum dikerjakan (jalankan lagi)', '', '', '', ''];
+  const status = { sesuai: 'SESUAI', 'perlu-diperiksa': 'PERLU DIPERIKSA', gagal: 'GAGAL' }[h.status] || h.status;
+  return [u.jenjang, nama, id, tautan, h.kap0 === undefined ? '' : h.kap0, h.kap1 === undefined ? '' : h.kap1, status,
+    h.audit || '', h.input || '', h.cad || '', h.per || '', h.status === 'gagal' ? (h.pesan || '') : ''];
+}
+
+function pmTulisLaporanGerbangG(master, unit, jalan, opsi) {
+  const sh = master.getSheetByName(PM_SHEET_LAPORAN_G) || master.insertSheet(PM_SHEET_LAPORAN_G);
+  const w = pmTanggalWaktu(pmSekarang(opsi));
+  const baris = unit.map(function (u, i) { return pmBarisLaporanG(u, jalan.hasil[i]); });
+  const sesuai = baris.filter(function (b) { return b[6] === 'SESUAI'; }).length;
+  const status = jalan.selesai ? 'SELESAI' : 'BELUM SELESAI: ' + jalan.tertunda + ' tertunda, ' + jalan.gagal + ' gagal. Jalankan jalankanGerbangG sekali lagi (kemajuan tersimpan).';
+  const kepala = [
+    ['Laporan Gerbang G'],
+    ['Diperbarui', w.tanggal + ' ' + w.jam.replace('.', ':') + ' WIB'],
+    ['Status', status],
+    ['Ringkasan', sesuai + ' dari ' + unit.length + ' file sesuai cetak biru dan input guru utuh'],
+    [''],
+    ['Jenjang', 'Nama file', 'ID file', 'Tautan', 'Kapasitas awal', 'Kapasitas akhir', 'Status', 'Hasil audit', 'Input guru utuh (setelah perbesar)', 'ID cadangan', 'Peringatan', 'Galat'],
+  ];
+  const semua = kepala.concat(baris);
+  const lebar = 12;
+  const persegi = semua.map(function (b) {
+    const k = b.slice();
+    while (k.length < lebar) k.push('');
+    return k.map(function (x) { return typeof x === 'string' && x.charAt(0) === '=' ? ' ' + x : x; });
+  });
+  sh.clear();
+  sh.getRange(1, 1, persegi.length, lebar).setValues(persegi);
+  SpreadsheetApp.flush();
+  return { baris: baris.length, sesuai: sesuai };
+}
+
+/**
+ * Gerbang G: dijalankan pemilik dari editor Apps Script (pilih jalankanGerbangG lalu Jalankan).
+ * Menolak berjalan bila folder uji / template SD / template PG belum dikonfigurasi (TK opsional), bila skrip tidak
+ * berjalan di spreadsheet berawalan "UJI - ", atau bila folder/template tidak bisa dibuka atau salah jenjang.
+ */
+function jalankanGerbangG(opsi) {
+  opsi = opsi || {};
+  const konf = pmKonfigGerbangG();
+  const master = SpreadsheetApp.getActiveSpreadsheet();
+  pmPeriksaGerbangG(konf, master);
+  const unit = [];
+  ['SD', 'PG', 'TK'].forEach(function (j) {
+    if (!konf.templat[j]) return;
+    const sidikKonf = pmHex(pmFnv(konf.folder + '/' + konf.templat[j]));
+    PM_KELAS_G.forEach(function (n) {
+      unit.push({ kunci: j + '|' + n + '|' + sidikKonf, jenjang: j, perkiraan: n, namaKelas: PM_AWALAN_UJI + j + ' ' + n + ' siswa' });
+    });
+  });
+  const opsiJalan = Object.assign({}, opsi, { batasMulaiMs: PM_G_BATAS_MULAI_MS });
+  const jalan = pmJalankanDaftar('gerbangG', unit, function (u, progres, simpan) {
+    return pmKerjaGerbangG(u, progres, simpan, opsi, konf);
+  }, opsiJalan);
+  const laporan = pmTulisLaporanGerbangG(master, unit, jalan, opsi);
+  const pesan = (jalan.selesai ? 'Gerbang G selesai: ' : 'Gerbang G BELUM selesai (jalankan lagi): ') + laporan.sesuai + ' dari ' + laporan.baris +
+    ' file sesuai. Lihat sheet "' + PM_SHEET_LAPORAN_G + '".';
+  if (typeof Logger !== 'undefined') Logger.log(pesan);
+  return { selesai: jalan.selesai, tertunda: jalan.tertunda, gagal: jalan.gagal, hasil: jalan.hasil, laporan: PM_SHEET_LAPORAN_G, sesuai: laporan.sesuai, pesan: pesan };
 }

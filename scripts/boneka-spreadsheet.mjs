@@ -4,9 +4,9 @@
  * dipakai di produksi.
  *
  * Yang ditiru (secukupnya untuk operator):
- *   SpreadsheetApp   openById, flush, newDataValidation, DataValidationCriteria, getUi (jawaban terskrip)
- *   Spreadsheet      getId, getName, getSheetByName, getSheets
- *   Sheet            getRange(a1 | b,k[,nb,nk]), getMaxRows/Columns, insertColumnsAfter, deleteColumns,
+ *   SpreadsheetApp   openById, getActiveSpreadsheet (dunia.buatMaster), flush, newDataValidation, DataValidationCriteria, getUi (jawaban terskrip)
+ *   Spreadsheet      getId, getName, getSheetByName, getSheets, insertSheet
+ *   Sheet            getRange(a1 | b,k[,nb,nk]), getMaxRows/Columns, clear, insertColumnsAfter, deleteColumns,
  *                    insertRowsAfter (HANYA di baris terakhir), getCharts/updateChart,
  *                    getConditionalFormatRules/setConditionalFormatRules, protect
  *   Range            getValues/setValues/getFormulas/setFormulas/getValue/setValue/getFormula/setFormula,
@@ -241,6 +241,7 @@ export function buatDunia() {
     getParent() { return new BukuAPI(this.l.buku); }
     getMaxRows() { return this.l.maxRows; }
     getMaxColumns() { return this.l.maxCols; }
+    clear() { catat('clear', { sheet: this.l.nama, buku: this.l.buku.id }); this.l.sel.clear(); this.l.gabung = []; return this; }
     getRange(a, b, nb, nk) {
       if (typeof a === 'string') return new Rentang(this.l, uraiA1(a));
       return new Rentang(this.l, { b1: a, k1: b, b2: a + (nb || 1) - 1, k2: b + (nk || 1) - 1 });
@@ -318,12 +319,20 @@ export function buatDunia() {
     getName() { return this.b.nama; }
     getSheets() { return this.b.sheets.map((l) => new LembarAPI(l)); }
     getSheetByName(n) { const l = this.b.sheets.find((x) => x.nama === n); return l ? new LembarAPI(l) : null; }
+    insertSheet(nama) {
+      if (this.b.sheets.some((x) => x.nama === nama)) throw new Error(`boneka: sheet "${nama}" sudah ada`);
+      catat('insertSheet', { sheet: nama, buku: this.b.id });
+      const l = new Lembar(this.b, nama, 1000, 26);
+      this.b.sheets.push(l);
+      return new LembarAPI(l);
+    }
   }
   // Rentang.getSheet() mengembalikan pembungkus baru; pemakai tidak boleh membedakan identitas objek.
 
   /* ---------------- SpreadsheetApp ---------------- */
   const SpreadsheetApp = {
     DataValidationCriteria: Kriteria,
+    getActiveSpreadsheet() { const b = dunia.buku.get(dunia.aktif); return b ? new BukuAPI(b) : null; },
     openById(id) { const b = dunia.buku.get(id); if (!b) throw new Error('boneka: spreadsheet tidak ada: ' + id); return new BukuAPI(b); },
     flush() { catat('flush'); },
     newDataValidation() {
@@ -465,6 +474,15 @@ export function buatDunia() {
     const f = { id: idFile, nama: buku.nama, induk: folder, idBuku: idFile, sampah: false };
     dunia.file.set(f.id, f);
     return { idFile: f.id, idFolder: folder, idBuku: buku.id };
+  };
+  /** Spreadsheet "Master uji" tempat skrip berjalan (SpreadsheetApp.getActiveSpreadsheet()): sheet kosong "Sheet1". */
+  dunia.buatMaster = (nama = 'UJI - Master') => {
+    const id = idBaru('master');
+    const buku = { id, nama, sheets: [] };
+    buku.sheets.push(new Lembar(buku, 'Sheet1', 1000, 26));
+    dunia.buku.set(id, buku);
+    dunia.aktif = id;
+    return id;
   };
   dunia.buatFolder = (nama, induk = null) => { const d = { id: idBaru('folder'), nama, induk }; dunia.folder.set(d.id, d); return d.id; };
   dunia.bukaBuku = (idBuku) => SpreadsheetApp.openById(idBuku);
