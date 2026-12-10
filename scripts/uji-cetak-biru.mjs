@@ -24,7 +24,7 @@
  */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { RENTANG } from '../lib/statistik.js';
+import { RENTANG, distribusi } from '../lib/statistik.js';
 
 let gagal = 0;
 let jumlah = 0;
@@ -118,8 +118,17 @@ console.log('\n--- A. fungsi dasar ---');
 {
   // Tabel kapasitas 4.2 (cadangan 5)
   const tabel = [[0, 15], [6, 15], [9, 15], [10, 15], [11, 16], [12, 17], [14, 19], [15, 20], [19, 24],
-    [20, 25], [24, 29], [25, 30], [35, 40], [36, 40], [40, 40], [100, 40]];
+    [20, 25], [24, 29], [25, 30], [35, 40], [36, 40], [40, 40]];
   tabel.forEach(([n, k]) => periksa(`kapasitas(${n}) = ${k}`, kapasitas(n) === k, `didapat ${kapasitas(n)}`));
+  // R1: n > 40 = galat yang jelas; n <= 40 dengan n + cadangan > 40 tetap 40
+  [36, 40].forEach((n) => periksa(`kapasitas(${n}) = 40 (n + cadangan > 40 tetapi n <= 40: dibatasi, bukan galat)`, kapasitas(n) === 40));
+  [41, 45, 100].forEach((n) => {
+    const pesan = lempar(() => kapasitas(n));
+    periksa(`kapasitas(${n}) melempar galat jelas`,
+      pesan === `Kelas berisi ${n} siswa melebihi batas 40; kelas harus dipecah`, pesan || 'tidak melempar');
+    periksa(`kapasitas(${n}, 3) juga melempar (cadangan tidak membuat kelas > 40 sah)`, lempar(() => kapasitas(n, 3)) !== null);
+  });
+  periksa('kapasitas: 40 sah, 41 tidak (batas tepat di MAKS_KAPASITAS)', kapasitas(40) === 40 && lempar(() => kapasitas(41)) !== null);
   periksa('kapasitas: nilai bawaan cadangan = 5 (konstanta CADANGAN_SISWA)',
     dalamVm('CADANGAN_SISWA') === 5 && kapasitas(12) === kapasitas(12, 5));
   periksa('kapasitas: MIN 15 dan MAKS 40 adalah konstanta',
@@ -129,7 +138,7 @@ console.log('\n--- A. fungsi dasar ---');
   periksa('kapasitas: cadangan 4 -> 11 siswa 15, 12 siswa 16',
     kapasitas(11, 4) === 15 && kapasitas(12, 4) === 16);
   let baik = true;
-  for (let n = 0; n <= 200; n++) {
+  for (let n = 0; n <= 40; n++) {
     for (const c of [3, 4, 5]) {
       const k = kapasitas(n, c);
       if (k < 15 || k > 40) baik = false;
@@ -138,7 +147,7 @@ console.log('\n--- A. fungsi dasar ---');
       if (n > 0 && kapasitas(n, c) < kapasitas(n - 1, c)) baik = false;   // tidak turun
     }
   }
-  periksa('kapasitas: 0..200 siswa x cadangan 3..5: dalam 15..40, memuat siswa+cadangan, tak menurun', baik);
+  periksa('kapasitas: 0..40 siswa x cadangan 3..5: dalam 15..40, memuat siswa+cadangan, tak menurun', baik);
   periksa('kapasitas: masukan tak sah ditolak (negatif, pecahan, teks, NaN)',
     [-1, 1.5, '5', NaN, null, undefined].every((n) => lempar(() => kapasitas(n)) !== null) &&
     [-1, 2.5, 'a'].every((c) => lempar(() => kapasitas(10, c)) !== null));
@@ -362,9 +371,14 @@ console.log('\n--- B2. TK memakai cetak biru PG ---');
   periksa('fixture TK = fixture PG, kecuali legenda Grafik Tahfidz P3:P27 dan Grafik Tahsin P24:P26 (P13, P12)',
     sama(beda.sort(), diharapkan.sort()), beda.length + ' sel beda');
   const tanda = cetakBiru('TK', 25).rumus.filter((e) => e.tanda === 'legenda').map((e) => e.sheet + '!' + e.sel);
-  periksa("sel legenda yang tidak boleh ditimpa di TK bertanda tanda:'legenda' (Grafik Tahfidz dan Tahsin, kolom P)",
-    tanda.length > 0 && tanda.every((x) => /^Grafik (Tahfidz|Tahsin)!P\d+$/.test(x)) &&
-    diharapkan.every((x) => tanda.includes(x)), tanda.length + ' sel');
+  const legendaTahfidz = semuaSel('P3:P27').map((x) => 'Grafik Tahfidz!' + x);
+  periksa("R4: tanda:'legenda' HANYA untuk Grafik Tahfidz P3:P27 (25 sel); Grafik Tahsin tidak bertanda",
+    sama([...tanda].sort(), [...legendaTahfidz].sort()), tanda.length + ' sel');
+  const tulisTk = new Set(cetakBiru('TK', 25).rumus.filter((e) => e.tanda !== 'legenda').map((e) => e.sheet + '!' + e.sel));
+  periksa('R4: Grafik Tahsin P24:P26 (P12) tetap ditulis untuk TK (tanpa tanda), begitu juga seluruh legenda Tahsin P3:P27',
+    semuaSel('P3:P27').every((x) => tulisTk.has('Grafik Tahsin!' + x)) && !tulisTk.has('Grafik Tahfidz!P3'));
+  periksa('R4: entri P12 di PENGECUALIAN_GOLDEN tetap ada (fixture TK belum memuat P24:P26)',
+    PENGECUALIAN.some((e) => e.kode === 'P12' && e.sheet === 'Grafik Tahsin' && e.sel === 'P24:P26' && e.jenis === 'tambah' && e.jenjang.includes('TK')));
   const tkLegendaTahfidzFix = Object.keys(tkFix['Grafik Tahfidz']).filter((k) => /^P\d+$/.test(k));
   periksa('fixture TK: legenda Tahfidz kolom P adalah teks ketikan (tidak ada rumus) -> milik template TK',
     tkLegendaTahfidzFix.length === 0);
@@ -687,52 +701,124 @@ console.log('\n--- D. perbaikan P1-P13 satu per satu ---');
 console.log('\n--- D2. P11: tabel sebaran sama dengan dasbor ---');
 {
   const sd = petaBiru(cetakBiru('SD', 25)).peta['Grafik 3 Mapel'];
-  // Baca batas pita dari TEKS rumus yang dihasilkan, bukan dari konstanta di kode.
+  // Pita dibaca dari TEKS rumus yang dihasilkan (bukan dari konstanta di kode) lalu DIEVALUASI di JS
+  // menurut semantik Sheets: ISNUMBER, > 0, ROUND (setengah menjauhi nol), IFERROR(ROUND(teks)) = -1.
   const pita = (sel) => {
     const f = normalkanRumus(sd[sel].f);
     const mn = /\(IFERROR\(ROUND\([A-Z]+7:[A-Z]+31,0\),-1\)>=(\d+)\)/.exec(f);
     const mx = /\(IFERROR\(ROUND\([A-Z]+7:[A-Z]+31,0\),-1\)<=(\d+)\)/.exec(f);
-    return mn && mx ? [+mn[1], +mx[1]] : null;
+    return mx ? [mn ? +mn[1] : null, +mx[1]] : null;
   };
   const baris = [29, 30, 31, 32, 33];
   const batas = baris.map((r) => pita('I' + r));
-  periksa('P11: pita I29:I33 terbaca dari rumus = [1..69],[70..79],[80..89],[90..98],[99..100]',
-    sama(batas, [[1, 69], [70, 79], [80, 89], [90, 98], [99, 100]]), JSON.stringify(batas));
+  periksa('P11: pita I29:I33 terbaca dari rumus = [tanpa batas bawah..69],[70..79],[80..89],[90..98],[99..100]',
+    sama(batas, [[null, 69], [70, 79], [80, 89], [90, 98], [99, 100]]), JSON.stringify(batas));
   periksa('P11: kolom J dan K memakai pita yang sama dengan I, merujuk kolom E dan F',
     baris.every((r) => sama(pita('J' + r), pita('I' + r)) && sama(pita('K' + r), pita('I' + r))) &&
     sd.J29.f.includes('E7:E31') && sd.K29.f.includes('F7:F31') && sd.I29.f.includes('D7:D31'));
-  periksa('P11: bentuk rumus persis bagian 3.4 rencana (ISNUMBER * >0 * >=min * <=max di dalam SUMPRODUCT)',
-    normalkanRumus(sd.I29.f) === '=SUMPRODUCT(ISNUMBER(D7:D31)*(IFERROR(D7:D31,0)>0)*(IFERROR(ROUND(D7:D31,0),-1)>=1)*(IFERROR(ROUND(D7:D31,0),-1)<=69))');
-  // Mengevaluasi semantik rumus (ROUND sheet = jauh dari nol; Math.round untuk nilai >= 0 sama).
+  const dasar = (kol) => `SUMPRODUCT(ISNUMBER(${kol}7:${kol}31)*(IFERROR(${kol}7:${kol}31,0)>0)`;
+  const bulat = (kol) => `IFERROR(ROUND(${kol}7:${kol}31,0),-1)`;
+  periksa('R3: pita pertama TANPA syarat >=1: ISNUMBER * (>0) * (bulat <= 69)',
+    normalkanRumus(sd.I29.f) === `=${dasar('D')}*(${bulat('D')}<=69))` && !/>=1\b/.test(normalkanRumus(sd.I29.f)));
+  periksa('P11: pita lain tetap ISNUMBER * (>0) * (bulat >= min) * (bulat <= max), persis bagian 3.4',
+    normalkanRumus(sd.J30.f) === `=${dasar('E')}*(${bulat('E')}>=70)*(${bulat('E')}<=79))` &&
+    normalkanRumus(sd.K33.f) === `=${dasar('F')}*(${bulat('F')}>=99)*(${bulat('F')}<=100))`);
   const hitung = (nilai, sel) => {
     const [mn, mx] = pita(sel);
     return nilai.filter((v) => {
       const angka = typeof v === 'number';
-      const bulat = angka ? Math.round(v) : -1;       // IFERROR(ROUND(teks),-1) = -1
-      return angka && (angka ? v : 0) > 0 && bulat >= mn && bulat <= mx;
+      const r = angka ? Math.round(v) : -1;                      // IFERROR(ROUND(teks), -1)
+      const lebihDariNol = angka ? v > 0 : true;                 // di Sheets teks > angka = TRUE; ISNUMBER yang menyaring
+      return angka && lebihDariNol && (mn === null || r >= mn) && r <= mx;
     }).length;
   };
-  const contoh = [0, '', '', 12, 69.4, 69.5, 70, 70.4, 79.49, 79.5, 80, 89.49, 89.5, 90, 98.49, 98.5, 99, 99.5, 100, 55, 'x'];
-  const dasbor = RENTANG.map((r) => contoh.filter((v) => typeof v === 'number' && v > 0).filter((v) => { const n = Math.round(v); return n >= r.min && n <= r.max; }).length);
-  const sheet = baris.map((r) => hitung(contoh, 'I' + r));
-  periksa('P11: untuk nilai uji (termasuk 69.5, 70.4, 89.5, 98.5, 99.5) jumlah tiap pita = dasbor (RENTANG di lib/statistik.js)',
-    sama(sheet, dasbor), `${sheet} vs ${dasbor}`);
+  // R3: bandingkan dengan distribusi() dasbor. Dasbor hanya menerima nilai yang sudah ada;
+  // 0, kosong, dan teks di sheet = "belum ada nilai" (di basis data NULL), jadi tidak diberikan ke dasbor.
+  const contoh = [0, '', '', 0.3, 0.49, 0.5, 12, 55, 69.4, 69.5, 70, 70.4, 79.49, 79.5, 80, 89.49, 89.5, 90, 98.49, 98.5, 99, 99.5, 100, 'x'];
+  const bandingkan = (nilai) => {
+    const sheet = baris.map((r) => hitung(nilai, 'I' + r));
+    const dasbor = distribusi(nilai.filter((v) => typeof v === 'number' && v > 0).map((v) => ({ rata_b_indo: v })), 'rata_b_indo').map((x) => x.jumlah);
+    return { sheet, dasbor };
+  };
+  const hc = bandingkan(contoh);
+  periksa('R3: set sintetis (0,3; 69,5; 79,49; 98,5; 99,5; 100; 0; kosong; teks): hitungan pita versi rumus = distribusi() lib/statistik.js',
+    sama(hc.sheet, hc.dasbor), `${hc.sheet} vs ${hc.dasbor}`);
+  periksa('R3: 0 < v < 0,5 (0,3; 0,49) masuk "< 70" seperti dasbor; 0, kosong, dan teks tidak dihitung',
+    hitung([0.3, 0.49], 'I29') === 2 && hitung([0, '', 'x'], 'I29') === 0);
   const positif = contoh.filter((v) => typeof v === 'number' && v > 0).length;
-  periksa('P11: jumlah semua pita = jumlah nilai yang sudah ada (tidak ada siswa hilang; 0 dan kosong tidak dihitung)',
-    sheet.reduce((a, b) => a + b, 0) === positif, `${positif} nilai`);
+  periksa('P11: jumlah semua pita = jumlah nilai yang sudah ada (tidak ada siswa hilang)',
+    hc.sheet.reduce((a, b) => a + b, 0) === positif, `${positif} nilai`);
+  periksa('R3: label RENTANG dasbor berjumlah 5 pita dan urut sama dengan baris 29..33',
+    RENTANG.length === 5);
   let sapuBersih = true;
-  for (let v = 0.5; v <= 100; v += 0.5) {
+  for (let k = 1; k <= 1000; k++) {                                // 0,1 .. 100 kelipatan 0,1
+    const v = k / 10;
     const hit = baris.filter((r) => hitung([v], 'I' + r) === 1).length;
     const d = RENTANG.filter((r) => { const n = Math.round(v); return n >= r.min && n <= r.max; }).length;
-    if (hit !== 1 || d !== 1) sapuBersih = false;
+    const sama1 = sama(bandingkan([v]).sheet, bandingkan([v]).dasbor);
+    if (hit !== 1 || d !== 1 || !sama1) sapuBersih = false;
   }
-  periksa('P11: setiap nilai 0.5..100 (kelipatan 0.5) masuk TEPAT satu pita, termasuk 70.5 dan 98.5 yang hilang di template',
+  periksa('P11/R3: setiap nilai 0,1..100 (kelipatan 0,1) masuk TEPAT satu pita dan pitanya sama dengan dasbor (70,5 dan 98,5 tidak hilang)',
     sapuBersih);
   const fixF = ekspansi(fixture('template-sd-25'))['Grafik 3 Mapel'];
   periksa('P11: bukti cacat template: batas "<=70" lalu ">=71" meninggalkan 70.5',
     fixF.I29.f.includes('<=70') && fixF.I30.f.includes('>=71') && !fixF.I29.f.includes('SUMPRODUCT'));
-  periksa('P11: label pita BUKAN rumus dan tidak ditulis cetak biru (nilai milik template; lokasi sel tidak ada di fixture)',
-    !cetakBiru('SD', 25).rumus.some((e) => e.sheet === 'Grafik 3 Mapel' && /^H(29|30|31|32|33)$/.test(e.sel)));
+  // R2: label pita sebagai NILAI
+  const nilaiSd = cetakBiru('SD', 25).nilai;
+  periksa('R2: SD mengembalikan nilai = [{sheet, sel, nilai}] H29:H33 Grafik 3 Mapel, sama persis dengan label RENTANG dasbor (tanda pisah en)',
+    nilaiSd.length === 5 && nilaiSd.every((v, i) => v.sheet === 'Grafik 3 Mapel' && v.sel === 'H' + (29 + i) && v.nilai === RENTANG[i].label &&
+      Object.keys(v).sort().join() === 'nilai,sel,sheet'),
+    nilaiSd.map((v) => v.nilai).join(' | '));
+  periksa('R2: label memakai tanda pisah en (U+2013), bukan tanda hubung',
+    nilaiSd[1].nilai.includes('\u2013') && !nilaiSd[1].nilai.includes('-') && nilaiSd[4].nilai === '99\u2013100' && nilaiSd[0].nilai === '< 70');
+  periksa('R2: nilai sama untuk semua N (15..40); label bukan rumus dan tidak bentrok dengan sel rumus',
+    DAFTAR_N.every((n) => { const b = cetakBiru('SD', n); return sama(b.nilai, nilaiSd) && !b.rumus.some((e) => e.sheet === 'Grafik 3 Mapel' && /^H(29|30|31|32|33)$/.test(e.sel)); }));
+  periksa("R2: PG dan TK: nilai = []",
+    ['PG', 'TK'].every((j) => DAFTAR_N.every((n) => sama(cetakBiru(j, n).nilai, []))));
+}
+
+/* ----------------------------------------------------------------
+   D2b. R5/Q4: blokBawah (blok bawah grafik yang dipindah moveTo pada Fase 2)
+   ---------------------------------------------------------------- */
+console.log('\n--- D2b. blokBawah: letak blok bawah menurut N (tanpa hideRows) ---');
+{
+  const RANGE_SD = [['Grafik 3 Mapel', 'A32:F36'], ['Grafik Tahfidz', 'A32:J33'], ['Grafik Tahsin', 'A32:J33']];
+  const RANGE_PG = ['Grafik B. Indo', 'Grafik Mtk', 'Grafik Tahfidz', 'Grafik Tahsin'].map((n) => [n, 'A32:J33']);
+  const semuaN = []; for (let n = 15; n <= 40; n++) semuaN.push(n);
+  periksa('R5: SD punya blokBawah untuk Grafik 3 Mapel A32:F36 dan Grafik Tahfidz/Tahsin A32:J33; PG dan TK punya empat grafik A32:J33',
+    semuaN.every((n) => sama(cetakBiru('SD', n).blokBawah.map((x) => [x.sheet, x.rentang25]), RANGE_SD) &&
+      ['PG', 'TK'].every((j) => sama(cetakBiru(j, n).blokBawah.map((x) => [x.sheet, x.rentang25]), RANGE_PG))));
+  periksa('R5: setiap N (15..40) dan jenjang: barisTujuan = 7 + max(N, 25); N <= 25 tetap 32 (susunan 25 baris apa adanya, tanpa hideRows)',
+    semuaN.every((n) => ['SD', 'PG', 'TK'].every((j) => cetakBiru(j, n).blokBawah.every((x) => x.barisTujuan === 7 + Math.max(n, 25)))) &&
+    [15, 24, 25].every((n) => cetakBiru('SD', n).blokBawah.every((x) => x.barisTujuan === 32)));
+  periksa('R5: bentuk entri blokBawah hanya {sheet, rentang25, barisTujuan}; tidak ada konsep hideRows di keluaran',
+    cetakBiru('SD', 30).blokBawah.every((x) => Object.keys(x).sort().join() === 'barisTujuan,rentang25,sheet') &&
+    !JSON.stringify(cetakBiru('SD', 30)).includes('hideRows') && !JSON.stringify(cetakBiru('SD', 15)).includes('hideRows'));
+  // Letak sel blok bawah di cetak biru(N) = letak di cetak biru(25) digeser T-25 baris
+  const sdKosong = (n) => petaBiru(cetakBiru('SD', n)).peta;
+  const letak = (n, sheet) => new Set(Object.keys(sdKosong(n)[sheet] || {}));
+  const baru25 = sdKosong(25);
+  let cocok = true; const rinci = [];
+  for (const n of [26, 29, 40]) {
+    const T = Math.max(n, 25);
+    for (const [sheet, rg] of RANGE_SD) {
+      const di = letak(n, sheet);
+      const { k1, b1, k2, b2 } = urai(rg);
+      for (let b = b1; b <= b2; b++) for (let k = k1; k <= k2; k++) {
+        const asal = kolHuruf(k) + b;
+        if (!(baru25[sheet] || {})[asal]) continue;                    // sel kosong di blok asal
+        const tujuan = kolHuruf(k) + (b + T - 25);
+        if (!di.has(tujuan)) { cocok = false; rinci.push(`N=${n} ${sheet}!${asal} -> ${tujuan} tidak ada`); }
+      }
+    }
+  }
+  periksa('R5: sel rumus blok bawah di cetak biru(25) muncul di cetak biru(N) tergeser T-25 baris (letak sel blok sama)', cocok, rinci.slice(0, 3).join('; '));
+  // narasi Grafik 3 Mapel (9+T) dan baris rata-rata/tuntas (7+T, 8+T) sesuai barisTujuan
+  const sdLetak = { 26: 26, 29: 29, 40: 40 };
+  periksa('R5: Grafik 3 Mapel: baris rata-rata D(7+T), tuntas D(8+T), dan narasi A(9+T) ada di cetak biru(N)',
+    Object.values(sdLetak).every((n) => { const di = letak(n, 'Grafik 3 Mapel'); const T = Math.max(n, 25); return di.has('D' + (7 + T)) && di.has('D' + (8 + T)) && di.has('A' + (9 + T)); }));
+  periksa('R5: blok bawah tidak bertumpuk dengan baris siswa: barisTujuan > baris siswa terakhir (6 + T)',
+    semuaN.every((n) => cetakBiru('SD', n).blokBawah.every((x) => x.barisTujuan > 6 + Math.max(n, 25))));
 }
 
 /* ----------------------------------------------------------------

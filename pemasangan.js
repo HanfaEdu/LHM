@@ -38,8 +38,9 @@
  * ditandai komentar "P<nomor>" di tempatnya, dan dicatat di
  * PENGECUALIAN_GOLDEN.
  *
- * TIDAK ada di sini (bukan rumus): tabel Keterangan/peta poin (nilai milik
- * template induk), label tabel sebaran, identitas 'Data Siswa'!H2:H4.
+ * TIDAK ada di sini: tabel Keterangan/peta poin (nilai milik template induk) dan
+ * identitas 'Data Siswa'!H2:H4. Label tabel sebaran SD ikut cetak biru sebagai
+ * NILAI (bidang `nilai`), bukan rumus.
  * ===================================================================
  */
 
@@ -64,11 +65,17 @@ const NAMA_BULAN_REKAP = [
  * Kapasitas kelas dari jumlah siswa n:
  *   min(MAKS_KAPASITAS, max(MIN_KAPASITAS, n + cadangan))
  * cadangan tidak diberikan -> CADANGAN_SISWA.
+ *
+ * n > MAKS_KAPASITAS melempar galat (kelas harus dipecah). n <= MAKS_KAPASITAS
+ * tetapi n + cadangan > MAKS_KAPASITAS tetap menghasilkan MAKS_KAPASITAS.
  */
 function kapasitas(n, cadangan) {
   const c = (cadangan === undefined || cadangan === null) ? CADANGAN_SISWA : cadangan;
   if (!Number.isInteger(n) || n < 0) {
     throw new Error('Jumlah siswa harus bilangan bulat >= 0, diterima: ' + n);
+  }
+  if (n > MAKS_KAPASITAS) {
+    throw new Error('Kelas berisi ' + n + ' siswa melebihi batas ' + MAKS_KAPASITAS + '; kelas harus dipecah');
   }
   if (!Number.isInteger(c) || c < 0) {
     throw new Error('Cadangan siswa harus bilangan bulat >= 0, diterima: ' + c);
@@ -302,9 +309,11 @@ const CB_SD_GRAFIK_3_MAPEL = [
  * seperti dasbor (lib/statistik.js, RENTANG): nilai dibulatkan dulu, lalu pita
  * < 70, 70-79, 80-89, 90-98, 99-100; nilai 0 ("belum ada nilai") tidak dihitung.
  * Rumus mengikuti bagian 3.4 rencana. Kolom D, E, F -> sel I, J, K.
- * Label teks pita (di sel sebelah tabel) BUKAN rumus dan tidak ditulis di sini.
+ * Pita pertama tidak punya batas bawah (cukup nilai > 0 dan bulat <= 69), sehingga
+ * 0 < nilai < 0,5 (dibulatkan 0) tetap masuk "< 70", seperti dasbor.
+ * Label pita ada di CB_NILAI_SD (nilai, bukan rumus).
  */
-const CB_PITA_SEBARAN = [[1, 69], [70, 79], [80, 89], [90, 98], [99, 100]];
+const CB_PITA_SEBARAN = [[null, 69], [70, 79], [80, 89], [90, 98], [99, 100]];
 function cbSebaranSD() {
   const e = [];
   ['D', 'E', 'F'].forEach(function (kol, i) {
@@ -313,7 +322,9 @@ function cbSebaranSD() {
     CB_PITA_SEBARAN.forEach(function (pita, j) {
       const bulat = 'IFERROR(ROUND(' + rg + ',0),-1)';
       e.push([tujuan + (29 + j),
-        '=SUMPRODUCT(ISNUMBER(' + rg + ') * (IFERROR(' + rg + ',0) > 0) * (' + bulat + ' >= ' + pita[0] + ') * (' + bulat + ' <= ' + pita[1] + '))']);
+        '=SUMPRODUCT(ISNUMBER(' + rg + ') * (IFERROR(' + rg + ',0) > 0)' +
+        (pita[0] === null ? '' : ' * (' + bulat + ' >= ' + pita[0] + ')') +
+        ' * (' + bulat + ' <= ' + pita[1] + '))']);
     });
   });
   return e;
@@ -502,7 +513,7 @@ const CB_PG_GRAFIK_TAHFIDZ = [
   ['J30', `=I30/I25`],
   // P5: MAX(D6:D20) -> D6:D(5+N)
   ['K26', `="Pada bulan " & $C$3 & ", sebanyak " & COUNTIF(D6:D<<E5>>, ">="&C6) & " siswa (" & TEXT(COUNTIF(D6:D<<E5>>, ">="&C6)/COUNTA(B6:B<<E5>>), "0%") & ") telah mencapai target hafalan. Siswa dengan capaian tertinggi adalah " & INDEX(B6:B<<E5>>, MATCH(MAX(D6:D<<E5>>), D6:D<<E5>>, 0)) & " yang telah mencapai hafalan " & INDEX(E6:E<<E5>>, MATCH(MAX(D6:D<<E5>>), D6:D<<E5>>, 0)) & "."`, 1],
-  // Legenda P12/P13: di TK berupa nilai milik template; operator TK jangan menulisnya
+  // Legenda P13: di TK berupa teks milik template; operator TK jangan menulisnya (tanda legenda)
   ['P3:P27', `=Tahfidz!AB6`, 0, 'legenda'],
 ];
 
@@ -528,8 +539,8 @@ const CB_PG_GRAFIK_TAHSIN = [
   ['J29', `=I29/I25`],
   ['J30', `=I30/I25`],
   ['K26', `="Pada bulan " & $C$3 & ", sebanyak " & COUNTIF(D6:D<<E5>>, ">="&C6) & " siswa (" & TEXT(COUNTIF(D6:D<<E5>>, ">="&C6)/COUNTA(B6:B<<E5>>), "0%") & ") telah mencapai target materi Tahsin. Siswa dengan capaian materi terjauh adalah " & TEXTJOIN(", ", TRUE, FILTER(B6:B<<E5>>, D6:D<<E5>>=MAX(D6:D<<E5>>))) & " yang telah sampai pada materi " & INDEX(E6:E<<E5>>, MATCH(MAX(D6:D<<E5>>), D6:D<<E5>>, 0)) & "."`],
-  // Legenda P12/P13: di TK berupa nilai milik template; operator TK jangan menulisnya
-  ['P3:P27', `=Tahsin!AB6`, 0, 'legenda'],
+  // Legenda poin Tahsin: ditulis juga untuk TK (P12: template TK dilengkapi pemilik)
+  ['P3:P27', `=Tahsin!AB6`],
 ];
 
 const CB_PG_GRAFIK_SISWA = [
@@ -608,6 +619,32 @@ const CB_VALIDASI = [
   ['Grafik Siswa', 'B1', 'list', 'Tahfidz!$B$7:$B$<<E6>>'],
 ];
 
+/**
+ * Sel NILAI (bukan rumus) yang ikut cetak biru. Label tabel sebaran P11: sama persis
+ * dengan RENTANG di lib/statistik.js (tanda pisah en, U+2013). Hanya SD.
+ */
+const CB_NILAI_SD = [
+  ['Grafik 3 Mapel', 'H29', '< 70'],
+  ['Grafik 3 Mapel', 'H30', '70\u201379'],
+  ['Grafik 3 Mapel', 'H31', '80\u201389'],
+  ['Grafik 3 Mapel', 'H32', '90\u201398'],
+  ['Grafik 3 Mapel', 'H33', '99\u2013100'],
+];
+
+/**
+ * Blok bawah lembar grafik yang DIPINDAH (Range.moveTo, rencana 4.2) saat N > 25:
+ * [sheet, rentang pada tata letak 25 baris]. Tujuannya baris 7+T (T = max(N, 25)).
+ * Operator Google (Fase 2) memindahkannya; di sini hanya datanya.
+ */
+const CB_BLOK_BAWAH_SD = [
+  ['Grafik 3 Mapel', 'A32:F36'],
+  ['Grafik Tahfidz', 'A32:J33'],
+  ['Grafik Tahsin', 'A32:J33'],
+];
+const CB_BLOK_BAWAH_PG = ['Grafik B. Indo', 'Grafik Mtk', 'Grafik Tahfidz', 'Grafik Tahsin'].map(function (s) {
+  return [s, 'A32:J33'];
+});
+
 const CB_FORMAT_BERSYARAT_SD = [
   ['B. Indonesia', ['F7:<<Z>>198', '<<Z6>>7:<<Z6>>198']],
   ['Matematika', ['F7:<<Z>>198', '<<Z6>>7:<<Z6>>198']],
@@ -672,8 +709,12 @@ function cbRekapKelas(N, kunci) {
  * Mengembalikan:
  *   rumus            [{sheet, sel, rumus, larik, tanda?}] satu entri per sel; rumus tanpa
  *                    pembungkus ARRAYFORMULA, larik:true = tulis dengan pembungkus
- *                    (rumusUntukTulis). tanda:'legenda' = sel legenda grafik yang di TK
- *                    adalah nilai milik template (P12/P13): jangan ditimpa pada TK.
+ *                    (rumusUntukTulis). tanda:'legenda' = legenda Grafik Tahfidz P3:P27 yang
+ *                    di TK adalah teks milik template (P13): jangan ditimpa pada TK.
+ *                    Legenda Grafik Tahsin P24:P26 (P12) DITULIS juga untuk TK.
+ *   nilai            [{sheet, sel, nilai}] sel berisi NILAI (SD: label tabel sebaran H29:H33)
+ *   blokBawah        [{sheet, rentang25, barisTujuan}] blok yang dipindah moveTo saat N > 25;
+ *                    barisTujuan = 7+T (N <= 25: 32, tidak ada yang pindah)
  *   grafik           [{sheet, rentang: ["'Sheet'!$B$7:$B$31", ...]}]
  *   validasi         [{sheet, sel, tipe, formula1}]
  *   formatBersyarat  [{sheet, sqref: [...]}]
@@ -704,9 +745,16 @@ function cetakBiru(jenjang, N) {
   const formatBersyarat = kunci === 'SD' ? CB_FORMAT_BERSYARAT_SD.map(function (f) {
     return { sheet: f[0], sqref: f[1].map(function (r) { return cbIsiToken(r, p); }) };
   }) : [];
+  const nilai = kunci === 'SD' ? CB_NILAI_SD.map(function (v) {
+    return { sheet: v[0], sel: v[1], nilai: v[2] };
+  }) : [];
+  const blokBawah = (kunci === 'SD' ? CB_BLOK_BAWAH_SD : CB_BLOK_BAWAH_PG).map(function (b) {
+    return { sheet: b[0], rentang25: b[1], barisTujuan: 7 + par.T };
+  });
   const hasil = {
     kunci: kunci, jenjang: jenjang, N: N, T: par.T, R: p.R,
-    rumus: rumus, grafik: grafik, validasi: validasi, formatBersyarat: formatBersyarat,
+    rumus: rumus, nilai: nilai, grafik: grafik, validasi: validasi, formatBersyarat: formatBersyarat,
+    blokBawah: blokBawah,
   };
   if (kunci === 'SD') {
     hasil.kolomSiswaAkhir = p.Z;
@@ -789,7 +837,7 @@ const PENGECUALIAN_GOLDEN = [
   { kode: 'P11', jenjang: ['SD'], objek: 'rumus', sheet: 'Grafik 3 Mapel', sel: 'I29:K33', jenis: 'beda',
     ket: 'Tabel sebaran disamakan dengan dasbor (disetujui pemilik, rencana 3.4).' },
   { kode: 'P12', jenjang: ['TK'], objek: 'rumus', sheet: 'Grafik Tahsin', sel: 'P24:P26', jenis: 'tambah',
-    ket: 'Legenda poin 22-24 kosong di TK; cetak biru PG mengisinya (nilai/legenda dilengkapi di template induk TK).' },
+    ket: 'Legenda poin 22-24 kosong di fixture TK; cetak biru menulisnya untuk TK juga (template TK dibetulkan pemilik).' },
   { kode: 'P13', jenjang: ['TK'], objek: 'rumus', sheet: 'Grafik Tahfidz', sel: 'P3:P27', jenis: 'tambah',
-    ket: 'Legenda Tahfidz TK berupa teks ketikan milik template; cetak biru PG berisi rumus. Operator TK jangan menulisnya (tanda legenda).' },
+    ket: 'Legenda Tahfidz TK berupa teks ketikan milik template; cetak biru PG berisi rumus. Operator TK jangan menulisnya (tanda legenda), hanya Grafik Tahfidz P3:P27.' },
 ];
