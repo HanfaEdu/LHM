@@ -872,6 +872,9 @@ const PENGECUALIAN_GOLDEN = [
  *     grafik, validasi, dan format bersyarat ditulis ulang dari cetakBiru().
  *     Penyesuaian rujukan otomatis Google tidak pernah dijadikan sandaran.
  *   - sel input guru dan kolom Q ke kanan Rekap Kelas tidak pernah ditimpa.
+ *   - WILAYAH BARU HARUS KOSONG (QC Fase 2): sel yang baru ditulis cetak biru Nbaru dan bukan sel cetak biru Nlama
+ *     (setelah operasi struktur) harus kosong; bila tidak, galat sebelum cadangan/perubahan (pmPeriksaWilayahBaru).
+ *   - perbaikiRumus menghapus rumus asing di wilayah lama setelah cadangan dan konfirmasi; periksaRumus hanya melaporkan.
  *   - pengaman sel/validasi isian (4.9) adalah Fase 5; sambungan ke sheet
  *     Pengaturan adalah Fase 3. Keduanya BELUM ada di sini.
  * =================================================================== */
@@ -1219,7 +1222,8 @@ function pmRencanaTulis(ss, jenjang, bp, lama) {
     const usang = perLama[nama].filter(function (e) {
       if (adaBaru[nama + '|' + e.b * 1000 + '|' + e.k]) return false;
       const sekarang = pembaca.formula(nama, e.k, e.b);
-      return sekarang !== '' && normalkanRumus(sekarang) === normalkanRumus(e.f);
+      // tanda $ diabaikan: template asli menulis N2:N301 dengan E2 tanpa $ (P10) namun rumusnya sama
+      return sekarang !== '' && normalkanRumus(sekarang).replace(/\$/g, '') === normalkanRumus(e.f).replace(/\$/g, '');
     });
     pmPersegi(usang).forEach(function (p) {
       rencana.bersih.push({ sheet: nama, b1: p.b1, k1: p.k1, b2: p.b2, k2: p.k2 });
@@ -1435,6 +1439,87 @@ function pmPetakan(operasi, nama, k, b) {
   return kk === null ? null : { k: kk, b: bb };
 }
 
+/** Kebalikan pmPetakan: posisi SEBELUM operasi bagi sel pada posisi sekarang; null bila sel itu baru/kosong karena operasi. */
+function pmBalik(operasi, nama, k, b) {
+  let kk = k;
+  let bb = b;
+  for (let i = operasi.length - 1; i >= 0; i--) {
+    const o = operasi[i];
+    if (o.sheet !== nama) continue;
+    if (o.t === 'kolom') {
+      if (o.jumlah > 0) {
+        if (kk > o.setelah + o.jumlah) kk -= o.jumlah;
+        else if (kk > o.setelah) return null;       // kolom yang baru disisipkan
+      } else if (kk > o.setelah) {
+        kk += -o.jumlah;                            // kolom di kanan yang digeser ke kiri
+      }
+    } else if (o.t === 'pindah') {
+      const tujuan = { k1: o.k1, k2: o.k2, b1: o.b1 + o.dBaris, b2: o.b2 + o.dBaris };
+      const sumber = { k1: o.k1, k2: o.k2, b1: o.b1, b2: o.b2 };
+      if (pmDalam(kk, bb, tujuan)) bb -= o.dBaris;
+      else if (pmDalam(kk, bb, sumber)) return null; // ditinggalkan blok yang pindah
+    }
+  }
+  return { k: kk, b: bb };
+}
+
+/**
+ * Wilayah baru harus kosong (rencana 4.4, QC Fase 2). Sel yang DITULIS cetak biru Nbaru (rumus, nilai, nomor
+ * Data Siswa!A) tetapi BUKAN sel cetak biru Nlama pada posisi yang sama setelah operasi struktur tidak boleh
+ * berisi apa pun (nilai atau rumus). Hanya membaca; berhenti dengan galat SEBELUM cadangan dan perubahan apa pun.
+ * Rekap Kelas A:P seluruhnya keluaran rumus larik (FILTER/ARRAYFORMULA meluap), jadi di sana hanya RUMUS yang
+ * diperiksa (nilai hasil luapan tidak bisa dibedakan dari ketikan).
+ */
+function pmPeriksaWilayahBaru(ss, jenjang, bpLama, bpBaru, operasi) {
+  if (bpBaru.N === bpLama.N) return;
+  const kunci = function (nama, k, b) { return nama + '|' + b * 1000 + '|' + k; };
+  const lama = {};
+  const sel = function (bp, hasil) {
+    pmEntriRumus(bp, jenjang).forEach(function (e) { hasil.push({ sheet: e.sheet, k: e.k, b: e.b }); });
+    bp.nilai.forEach(function (n) { const u = cbUraiSel(n.sel); hasil.push({ sheet: n.sheet, k: u.k1, b: u.b1 }); });
+    for (let i = 1; i <= bp.N; i++) hasil.push({ sheet: PM_SHEET_SISWA, k: 1, b: 1 + i });
+    return hasil;
+  };
+  sel(bpLama, []).forEach(function (e) {
+    const p = pmPetakan(operasi, e.sheet, e.k, e.b);
+    if (p) lama[kunci(e.sheet, p.k, p.b)] = true;
+  });
+  const baru = [];
+  sel(bpBaru, []).forEach(function (e) {
+    if (lama[kunci(e.sheet, e.k, e.b)]) return;
+    const asal = pmBalik(operasi, e.sheet, e.k, e.b);
+    if (asal) baru.push({ sheet: e.sheet, k: asal.k, b: asal.b });
+  });
+  const pembaca = pmPembaca(ss);
+  const per = pmPerSheet(baru);
+  Object.keys(per).forEach(function (nama) { pembaca.siapkan(nama, per[nama]); });
+  const terisi = [];
+  const dilihat = {};
+  baru.forEach(function (e) {
+    const id = kunci(e.sheet, e.k, e.b);
+    if (dilihat[id]) return;
+    dilihat[id] = true;
+    const f = pembaca.formula(e.sheet, e.k, e.b);
+    let isi = f !== '';
+    if (!isi && e.sheet !== 'Rekap Kelas') {
+      const v = pembaca.nilai(e.sheet, e.k, e.b);
+      isi = v !== '' && v !== null && v !== undefined;
+    }
+    if (isi) terisi.push(e.sheet + '!' + pmA1(e.k, e.b));
+  });
+  if (terisi.length) {
+    terisi.sort();
+    throw new Error('Sel ' + terisi.slice(0, 5).join(', ') + (terisi.length > 5 ? ' (dan ' + (terisi.length - 5) + ' lainnya)' : '') +
+      ' berisi data di luar tabel; pindahkan dulu. Tidak ada yang diubah.');
+  }
+}
+
+/** Peringatan Master lama (4.4): Rekap Kelas lebih dari 300 baris terpotong oleh IMPORTRANGE A2:P301. */
+function pmPeringatanMaster(Nbaru) {
+  if (Nbaru <= KAPASITAS_DASAR) return [];
+  return ['Rekap Kelas berisi ' + (12 * Nbaru) + ' baris; Master yang masih memakai IMPORTRANGE A2:P301 akan memotongnya.'];
+}
+
 function pmTerapkanStruktur(ss, operasi) {
   operasi.forEach(function (o) {
     const sh = pmSheet(ss, o.sheet);
@@ -1495,6 +1580,27 @@ function buatCadangan(idFile, opsi) {
   }
 }
 
+/**
+ * perbaikiRumus: rumus asing (di wilayah lama) yang dilaporkan audit dihapus setelah cadangan dan konfirmasi.
+ * Hanya sel yang MASIH berisi rumus asing yang sama seperti saat diaudit; yang sudah berubah dibiarkan.
+ */
+function pmTambahBersihAsing(ss, rencana, daftar) {
+  if (!daftar || !daftar.length) return;
+  const sel = [];
+  daftar.forEach(function (a) {
+    const u = cbUraiSel(a.sel);
+    if (pmSheet(ss, a.sheet).getRange(a.sel).getFormula() === a.ditemukan) sel.push({ sheet: a.sheet, k: u.k1, b: u.b1, f: a.ditemukan });
+  });
+  const per = pmPerSheet(sel);
+  Object.keys(per).forEach(function (nama) {
+    pmPersegi(per[nama]).forEach(function (p) {
+      rencana.bersih.push({ sheet: nama, b1: p.b1, k1: p.k1, b2: p.b2, k2: p.k2 });
+      rencana.sel += (p.b2 - p.b1 + 1) * (p.k2 - p.k1 + 1);
+      rencana.kosong = false;
+    });
+  });
+}
+
 /* -------------------------------------------------------------------
    Inti: sesuaikanKapasitas
    ------------------------------------------------------------------- */
@@ -1528,11 +1634,15 @@ function sesuaikanKapasitas(ss, jenjang, Nlama, Nbaru, opsi) {
       }
     }
     const operasi = pmRancangStruktur(ss, jenjang, bpLama, bpBaru);
+    pmPeriksaWilayahBaru(ss, jenjang, bpLama, bpBaru, operasi);
     const lamaSel = pmEntriRumus(bpLama, jenjang);
+    const peringatan = pmPeringatanMaster(Nbaru);
+    const bersihkan = opsi.bersihkan || [];
     if (!operasi.length) {
       const rencana0 = pmRencanaTulis(ss, jenjang, bpBaru, lamaSel);
+      pmTambahBersihAsing(ss, rencana0, bersihkan);
       if (rencana0.kosong) {
-        return { diubah: false, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, operasi: [], cadangan: null };
+        return { diubah: false, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, operasi: [], cadangan: null, peringatan: peringatan };
       }
     }
     let cadangan = null;
@@ -1549,10 +1659,11 @@ function sesuaikanKapasitas(ss, jenjang, Nlama, Nbaru, opsi) {
       if (p) lamaSekarang.push({ sheet: e.sheet, k: p.k, b: p.b, f: e.f });
     });
     const rencana = pmRencanaTulis(ss, jenjang, bpBaru, lamaSekarang);
+    pmTambahBersihAsing(ss, rencana, bersihkan);
     pmTerapkanRencana(ss, rencana);
     SpreadsheetApp.flush();
     return {
-      diubah: true, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, cadangan: cadangan,
+      diubah: true, jenjang: jenjang, Nlama: Nlama, Nbaru: Nbaru, cadangan: cadangan, peringatan: peringatan,
       operasi: operasi.map(function (o) { return { t: o.t, sheet: o.sheet }; }),
       ditulis: { sel: rencana.sel, rumus: rencana.rumus.length, bersih: rencana.bersih.length, nilai: rencana.nilai.length, nomor: rencana.nomor.length,
         grafik: rencana.grafik.length, validasi: rencana.validasi.length, formatBersyarat: rencana.formatBersyarat.length },
@@ -1715,6 +1826,15 @@ function pmJalankanDaftar(operasi, unit, kerja, opsi) {
   return { selesai: tertunda === 0 && gagal === 0, tertunda: tertunda, gagal: gagal, hasil: hasil };
 }
 
+/** Peringatan semua unit, tiap kalimat disertai nama kelasnya. */
+function pmKumpulkanPeringatan(hasil) {
+  const keluar = [];
+  hasil.forEach(function (h) {
+    (h.peringatan || []).forEach(function (p) { keluar.push((h.namaKelas ? h.namaKelas + ': ' : '') + p); });
+  });
+  return keluar;
+}
+
 function pmBukaFile(k) {
   if (k.ss) return k.ss;
   if (!k.idFile) throw new Error('Kelas "' + (k.namaKelas || '?') + '" tidak punya idFile');
@@ -1789,7 +1909,7 @@ function buatFileKelas(daftarKelas, opsi) {
         pmTulisIdentitas(ss, k);
         const audit = periksaRumusFile(ss, k.jenjang, N);
         return { status: audit.bersih ? 'dibuat' : 'perlu-diperiksa', namaKelas: k.namaKelas, idFile: salinan.getId(), nama: nama,
-          kapasitas: N, audit: pmRingkasAudit(audit) };
+          kapasitas: N, audit: pmRingkasAudit(audit), peringatan: pmPeringatanMaster(N) };
       } catch (e) {
         try { salinan.setTrashed(true); } catch (e2) { /* biarkan */ }
         delete progres.sebagian[u.kunci];
@@ -1797,7 +1917,7 @@ function buatFileKelas(daftarKelas, opsi) {
       }
     }, opsi);
     return { selesai: jalan.selesai, tertunda: jalan.tertunda, gagal: jalan.gagal, hasil: jalan.hasil,
-      dibuat: jalan.hasil.filter(function (h) { return h.idFile; }), galat: [] };
+      dibuat: jalan.hasil.filter(function (h) { return h.idFile; }), galat: [], peringatan: pmKumpulkanPeringatan(jalan.hasil) };
   });
 }
 
@@ -1835,8 +1955,9 @@ function perbesarKapasitas(daftar, opsi) {
     const h = sesuaikanKapasitas(r.ss, r.k.jenjang, r.Nlama, r.Nbaru, { sekarang: opsi.sekarang });
     const audit = periksaRumusFile(r.ss, r.k.jenjang, r.Nbaru);
     return { status: audit.bersih ? 'diperbesar' : 'perlu-diperiksa', namaKelas: r.k.namaKelas, Nlama: r.Nlama, Nbaru: r.Nbaru,
-      cadangan: h.cadangan, audit: pmRingkasAudit(audit) };
+      cadangan: h.cadangan, audit: pmRingkasAudit(audit), peringatan: h.peringatan };
   }, opsi);
+  jalan.peringatan = pmKumpulkanPeringatan(jalan.hasil);
   return jalan;
 }
 
@@ -1863,13 +1984,13 @@ function perbaikiRumus(daftar, opsi) {
   const kerja = rencana.filter(function (r) { return !r.audit.bersih; });
   if (!kerja.length) return { selesai: true, hasil: rencana.map(function (r) { return { kunci: r.kunci, status: 'sesuai', namaKelas: r.k.namaKelas }; }), pesan: 'Semua rumus sudah sesuai cetak biru.' };
   if (!pmKonfirmasi(opsi, 'Perbaiki Rumus', kerja.map(function (r) {
-    return '- ' + pmNamaKelas(r.k) + ': ' + pmRingkasAudit(r.audit);
+    return '- ' + pmNamaKelas(r.k) + ': ' + pmRingkasAudit(r.audit) + (r.audit.asing.length ? ' (rumus asing akan DIHAPUS: ' + r.audit.asing.slice(0, 5).map(function (a) { return a.sheet + '!' + a.sel; }).join(', ') + ')' : '');
   }))) return { selesai: false, dibatalkan: true, hasil: [], pesan: 'Dibatalkan oleh pengguna; tidak ada yang diubah.' };
   const unit = kerja.map(function (r) { return { kunci: r.kunci, r: r }; });
   return pmJalankanDaftar('perbaiki', unit, function (u) {
     const r = u.r;
     const N = r.audit.kapasitasFile;
-    const h = sesuaikanKapasitas(r.ss, r.k.jenjang, N, N, { sekarang: opsi.sekarang });
+    const h = sesuaikanKapasitas(r.ss, r.k.jenjang, N, N, { sekarang: opsi.sekarang, bersihkan: r.audit.asing });
     const audit = periksaRumusFile(r.ss, r.k.jenjang, N);
     return { status: audit.bersih ? 'diperbaiki' : 'perlu-diperiksa', namaKelas: r.k.namaKelas, N: N, cadangan: h.cadangan, audit: pmRingkasAudit(audit) };
   }, opsi);

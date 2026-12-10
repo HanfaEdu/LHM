@@ -13,6 +13,7 @@
  *   D. blok bawah lembar grafik: moveTo, sel gabung, tujuan tidak kosong, N <= 25 tanpa pindah, label sebaran, legenda TK
  *   E. menyempitkan, cadangan, idempoten
  *   F. audit (periksaRumus), perbaikiRumus, isiDataContoh
+ *   R. wilayah baru harus kosong (R1) dan peringatan Master lama (R2)
  *   G. larangan: hideRows/insertCells/insertRows/deleteRows tidak pernah dipanggil
  *
  * Setiap uji "input tetap utuh" membandingkan PER SEL (nilai di koordinat yang sama).
@@ -732,15 +733,38 @@ for (const j of ['SD', 'PG']) {
   const lagi = w.ctx.perbaikiRumus([{ idFile: k.id, jenjang: j, namaKelas: 'UJI' }], {});
   periksa(`${j} perbaikiRumus pada file yang sudah sesuai: tidak ada yang dilakukan, tanpa dialog`, lagi.selesai && lagi.hasil[0].status === 'sesuai' && w.d.ui.dialog.length === dialogAwal);
 }
-{
-  // rumus asing tidak dihapus oleh perbaikiRumus (hanya dilaporkan)
+for (const j of ['SD', 'PG']) {
+  // Q3 (QC Fase 2): rumus asing di wilayah LAMA dilaporkan oleh periksaRumus; perbaikiRumus menimpanya
+  // (menghapusnya) SETELAH cadangan dan konfirmasi; tanpa konfirmasi tidak ada yang berubah.
   const w = dunia();
-  const k = kelasBaru(w, 'SD', 20, 'UJI - SD asing');
-  k.ss.getSheetByName('Grafik Siswa').getRange('F2').setFormula('=1+1');
-  const cek = w.ctx.periksaRumusFile(k.ss, 'SD');
+  const k = kelasBaru(w, j, 20, `UJI - ${j} asing`);
+  w.ctx.isiDataContoh(k.ss, j, { jumlahSiswa: 10 });
+  const asing = 'F2';
+  k.ss.getSheetByName('Grafik Siswa').getRange(asing).setFormula('=1+1');
+  const cek = w.ctx.periksaRumusFile(k.ss, j);
+  periksa(`${j} audit melaporkan rumus asing Grafik Siswa!${asing}`, cek.asing.length === 1 && cek.asing[0].sheet === 'Grafik Siswa' && cek.asing[0].sel === asing);
+  const potret = w.d.potret(k.ss);
+  const dariTolak = w.d.log.length;
+  w.d.ui.jawaban.push('NO');
+  const tolak = w.ctx.perbaikiRumus([{ idFile: k.id, jenjang: j, namaKelas: 'x' }], {});
+  periksa(`${j} perbaikiRumus dijawab TIDAK: tidak ada yang berubah, tidak ada cadangan`, tolak.dibatalkan === true && w.d.potret(k.ss) === potret && !adaMutasi(w.d, dariTolak));
+  const inputSebelum = potretInput(w, k.ss, j, k.N);
+  const dariYa = w.d.log.length;
+  const dialogAwal = w.d.ui.dialog.length;
   w.d.ui.jawaban.push('YES');
-  const p = w.ctx.perbaikiRumus([{ idFile: k.id, jenjang: 'SD', namaKelas: 'x' }], {});
-  periksa('rumus asing tidak pernah dihapus otomatis: tetap ada, status perlu-diperiksa', cek.asing.length === 1 && w.d.sel(k.ss, 'Grafik Siswa').F2.f === '=1+1' && (p.hasil.length === 0 || p.hasil[0].status === 'perlu-diperiksa' || p.selesai === true), JSON.stringify(p).slice(0, 160));
+  const p = w.ctx.perbaikiRumus([{ idFile: k.id, jenjang: j, namaKelas: 'x' }], {});
+  const log = w.d.log.slice(dariYa);
+  const sesudah = w.d.sel(k.ss, 'Grafik Siswa')[asing];
+  periksa(`${j} perbaikiRumus dijawab YA: rumus asing dihapus, status diperbaiki, audit bersih`, p.hasil[0].status === 'diperbaiki' && (!sesudah || !sesudah.f) && w.ctx.periksaRumusFile(k.ss, j).bersih === true, JSON.stringify(p.hasil[0]).slice(0, 160));
+  periksa(`${j} cadangan dibuat SEBELUM rumus asing dihapus`, log.findIndex((x) => x.op === 'makeCopy') >= 0 && log.findIndex((x) => x.op === 'makeCopy') < log.findIndex((x) => x.op === 'clearContent'));
+  periksa(`${j} pratinjau konfirmasi menyebut rumus asing yang akan dihapus (Grafik Siswa!${asing})`, w.d.ui.dialog.slice(dialogAwal).some((x) => /asing/i.test(x.pesan || x.isi || JSON.stringify(x)) && new RegExp(asing).test(JSON.stringify(x))));
+  periksa(`${j} perbaikiRumus tidak mengubah input guru (per sel) maupun struktur`, bedaInput(inputSebelum, potretInput(w, k.ss, j, k.N)).length === 0 && !log.some((x) => /^(insertColumnsAfter|deleteColumns|insertRowsAfter|moveTo)$/.test(x.op)));
+  // rumus di sel input guru TIDAK dianggap asing dan tidak dihapus
+  const inputSel = j === 'SD' ? ['B. Indonesia', 'F8'] : ['Matematika', 'C8'];
+  k.ss.getSheetByName(inputSel[0]).getRange(inputSel[1]).setFormula('=80+5');
+  w.d.ui.jawaban.push('YES');
+  w.ctx.perbaikiRumus([{ idFile: k.id, jenjang: j, namaKelas: 'x' }], {});
+  periksa(`${j} rumus di sel input guru (${inputSel[0]}!${inputSel[1]}) tidak disentuh perbaikiRumus`, w.d.sel(k.ss, inputSel[0])[inputSel[1]].f === '=80+5');
 }
 {
   const w = dunia();
@@ -762,6 +786,102 @@ for (const j of ['SD', 'PG']) {
   const g2 = lempar(() => w.ctx.isiDataContoh(u.ss, 'SD', { jumlahSiswa: 99 }));
   periksa('isiDataContoh: jumlahSiswa di atas kapasitas ditolak', /jumlahSiswa harus/.test(g2 || ''));
   void t;
+}
+
+/* ============================================================= R */
+console.log('\n--- R1/R2. wilayah baru harus kosong; peringatan Master lama ---');
+const sheetSel = (ss, sheet, sel) => ss.getSheetByName(sheet).getRange(sel);
+/** Naikkan satu file kelas dari 25 ke 29 lewat perbesarKapasitas dan kembalikan ringkasannya. */
+function coba25ke29(w, k, j) {
+  w.d.ui.jawaban.push('YES');
+  return w.ctx.perbesarKapasitas([{ idFile: k.id, jenjang: j, namaKelas: 'x', kapasitasBaru: 29 }], {});
+}
+{
+  // empat sel contoh manajer + Data Siswa!A28
+  const kasus = [
+    ['SD', 'Tahfidz', 'B33'], ['SD', 'Tahfidz', 'A34'], ['SD', 'Data Siswa', 'A28'],
+    ['PG', 'B. Indonesia', 'A33'], ['PG', 'Grafik B. Indo', 'B31'], ['PG', 'Data Siswa', 'A28'],
+    ['TK', 'B. Indonesia', 'A33'], ['TK', 'Grafik B. Indo', 'B31'], ['TK', 'Data Siswa', 'A28'],
+  ];
+  for (const [j, sheet, sel] of kasus) {
+    const w = dunia();
+    const k = kelasBaru(w, j, 20, `UJI - ${j} wilayah baru`);
+    w.ctx.isiDataContoh(k.ss, j, { jumlahSiswa: 10 });
+    const lembar = k.ss.getSheetByName(sheet);
+    const barisSel = Number(sel.replace(/\D/g, ''));
+    if (lembar.getMaxRows() < barisSel) lembar.insertRowsAfter(lembar.getMaxRows(), barisSel - lembar.getMaxRows() + 5);   // kisi pendek: diperpanjang di ujung (tidak menggeser isi)
+    const kosongAwal = sheetSel(k.ss, sheet, sel).getValue() === '' && sheetSel(k.ss, sheet, sel).getFormula() === '';
+    sheetSel(k.ss, sheet, sel).setValue('catatan guru');
+    const potret = w.d.potret(k.ss);
+    const dariAwal = w.d.log.length;
+    const filesAwal = w.d.file.size;
+    const h = coba25ke29(w, k, j);
+    const pesan = (h.hasil[0] || {}).pesan || '';
+    periksa(`${j} ${sheet}!${sel} berisi teks di wilayah baru (sebelumnya kosong: ${kosongAwal}): perbesar 25->29 ditolak dengan galat yang menyebut sel itu`,
+      kosongAwal && h.gagal === 1 && new RegExp(`${sheet}!${sel}\\b`).test(pesan) && /berisi data di luar tabel; pindahkan dulu\. Tidak ada yang diubah\./.test(pesan), pesan);
+    periksa(`${j} ${sheet}!${sel}: file persis sama, tidak ada perubahan apa pun, tidak ada cadangan (tidak ada file baru)`, w.d.potret(k.ss) === potret && !adaMutasi(w.d, dariAwal) && w.d.file.size === filesAwal);
+    const langsung = lempar(() => w.ctx.sesuaikanKapasitas(k.ss, j, 25, 29, {}));
+    periksa(`${j} ${sheet}!${sel}: sesuaikanKapasitas langsung melempar galat yang sama dan tidak mengubah apa pun`, /berisi data di luar tabel/.test(langsung || '') && w.d.potret(k.ss) === potret && !adaMutasi(w.d, dariAwal));
+    sheetSel(k.ss, sheet, sel).clearContent();
+    const lagi = coba25ke29(w, k, j);
+    periksa(`${j} ${sheet}!${sel} dikosongkan: perbesar berhasil`, lagi.selesai && lagi.hasil[0].status === 'diperbesar', JSON.stringify(lagi.hasil[0]).slice(0, 160));
+  }
+}
+for (const j of ['SD', 'PG', 'TK']) {
+  // rumus asing (bukan hanya teks) di wilayah baru juga menghentikan operasi; maksimal 5 sel disebut
+  const w = dunia();
+  const k = kelasBaru(w, j, 20, `UJI - ${j} wilayah baru rumus`);
+  const sheet = j === 'SD' ? 'Tahfidz' : 'B. Indonesia';
+  for (const x of ['A33', 'A34', 'A35', 'B33', 'B34', 'B35', 'C33']) sheetSel(k.ss, sheet, x).setFormula('=1+1');
+  const potret = w.d.potret(k.ss);
+  const dariAwal = w.d.log.length;
+  const g = lempar(() => w.ctx.sesuaikanKapasitas(k.ss, j, 25, 29, {}));
+  const disebut = (g || '').match(/[A-Za-z. ]+![A-Z]+\d+/g) || [];
+  periksa(`${j} rumus asing di wilayah baru: galat, paling banyak 5 sel disebut (${disebut.length}), sisanya "dan N lainnya"`, /berisi data di luar tabel/.test(g || '') && disebut.length === 5 && /dan \d+ lainnya/.test(g || ''), g);
+  periksa(`${j} rumus asing di wilayah baru: file persis sama, tanpa cadangan`, w.d.potret(k.ss) === potret && !adaMutasi(w.d, dariAwal));
+}
+for (const j of ['SD', 'PG']) {
+  // di luar wilayah tidak menghalangi; sel yang sudah dikelola cetak biru lama boleh ditulis ulang
+  const w = dunia();
+  const k = kelasBaru(w, j, 20, `UJI - ${j} luar wilayah`);
+  w.ctx.isiDataContoh(k.ss, j, { jumlahSiswa: 10 });
+  const sheet = j === 'SD' ? 'Tahfidz' : 'B. Indonesia';
+  const maksBaris = k.ss.getSheetByName(sheet).getMaxRows();
+  const luar = `P${Math.min(40, maksBaris)}`;
+  const milikBaru = cb(w, j, 29).rumus.some((e) => e.sheet === sheet && e.sel === luar);
+  sheetSel(k.ss, sheet, luar).setValue('milik sekolah');
+  sheetSel(k.ss, 'Rekap Kelas', 'Q40').setValue('milik sekolah');
+  k.ss.getSheetByName('Rekap Kelas').getRange('J100').setFormula('=1+1');   // sel milik cetak biru lama: boleh ditimpa
+  const h = coba25ke29(w, k, j);
+  periksa(`${j} teks di luar wilayah (${sheet}!${luar}, Rekap Kelas!Q40) tidak menghalangi (sel itu bukan milik cetak biru: ${!milikBaru})`,
+    !milikBaru && h.selesai && h.hasil[0].status === 'diperbesar' && w.d.sel(k.ss, sheet)[luar].v === 'milik sekolah' && w.d.sel(k.ss, 'Rekap Kelas').Q40.v === 'milik sekolah', JSON.stringify(h.hasil[0]).slice(0, 160));
+  periksa(`${j} sel milik cetak biru lama yang menyimpang (Rekap Kelas!J100) ditulis ulang, bukan dianggap penghalang`, w.ctx.periksaRumusFile(k.ss, j, 29).menyimpang.length === 0);
+}
+for (const j of ['SD', 'PG', 'TK']) {
+  // template baru (fileBaru) tetap lolos untuk SEMUA N = 15..40
+  const w = dunia();
+  const rusak = [];
+  for (let N = 15; N <= 40; N++) {
+    const k = kelasBaru(w, j, N - 5, `UJI - ${j} ${N}`);
+    const c = cocokCetakBiru(w, k.ss, j, N);
+    if (k.N !== N || c.salah.length || !w.ctx.periksaRumusFile(k.ss, j, N).bersih) rusak.push(`${N}:${c.salah.slice(0, 2).join('/')}`);
+  }
+  periksa(`${j} template baru lolos untuk N = 15..40 (26 file), rumus = cetak biru, audit bersih`, rusak.length === 0, rusak.join(' '));
+}
+for (const j of ['SD', 'PG', 'TK']) {
+  // R2: peringatan Master lama (hanya peringatan, bukan galat)
+  const w = dunia();
+  const k = kelasBaru(w, j, 20, `UJI - ${j} peringatan`);
+  periksa(`${j} N=25 (300 baris, muat di A2:P301): buatFileKelas tanpa peringatan`, k.hasil.peringatan.length === 0 && k.hasil.dibuat[0].peringatan.length === 0);
+  const h = coba25ke29(w, k, j);
+  const teks = 'Rekap Kelas berisi 348 baris; Master yang masih memakai IMPORTRANGE A2:P301 akan memotongnya.';
+  periksa(`${j} perbesarKapasitas 25->29: peringatan Master lama ada, operasi tetap berhasil`, h.selesai && h.hasil[0].status === 'diperbesar' && h.hasil[0].peringatan.includes(teks) && h.peringatan.some((x) => x.includes(teks)), JSON.stringify(h.peringatan));
+  const b = kelasBaru(w, j, 24, `UJI - ${j} peringatan baru`);
+  periksa(`${j} buatFileKelas N=29: peringatan Master lama ada di hasil unit dan di ringkasan, file tetap dibuat`, b.N === 29 && b.hasil.dibuat[0].peringatan.includes(teks) && b.hasil.peringatan.some((x) => x.includes(teks)), JSON.stringify(b.hasil.peringatan));
+  const c = kelasBaru(w, j, 35, `UJI - ${j} peringatan 40`);
+  periksa(`${j} N=40: peringatan menyebut 480 baris`, c.N === 40 && c.hasil.dibuat[0].peringatan.some((x) => /^Rekap Kelas berisi 480 baris; /.test(x)));
+  const n15 = kelasBaru(w, j, 10, `UJI - ${j} peringatan kecil`);
+  periksa(`${j} N=15 dan N=25 dengan sesuaikanKapasitas langsung: peringatan kosong`, n15.hasil.dibuat[0].peringatan.length === 0 && w.ctx.sesuaikanKapasitas(n15.ss, j, 15, 25, {}).peringatan.length === 0);
 }
 
 /* ============================================================= G */
