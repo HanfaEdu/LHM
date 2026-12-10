@@ -863,6 +863,14 @@ const PENGECUALIAN_GOLDEN = [
  *   jalankanGerbangG()                  Gerbang G: dijalankan pemilik dari editor Apps Script (tanpa menu);
  *                                       konfigurasi dari Script Properties; laporan di sheet "Laporan Gerbang G"
  *
+ * FASE 3 (di bagian paling bawah berkas ini): sheet Pengaturan dan submenu Pemasangan.
+ *   siapkanPengaturan()                  membuat sheet Pengaturan (menolak menimpa yang sudah berisi)
+ *   buatFileKelasDariPengaturan()        Buat File Kelas dari bagian B Pengaturan; ID File ditulis balik
+ *   perbesarKapasitasDariPengaturan()    ke N > 25 ditolak selama Mode Master = IMPORTRANGE
+ *   periksaRumusDariPengaturan(), perbaikiRumusDariPengaturan()
+ *   pasangKunciSinkron()                 APP_URL dan SYNC_SECRET ke Script Properties (nilai tidak pernah tampil)
+ *   menuPemasangan_(ui)                  submenu untuk onOpen di sync.js / sync-pg.js
+ *
  * Aturan (rencana 2.4 dan 4.2) yang dijaga di sini:
  *   - tidak pernah hideRows / insertCells / insertRows / deleteRows di tengah sheet.
  *     Satu-satunya penambahan baris/kolom di luar insertColumnsAfter/deleteColumns
@@ -877,8 +885,7 @@ const PENGECUALIAN_GOLDEN = [
  *   - WILAYAH BARU HARUS KOSONG (QC Fase 2): sel yang baru ditulis cetak biru Nbaru dan bukan sel cetak biru Nlama
  *     (setelah operasi struktur) harus kosong; bila tidak, galat sebelum cadangan/perubahan (pmPeriksaWilayahBaru).
  *   - perbaikiRumus menghapus rumus asing di wilayah lama setelah cadangan dan konfirmasi; periksaRumus hanya melaporkan.
- *   - pengaman sel/validasi isian (4.9) adalah Fase 5; sambungan ke sheet
- *     Pengaturan adalah Fase 3. Keduanya BELUM ada di sini.
+ *   - pengaman sel/validasi isian file kelas (4.9) adalah Fase 5 dan BELUM ada di sini.
  * =================================================================== */
 
 const PM_BATAS_MULAI_MS = 5 * 60 * 1000;   // tidak memulai unit baru setelah 5 menit (batas Apps Script 6 menit)
@@ -1851,8 +1858,8 @@ function pmNamaKelas(k) { return k.namaKelas || k.idFile || '?'; }
    ------------------------------------------------------------------- */
 
 /**
- * Membuat file kelas dari template. Fase 2: daftar dikirim lewat parameter; sambungan ke sheet
- * Pengaturan (dan penulisan balik ID file) adalah Fase 3.
+ * Membuat file kelas dari template. Daftar dikirim lewat parameter; sambungan ke sheet Pengaturan
+ * (membaca baris kelas, menulis balik ID file) ada di buatFileKelasDariPengaturan() (Fase 3).
  *
  *   daftarKelas  [{namaKelas, tahunAjaran, jenjang, perkiraanSiswa, idTemplate, idFolder, waliKelas?, idFile?}]
  *                Kelas yang sudah punya idFile DILEWATI (tidak pernah ditimpa).
@@ -2269,4 +2276,589 @@ function jalankanGerbangG(opsi) {
     ' file sesuai. Lihat sheet "' + PM_SHEET_LAPORAN_G + '".';
   if (typeof Logger !== 'undefined') Logger.log(pesan);
   return { selesai: jalan.selesai, tertunda: jalan.tertunda, gagal: jalan.gagal, hasil: jalan.hasil, laporan: PM_SHEET_LAPORAN_G, sesuai: laporan.sesuai, pesan: pesan };
+}
+
+/* ===================================================================
+   FASE 3: SHEET PENGATURAN, MENU PEMASANGAN, KUNCI SINKRON
+   (docs/RENCANA_OTOMASI_PEMASANGAN.md 4.4, 4.6, 4.7)
+
+   Pemuat konfigurasi muatKonfigurasi_() dan konstanta KONFIG/VERSI_SKRIP
+   milik sync.js / sync-pg.js (bagian konfigurasinya). Berkas ini
+   TIDAK memakainya di tingkat atas; hanya di dalam fungsi, lewat
+   pmKonfig(). Semua titik masuk baru di sini menolak berjalan selama
+   KONFIG.galat tidak kosong, kecuali siapkanPengaturan (yang justru
+   membuat sheet yang hilang dan menolak menimpa yang sudah berisi).
+   =================================================================== */
+
+const PM_SHEET_PENGATURAN = 'Pengaturan';
+const PM_PENG_LABEL_A = [      // baris 2..16, kolom A (harus sama dengan labelA di muatKonfigurasi_; diuji)
+  'Kode Sekolah', 'Nama Sekolah', 'Area', 'Jenjang', 'Link LHM', 'Tahun Ajaran',
+  'ID Folder Sekolah', 'ID Template Kelas', 'Cadangan Siswa', 'Aktifkan Catatan Materi',
+  'Mode Master', 'Perbesar Otomatis', 'Jam Sinkron', 'Jam Materi', 'Master terakhir diperbarui',
+];
+const PM_PENG_BANTUAN_A = [
+  'Huruf besar dan angka, 3-12 karakter. JANGAN diubah setelah ada siswa tersinkron.',
+  'Tampil apa adanya di kepala dasbor.',
+  'Boleh dikosongkan.',
+  'Pilih dari daftar: PG, TK, SD, SMP, SMA.',
+  'Kosong, atau alamat yang diawali https://',
+  'Bentuknya 2026-2027 (tahun kedua = tahun pertama + 1).',
+  'ID folder Drive tempat file kelas disimpan (bagian tengah alamat folder).',
+  'ID file template kelas (Google Sheets) yang sesuai jenjang.',
+  'Baris cadangan di atas jumlah siswa: 3 sampai 5.',
+  'Ya atau Tidak. Khusus SD.',
+  'IMPORTRANGE atau SALIN. Kosong dianggap IMPORTRANGE. Diubah oleh menu, jangan diketik.',
+  'Ya atau Tidak.',
+  'Daftar jam 0-23 dipisah koma, mis. 0,6,12,18.',
+  'Daftar jam 0-23 dipisah koma, mis. 2,8,14,20.',
+  'Diisi otomatis oleh menu.',
+];
+const PM_PENG_JUDUL_B = [
+  'Nama Kelas', 'Wali Kelas', 'Perkiraan Siswa', 'Jumlah Siswa (otomatis)',
+  'Kapasitas (otomatis)', 'ID File (otomatis)', 'Status (otomatis)', 'Diperiksa (otomatis)',
+];
+const PM_PENG_BARIS_JUDUL_B = 19;
+const PM_PENG_BARIS_KELAS = 20;
+const PM_PENG_BARIS_KELAS_AKHIR = 219;      // 200 baris kelas
+const PM_PENG_KOLOM_KAPASITAS = 5;          // E
+const PM_PENG_KOLOM_ID = 6;                 // F
+const PM_PENG_KOLOM_STATUS = 7;             // G
+const PM_PENG_KOLOM_DIPERIKSA = 8;          // H
+const PM_PROP_APP_URL = 'APP_URL';
+const PM_PROP_SYNC_SECRET = 'SYNC_SECRET';
+const PM_MIN_KUNCI = 16;
+const PM_MAKS_BARIS_MASTER_LAMA = KAPASITAS_DASAR;   // IMPORTRANGE Rekap Kelas!A2:P301 memuat paling banyak 25 siswa x 12 bulan
+
+/* -------------------------------------------------------------------
+   Dasar kecil Fase 3
+   ------------------------------------------------------------------- */
+
+/** Penolakan yang diharapkan (bukan galat program): titik masuk mengembalikan {ditolak:true, pesan}. */
+function pmTolak(pesan) {
+  const e = new Error(pesan);
+  e.ditolak = true;
+  return e;
+}
+
+/** Laporan ke Logger dan (bila ada UI) dialog OK. Tidak pernah memuat nilai rahasia. */
+function pmLapor(opsi, judul, teks) {
+  if (typeof Logger !== 'undefined' && Logger) Logger.log(judul + ': ' + teks);
+  if (opsi && (opsi.tanpaDialog === true || opsi.terjadwal)) return;
+  try {
+    const ui = SpreadsheetApp.getUi();
+    ui.alert(judul, teks, ui.ButtonSet.OK);
+  } catch (e) {
+    // dipanggil tanpa UI (pemicu): cukup Logger
+  }
+}
+
+/** Menjalankan satu titik masuk menu: penolakan yang diharapkan dilaporkan dan dikembalikan, bukan dilempar. */
+function pmMenu(judul, opsi, fn) {
+  try {
+    return fn();
+  } catch (e) {
+    if (e && e.ditolak) {
+      pmLapor(opsi, judul, e.message);
+      return { selesai: false, ditolak: true, pesan: e.message };
+    }
+    throw e;
+  }
+}
+
+function pmOpsiMenu(opsi) {
+  return (opsi && typeof opsi === 'object' && !Array.isArray(opsi)) ? opsi : {};
+}
+
+/**
+ * Konfigurasi milik sync.js / sync-pg.js, DIBACA ULANG dari sheet Pengaturan setiap titik masuk dijalankan
+ * (muatKonfigurasi_ tidak pernah melempar). KONFIG di tingkat atas hanya dibuat sekali saat berkas dimuat;
+ * memakainya langsung membuat titik masuk yang dijalankan dua kali dalam satu eksekusi bekerja dengan
+ * data basi (mis. membuat file kelas ganda karena ID File yang baru ditulis belum terbaca).
+ */
+function pmKonfig() {
+  if (typeof muatKonfigurasi_ === 'function') {
+    const baru = muatKonfigurasi_();
+    if (baru && Array.isArray(baru.galat)) return baru;
+  }
+  if (typeof KONFIG !== 'undefined' && KONFIG && Array.isArray(KONFIG.galat)) return KONFIG;
+  throw pmTolak('Pemuat konfigurasi tidak ditemukan. Tempel juga sync.js (atau sync-pg.js) di proyek Apps Script ini.');
+}
+
+/** Baris kelas di Pengaturan untuk satu hasil operasi: menurut nama kelas, atau menurut kunci unit (hasil galat tidak membawa nama). */
+function pmBarisHasil(daftar, h, kunciDari) {
+  return daftar.filter(function (x) { return x.nama === h.namaKelas || (h.kunci !== undefined && kunciDari(x) === h.kunci); })[0] || null;
+}
+
+/**
+ * Syarat semua titik masuk baru: konfigurasi termuat dan tidak bermasalah.
+ * perluPengaturan: sheet Pengaturan wajib ada (bila tidak, petunjuk menjalankan Siapkan Pengaturan).
+ */
+function pmSyaratPengaturan(perluPengaturan) {
+  const konf = pmKonfig();
+  if (konf.galat.length) {
+    throw pmTolak('Sheet Pengaturan bermasalah (' + konf.galat.length + '); tidak ada yang dijalankan atau diubah. Betulkan dulu:\n- ' +
+      konf.galat.slice(0, 8).join('\n- ') + (konf.galat.length > 8 ? '\n- ... dan ' + (konf.galat.length - 8) + ' lainnya' : ''));
+  }
+  if (perluPengaturan && !konf.ada) {
+    throw pmTolak('Sheet Pengaturan belum ada. Jalankan menu SiPaGi > Pemasangan > Siapkan Pengaturan dulu.');
+  }
+  return konf;
+}
+
+function pmLembarPengaturan() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const lembar = ss ? ss.getSheetByName(PM_SHEET_PENGATURAN) : null;
+  if (!lembar) throw pmTolak('Sheet Pengaturan tidak ditemukan di file ini.');
+  return lembar;
+}
+
+/** Mode Master: kosong dianggap IMPORTRANGE (rencana 4.4, batas Master lama). */
+function pmModeMaster(konf) {
+  return konf.modeMaster === 'SALIN' ? 'SALIN' : 'IMPORTRANGE';
+}
+
+/* -------------------------------------------------------------------
+   siapkanPengaturan (menu: Siapkan Pengaturan)
+   ------------------------------------------------------------------- */
+
+function pmBukanPlaceholder(v) {
+  return typeof v === 'string' && v.trim() !== '' && v.indexOf('ISI') !== 0;
+}
+
+/**
+ * Nilai awal dari konstanta kode yang ada. Dibaca DI DALAM fungsi (typeof), tidak di tingkat atas.
+ * Hanya konstanta: ID file TIDAK pernah diambil dari komentar kode. Placeholder ("ISI...") dikosongkan.
+ */
+function pmNilaiAwalPengaturan() {
+  const nilai = {
+    kode: (typeof KODE_SEKOLAH !== 'undefined' && pmBukanPlaceholder(KODE_SEKOLAH)) ? KODE_SEKOLAH : '',
+    nama: (typeof NAMA_SEKOLAH !== 'undefined' && pmBukanPlaceholder(NAMA_SEKOLAH)) ? NAMA_SEKOLAH : '',
+    area: (typeof AREA_SEKOLAH !== 'undefined' && typeof AREA_SEKOLAH === 'string') ? AREA_SEKOLAH : '',
+    jenjang: (typeof JENJANG_SEKOLAH !== 'undefined' && typeof JENJANG_SEKOLAH === 'string') ? JENJANG_SEKOLAH : '',
+    link: (typeof LINK_LHM !== 'undefined' && pmBukanPlaceholder(LINK_LHM)) ? LINK_LHM : '',
+    materi: (typeof AKTIFKAN_MATERI !== 'undefined' && AKTIFKAN_MATERI === true) ? 'Ya' : 'Tidak',
+    kelas: [],
+  };
+  const daftar = (typeof KELAS_DIHARAPKAN !== 'undefined' && Array.isArray(KELAS_DIHARAPKAN)) ? KELAS_DIHARAPKAN : [];
+  const peta = (typeof FILE_KELAS !== 'undefined' && FILE_KELAS && typeof FILE_KELAS === 'object') ? FILE_KELAS : {};
+  const khusus = (typeof KAPASITAS_KELAS_KHUSUS !== 'undefined' && KAPASITAS_KELAS_KHUSUS && typeof KAPASITAS_KELAS_KHUSUS === 'object') ? KAPASITAS_KELAS_KHUSUS : {};
+  const pakaiNormal = typeof normalKelas === 'function';
+  daftar.forEach(function (nama) {
+    if (!pmBukanPlaceholder(String(nama)) || nilai.kelas.length >= PM_PENG_BARIS_KELAS_AKHIR - PM_PENG_BARIS_KELAS + 1) return;
+    const kunci = pakaiNormal ? normalKelas(nama) : String(nama);
+    const id = typeof peta[kunci] === 'string' ? peta[kunci].trim() : '';
+    const kap = (typeof khusus[kunci] === 'number' && isFinite(khusus[kunci])) ? khusus[kunci] : '';
+    nilai.kelas.push({ nama: String(nama).trim(), idFile: id, kapasitas: kap });
+  });
+  return nilai;
+}
+
+function pmSheetBerisi(lembar) {
+  return lembar.getLastRow() >= 1;
+}
+
+function pmValidasiDaftar(daftar, bantuan) {
+  return SpreadsheetApp.newDataValidation().requireValueInList(daftar, true).setAllowInvalid(false).setHelpText(bantuan).build();
+}
+
+function pmValidasiRumus(rumus, bantuan) {
+  return SpreadsheetApp.newDataValidation().requireFormulaSatisfied(rumus).setAllowInvalid(false).setHelpText(bantuan).build();
+}
+
+/**
+ * Membuat sheet "Pengaturan" (4.6) di spreadsheet tempat skrip berjalan. MENOLAK menimpa sheet yang sudah
+ * berisi. Sheet yang ada tetapi kosong dipakai. Nilai awal dari konstanta kode (pmNilaiAwalPengaturan).
+ */
+function siapkanPengaturan(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Siapkan Pengaturan', opsi, function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw pmTolak('Skrip ini tidak terikat pada spreadsheet. Jalankan dari Apps Script milik Master Rekap.');
+    const ada = ss.getSheetByName(PM_SHEET_PENGATURAN);
+    if (ada && pmSheetBerisi(ada)) {
+      throw pmTolak('Sheet "Pengaturan" sudah berisi; tidak ditimpa dan tidak ada yang diubah. Ubah isinya langsung di sheet itu.');
+    }
+    const awal = pmNilaiAwalPengaturan();
+    const baris = [
+      ada ? 'Sheet "Pengaturan" yang masih kosong akan diisi.' : 'Sheet "Pengaturan" baru akan dibuat.',
+      'Nilai awal diambil dari konstanta di kode skrip ini: kode ' + (awal.kode || '(kosong)') + ', jenjang ' + (awal.jenjang || '(kosong)') +
+        ', ' + awal.kelas.length + ' kelas.',
+      'Yang kosong (tahun ajaran, ID folder, ID template, perkiraan siswa) harus Anda isi sendiri.',
+    ];
+    if (!pmKonfirmasi(opsi, 'Siapkan Pengaturan', baris)) {
+      return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan oleh pengguna; tidak ada yang diubah.' };
+    }
+    return pmDenganKunci(function () {
+      const lembar = ada || ss.insertSheet(PM_SHEET_PENGATURAN);
+      pmTulisKerangkaPengaturan(lembar, awal);
+      const pesan = 'Sheet Pengaturan siap dengan ' + awal.kelas.length + ' baris kelas. Isi yang masih kosong, lalu jalankan menu Pemasangan yang diperlukan.';
+      pmLapor(opsi, 'Siapkan Pengaturan', pesan);
+      return { selesai: true, dibuat: !ada, kelas: awal.kelas.length, pesan: pesan };
+    });
+  });
+}
+
+function pmTulisKerangkaPengaturan(lembar, awal) {
+  // Bagian A: judul (baris 1), label + nilai awal + bantuan (baris 2..16).
+  const nilaiA = [
+    awal.kode, awal.nama, awal.area, awal.jenjang, awal.link, '', '', '', '', awal.materi,
+    'IMPORTRANGE', 'Tidak', '', '', '',
+  ];
+  lembar.getRange(1, 1, 1, 3).setValues([['Bagian A: identitas dan pengaturan sekolah', 'Nilai', 'Keterangan']]).setFontWeight('bold');
+  const a = PM_PENG_LABEL_A.map(function (label, i) { return [label, nilaiA[i], PM_PENG_BANTUAN_A[i]]; });
+  // Sel teks (B2:B9 dan jam B14:B15) berformat teks supaya "0,6,12,18" atau "2026-2027" tidak ditafsirkan Sheets.
+  // B10 (angka, divalidasi ISNUMBER), B11:B13 (daftar), dan B16 sengaja TIDAK berformat teks.
+  lembar.getRange(2, 2, 8, 1).setNumberFormat('@');
+  lembar.getRange(14, 2, 2, 1).setNumberFormat('@');
+  lembar.getRange(2, 1, 15, 3).setValues(a);
+  // Bagian B: judul bagian (baris 18), judul kolom (baris 19).
+  lembar.getRange(18, 1, 1, 1).setValues([['Bagian B: daftar kelas (satu baris per kelas; kolom bertanda otomatis diisi menu)']]).setFontWeight('bold');
+  lembar.getRange(PM_PENG_BARIS_JUDUL_B, 1, 1, 8).setValues([PM_PENG_JUDUL_B]).setFontWeight('bold');
+  lembar.getRange(PM_PENG_BARIS_KELAS, 1, PM_PENG_BARIS_KELAS_AKHIR - PM_PENG_BARIS_KELAS + 1, 1).setNumberFormat('@');
+  if (awal.kelas.length) {
+    lembar.getRange(PM_PENG_BARIS_KELAS, 1, awal.kelas.length, 8).setValues(awal.kelas.map(function (k) {
+      return [k.nama, '', '', '', k.kapasitas, k.idFile, '', ''];
+    }));
+  }
+  pmPasangValidasiPengaturan(lembar);
+  pmPasangProteksiPengaturan(lembar);
+}
+
+/** Validasi 4.6: dropdown, pola kode, tahun ajaran, cadangan 3..5, Ya/Tidak, jam, nama kelas unik (COUNTIF). */
+function pmPasangValidasiPengaturan(lembar) {
+  const pasang = function (a1, dv) { lembar.getRange(a1).setDataValidation(dv); };
+  pasang('B2', pmValidasiRumus('=REGEXMATCH(TO_TEXT(B2),"^[A-Z0-9]{3,12}$")', 'Huruf besar dan angka saja, 3-12 karakter.'));
+  pasang('B3', pmValidasiRumus('=LEN(TRIM(B3))>0', 'Nama sekolah tidak boleh kosong.'));
+  pasang('B5', pmValidasiDaftar(['PG', 'TK', 'SD', 'SMP', 'SMA'], 'Pilih PG, TK, SD, SMP, atau SMA.'));
+  pasang('B6', pmValidasiRumus('=OR(B6="",LEFT(B6,8)="https://")', 'Kosong, atau diawali https://'));
+  pasang('B7', pmValidasiRumus('=AND(REGEXMATCH(TO_TEXT(B7),"^\\d{4}-\\d{4}$"),VALUE(RIGHT(B7,4))=VALUE(LEFT(B7,4))+1)', 'Bentuknya 2026-2027 (tahun kedua = tahun pertama + 1).'));
+  pasang('B10', pmValidasiRumus('=AND(ISNUMBER(B10),B10>=3,B10<=5,B10=INT(B10))', 'Bilangan bulat 3 sampai 5.'));
+  pasang('B11', pmValidasiDaftar(['Ya', 'Tidak'], 'Pilih Ya atau Tidak.'));
+  pasang('B12', pmValidasiDaftar(['IMPORTRANGE', 'SALIN'], 'IMPORTRANGE atau SALIN.'));
+  pasang('B13', pmValidasiDaftar(['Ya', 'Tidak'], 'Pilih Ya atau Tidak.'));
+  const jam = '=OR(B14="",REGEXMATCH(TO_TEXT(B14),"^([01]?[0-9]|2[0-3])(,([01]?[0-9]|2[0-3]))*$"))';
+  pasang('B14', pmValidasiRumus(jam, 'Daftar jam 0-23 dipisah koma, mis. 0,6,12,18.'));
+  pasang('B15', pmValidasiRumus(jam.replace(/B14/g, 'B15'), 'Daftar jam 0-23 dipisah koma, mis. 2,8,14,20.'));
+  const a1 = 'A' + PM_PENG_BARIS_KELAS + ':A' + PM_PENG_BARIS_KELAS_AKHIR;
+  const awalA = 'A' + PM_PENG_BARIS_KELAS;
+  const tetapA = '$A$' + PM_PENG_BARIS_KELAS + ':$A$' + PM_PENG_BARIS_KELAS_AKHIR;
+  pasang(a1, pmValidasiRumus('=OR(' + awalA + '="",AND(LEN(' + awalA + ')<=20,' + awalA + '=TRIM(' + awalA + '),COUNTIF(' + tetapA + ',' + awalA + ')=1))',
+    'Maksimal 20 karakter, tanpa spasi di awal/akhir, tidak boleh kembar.'));
+  const awalC = 'C' + PM_PENG_BARIS_KELAS;
+  pasang('C' + PM_PENG_BARIS_KELAS + ':C' + PM_PENG_BARIS_KELAS_AKHIR,
+    pmValidasiRumus('=OR(' + awalC + '="",AND(ISNUMBER(' + awalC + '),' + awalC + '>=1,' + awalC + '<=' + MAKS_KAPASITAS + ',' + awalC + '=INT(' + awalC + ')))',
+      'Bilangan bulat 1 sampai ' + MAKS_KAPASITAS + '.'));
+}
+
+/** Kolom otomatis diproteksi mode peringatan (tetap bisa diubah, tetapi diberi peringatan). */
+function pmPasangProteksiPengaturan(lembar) {
+  const lindungi = function (a1, deskripsi) { lembar.getRange(a1).protect().setWarningOnly(true).setDescription(deskripsi); };
+  lindungi('B12', 'Mode Master: diubah oleh menu, bukan diketik.');
+  lindungi('B16', 'Diisi otomatis oleh menu.');
+  lindungi('D' + PM_PENG_BARIS_KELAS + ':H' + PM_PENG_BARIS_KELAS_AKHIR, 'Kolom otomatis: diisi oleh menu Pemasangan.');
+}
+
+/* -------------------------------------------------------------------
+   Penulisan balik ke Pengaturan
+   ------------------------------------------------------------------- */
+
+function pmCap(teks, maks) {
+  const s = String(teks === null || teks === undefined ? '' : teks);
+  return s.length > maks ? s.slice(0, maks - 3) + '...' : s;
+}
+
+/**
+ * Menulis balik hasil ke baris kelas di Pengaturan. ID File yang SUDAH terisi tidak pernah ditimpa dengan
+ * nilai lain (dilaporkan sebagai peringatan). Mengembalikan jumlah baris yang ditulis dan peringatannya.
+ *   perubahan: [{baris, kapasitas?, idFile?, status?, diperiksa?}]
+ */
+function pmTulisBalikPengaturan(lembar, perubahan) {
+  const peringatan = [];
+  let ditulis = 0;
+  perubahan.forEach(function (p) {
+    if (p.idFile) {
+      const sel = lembar.getRange(p.baris, PM_PENG_KOLOM_ID);
+      const sekarang = String(sel.getValue() === null || sel.getValue() === undefined ? '' : sel.getValue()).trim();
+      if (sekarang !== '' && sekarang !== p.idFile) {
+        peringatan.push('Baris ' + p.baris + ': ID File sudah terisi dengan nilai lain; TIDAK ditimpa.');
+        return;
+      }
+      if (sekarang === '') sel.setValue(p.idFile);
+    }
+    if (p.kapasitas !== undefined && p.kapasitas !== null) lembar.getRange(p.baris, PM_PENG_KOLOM_KAPASITAS).setValue(p.kapasitas);
+    if (p.status !== undefined) lembar.getRange(p.baris, PM_PENG_KOLOM_STATUS).setValue(pmCap(p.status, 200));
+    if (p.diperiksa !== undefined) lembar.getRange(p.baris, PM_PENG_KOLOM_DIPERIKSA).setValue(p.diperiksa);
+    ditulis++;
+  });
+  return { ditulis: ditulis, peringatan: peringatan };
+}
+
+function pmCapWaktu(opsi) {
+  const w = pmTanggalWaktu(pmSekarang(opsi));
+  return w.tanggal + ' ' + w.jam;
+}
+
+/* -------------------------------------------------------------------
+   Buat File Kelas dari Pengaturan
+   ------------------------------------------------------------------- */
+
+/**
+ * Menu "Buat File Kelas": membaca baris kelas bagian B; baris yang kolom ID File-nya sudah terisi DILEWATI
+ * (tidak pernah ditimpa); memakai ID Template Kelas (B9), ID Folder Sekolah (B8), Cadangan Siswa (B10),
+ * Tahun Ajaran (B7) dan Jenjang (B5); lalu menulis balik ID File, Kapasitas, dan Status.
+ */
+function buatFileKelasDariPengaturan(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Buat File Kelas', opsi, function () {
+    const konf = pmSyaratPengaturan(true);
+    const kurang = [];
+    if (!konf.tahunAjaran) kurang.push('Tahun Ajaran (B7)');
+    if (!konf.idFolder) kurang.push('ID Folder Sekolah (B8)');
+    if (!konf.idTemplate) kurang.push('ID Template Kelas (B9)');
+    if (kurang.length) throw pmTolak('Isi dulu di sheet Pengaturan: ' + kurang.join(', ') + '. Tidak ada file yang dibuat.');
+    if (!konf.kelas.length) throw pmTolak('Bagian B sheet Pengaturan belum berisi kelas. Tidak ada file yang dibuat.');
+    const baru = konf.kelas.filter(function (x) { return x.idFile === ''; });
+    const dilewati = konf.kelas.length - baru.length;
+    if (!baru.length) {
+      const pesan = 'Semua ' + dilewati + ' kelas sudah punya ID File; tidak ada yang dibuat.';
+      pmLapor(opsi, 'Buat File Kelas', pesan);
+      return { selesai: true, dibuat: [], dilewati: dilewati, ditulisBalik: 0, pesan: pesan };
+    }
+    const tanpaPerkiraan = baru.filter(function (x) { return x.perkiraan === null; });
+    if (tanpaPerkiraan.length) {
+      throw pmTolak('Perkiraan Siswa belum diisi untuk: ' + tanpaPerkiraan.map(function (x) { return x.nama; }).join(', ') + '. Tidak ada file yang dibuat.');
+    }
+    const cadangan = konf.cadangan !== null ? konf.cadangan : CADANGAN_SISWA;
+    const daftar = baru.map(function (x) {
+      return { namaKelas: x.nama, tahunAjaran: konf.tahunAjaran, jenjang: konf.jenjang, perkiraanSiswa: x.perkiraan,
+        idTemplate: konf.idTemplate, idFolder: konf.idFolder, waliKelas: x.wali || undefined };
+    });
+    const bukaOpsi = Object.assign({}, opsi, { cadangan: cadangan });
+    const hasil = buatFileKelas(daftar, bukaOpsi);
+    const lembar = pmLembarPengaturan();
+    const perubahan = [];
+    (hasil.hasil || []).forEach(function (h) {
+      const baris = pmBarisHasil(baru, h, function (x) { return konf.idFolder + '|' + x.nama + '|' + konf.tahunAjaran; });
+      if (!baris) return;
+      if (h.idFile) {
+        perubahan.push({ baris: baris.baris, idFile: h.idFile, kapasitas: h.kapasitas,
+          status: h.status === 'dibuat' ? 'Dibuat' : 'Perlu diperiksa: ' + h.audit, diperiksa: pmCapWaktu(opsi) });
+      } else if (h.status === 'gagal') {
+        perubahan.push({ baris: baris.baris, status: 'Gagal: ' + h.pesan });
+      }
+    });
+    const tulis = perubahan.length ? pmDenganKunci(function () { return pmTulisBalikPengaturan(lembar, perubahan); }) : { ditulis: 0, peringatan: [] };
+    const keluar = Object.assign({}, hasil, { dilewati: dilewati, ditulisBalik: tulis.ditulis,
+      peringatan: (hasil.peringatan || []).concat(tulis.peringatan) });
+    const ringkas = hasil.dibatalkan ? hasil.pesan
+      : (hasil.galat && hasil.galat.length) ? hasil.pesan
+      : 'Dibuat ' + (hasil.dibuat || []).length + ' file, dilewati ' + dilewati + ' (sudah punya ID File), ditulis balik ' + tulis.ditulis + ' baris.' +
+        (hasil.tertunda ? ' ' + hasil.tertunda + ' kelas BELUM dikerjakan (batas waktu): jalankan menu ini sekali lagi.' : '') +
+        (hasil.gagal ? ' ' + hasil.gagal + ' gagal; lihat kolom Status.' : '') +
+        (keluar.peringatan.length ? '\nPeringatan:\n- ' + keluar.peringatan.join('\n- ') : '');
+    keluar.pesan = ringkas;
+    pmLapor(opsi, 'Buat File Kelas', ringkas);
+    return keluar;
+  });
+}
+
+/* -------------------------------------------------------------------
+   Perbesar Kapasitas / Periksa Rumus / Perbaiki Rumus dari Pengaturan
+   ------------------------------------------------------------------- */
+
+/**
+ * Memilih kelas (yang punya ID File) dari Pengaturan: opsi.pilihan (larik nama, teks berkoma, atau 'semua')
+ * atau, bila tidak diberikan, lewat kotak isian. null = dibatalkan.
+ */
+function pmPilihKelas(konf, opsi, judul) {
+  const layak = konf.kelas.filter(function (x) { return x.idFile !== ''; });
+  if (!layak.length) throw pmTolak('Belum ada kelas yang punya ID File di Pengaturan. Jalankan Buat File Kelas dulu, atau isi kolom ID File.');
+  let pilihan = opsi.pilihan;
+  if (pilihan === undefined || pilihan === null) {
+    const ui = SpreadsheetApp.getUi();
+    const r = ui.prompt(judul, 'Ketik nama kelas dipisah koma, atau SEMUA.\nKelas yang punya file: ' +
+      layak.map(function (x) { return x.nama; }).join(', '), ui.ButtonSet.OK_CANCEL);
+    if (r.getSelectedButton() !== ui.Button.OK) return null;
+    pilihan = r.getResponseText();
+  }
+  if (typeof pilihan === 'string') pilihan = pilihan.split(',');
+  const nama = (Array.isArray(pilihan) ? pilihan : []).map(function (p) { return String(p).trim(); }).filter(function (p) { return p !== ''; });
+  if (!nama.length) throw pmTolak('Tidak ada kelas yang dipilih. Tidak ada yang diubah.');
+  if (nama.some(function (p) { return p.toLowerCase() === 'semua'; })) return layak;
+  const terpilih = [];
+  const asing = [];
+  nama.forEach(function (p) {
+    const x = layak.filter(function (y) { return y.nama.toLowerCase() === p.toLowerCase(); })[0];
+    if (!x) { asing.push(p); } else if (terpilih.indexOf(x) === -1) { terpilih.push(x); }
+  });
+  if (asing.length) throw pmTolak('Kelas tidak ditemukan (atau belum punya ID File): ' + asing.join(', ') + '. Tidak ada yang diubah.');
+  return terpilih;
+}
+
+function pmDaftarDariPengaturan(konf, kelas) {
+  return kelas.map(function (x) { return { idFile: x.idFile, jenjang: konf.jenjang, namaKelas: x.nama }; });
+}
+
+/**
+ * Menu "Perbesar Kapasitas": kapasitas baru = kapasitas(Perkiraan Siswa, Cadangan Siswa) dari Pengaturan.
+ * Perbesar ke N > 25 DITOLAK selama Mode Master = IMPORTRANGE (kosong dianggap IMPORTRANGE): Master lama
+ * hanya mengambil Rekap Kelas!A2:P301 (25 siswa x 12 bulan) dan memotong sisanya tanpa galat.
+ */
+function perbesarKapasitasDariPengaturan(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Perbesar Kapasitas', opsi, function () {
+    const konf = pmSyaratPengaturan(true);
+    const pilih = pmPilihKelas(konf, opsi, 'Perbesar Kapasitas');
+    if (pilih === null) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang diubah.' };
+    const tanpaPerkiraan = pilih.filter(function (x) { return x.perkiraan === null; });
+    if (tanpaPerkiraan.length) {
+      throw pmTolak('Perkiraan Siswa belum diisi untuk: ' + tanpaPerkiraan.map(function (x) { return x.nama; }).join(', ') + '. Tidak ada yang diubah.');
+    }
+    const cadangan = konf.cadangan !== null ? konf.cadangan : CADANGAN_SISWA;
+    const tolak = [];
+    pilih.forEach(function (x) {
+      let Nbaru;
+      try {
+        Nbaru = kapasitas(x.perkiraan, cadangan);   // > 40 melempar: kelas harus dipecah
+      } catch (e) {
+        throw pmTolak('Kelas ' + x.nama + ': ' + e.message + '. Tidak ada yang diubah.');
+      }
+      const Nlama = bacaKapasitasFile(SpreadsheetApp.openById(x.idFile));
+      if (Nbaru > Nlama && Nbaru > PM_MAKS_BARIS_MASTER_LAMA && pmModeMaster(konf) === 'IMPORTRANGE') {
+        tolak.push(x.nama + ' (' + Nlama + ' -> ' + Nbaru + ')');
+      }
+    });
+    if (tolak.length) {
+      throw pmTolak('Perbesar Kapasitas ke lebih dari ' + PM_MAKS_BARIS_MASTER_LAMA + ' siswa DITOLAK selama Mode Master = IMPORTRANGE: ' +
+        'Master memakai IMPORTRANGE Rekap Kelas!A2:P301 (paling banyak ' + PM_MAKS_BARIS_MASTER_LAMA + ' siswa per kelas) dan memotong sisanya tanpa galat. ' +
+        'Kelas yang ditolak: ' + tolak.join(', ') + '. Alihkan Master ke mode SALIN dulu. Tidak ada yang diubah.');
+    }
+    const daftar = pilih.map(function (x) {
+      return { idFile: x.idFile, jenjang: konf.jenjang, namaKelas: x.nama, perkiraanSiswa: x.perkiraan };
+    });
+    const hasil = perbesarKapasitas(daftar, Object.assign({}, opsi, { cadangan: cadangan }));
+    const perubahan = [];
+    (hasil.hasil || []).forEach(function (h) {
+      const x = pmBarisHasil(pilih, h, function (y) { return y.idFile; });
+      if (!x) return;
+      if (h.status === 'diperbesar' || h.status === 'perlu-diperiksa') {
+        perubahan.push({ baris: x.baris, kapasitas: h.Nbaru,
+          status: (h.status === 'diperbesar' ? 'Diperbesar ke ' + h.Nbaru : 'Diperbesar ke ' + h.Nbaru + ', perlu diperiksa: ' + h.audit), diperiksa: pmCapWaktu(opsi) });
+      } else if (h.status === 'gagal') {
+        perubahan.push({ baris: x.baris, status: 'Gagal: ' + h.pesan });
+      }
+    });
+    const tulis = perubahan.length ? pmDenganKunci(function () { return pmTulisBalikPengaturan(pmLembarPengaturan(), perubahan); }) : { ditulis: 0, peringatan: [] };
+    const peringatan = (hasil.peringatan || []).concat(tulis.peringatan);
+    const keluar = Object.assign({}, hasil, { ditulisBalik: tulis.ditulis, peringatan: peringatan });
+    keluar.pesan = hasil.dibatalkan ? hasil.pesan
+      : (hasil.pesan ? hasil.pesan + ' ' : '') + 'Ditulis balik ' + tulis.ditulis + ' baris.' +
+        (hasil.tertunda ? ' ' + hasil.tertunda + ' kelas BELUM dikerjakan (batas waktu): jalankan sekali lagi.' : '') +
+        (hasil.gagal ? ' ' + hasil.gagal + ' gagal; lihat kolom Status.' : '') +
+        (peringatan.length ? '\nPeringatan:\n- ' + peringatan.join('\n- ') : '');
+    pmLapor(opsi, 'Perbesar Kapasitas', keluar.pesan);
+    return keluar;
+  });
+}
+
+/** Menu "Periksa Rumus": hanya membaca file kelas; Status dan Diperiksa di Pengaturan diperbarui. */
+function periksaRumusDariPengaturan(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Periksa Rumus', opsi, function () {
+    const konf = pmSyaratPengaturan(true);
+    const pilih = pmPilihKelas(konf, opsi, 'Periksa Rumus');
+    if (pilih === null) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang diperiksa.' };
+    const daftar = pilih.map(function (x) {
+      return { idFile: x.idFile, jenjang: konf.jenjang, namaKelas: x.nama, N: x.kapasitas === null ? undefined : x.kapasitas };
+    });
+    const hasil = periksaRumus(daftar, opsi);
+    const perubahan = hasil.map(function (h, i) {
+      return { baris: pilih[i].baris, status: h.bersih ? 'Sesuai cetak biru' : 'Perlu diperiksa: ' + h.ringkas, diperiksa: pmCapWaktu(opsi) };
+    });
+    const tulis = pmDenganKunci(function () { return pmTulisBalikPengaturan(pmLembarPengaturan(), perubahan); });
+    const bersih = hasil.filter(function (h) { return h.bersih; }).length;
+    const pesan = bersih + ' dari ' + hasil.length + ' kelas sesuai cetak biru.' +
+      hasil.filter(function (h) { return !h.bersih; }).map(function (h) { return '\n- ' + h.namaKelas + ': ' + h.ringkas; }).join('');
+    pmLapor(opsi, 'Periksa Rumus', pesan);
+    return { selesai: true, hasil: hasil, ditulisBalik: tulis.ditulis, pesan: pesan };
+  });
+}
+
+/** Menu "Perbaiki Rumus": cadangan, tulis ulang rumus menyimpang dari cetak biru, audit (perbaikiRumus). */
+function perbaikiRumusDariPengaturan(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Perbaiki Rumus', opsi, function () {
+    const konf = pmSyaratPengaturan(true);
+    const pilih = pmPilihKelas(konf, opsi, 'Perbaiki Rumus');
+    if (pilih === null) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang diubah.' };
+    const hasil = perbaikiRumus(pmDaftarDariPengaturan(konf, pilih), opsi);
+    const perubahan = [];
+    (hasil.hasil || []).forEach(function (h) {
+      const x = pmBarisHasil(pilih, h, function (y) { return y.idFile; });
+      if (!x) return;
+      if (h.status === 'diperbaiki') perubahan.push({ baris: x.baris, status: 'Rumus diperbaiki', diperiksa: pmCapWaktu(opsi) });
+      else if (h.status === 'sesuai') perubahan.push({ baris: x.baris, status: 'Sesuai cetak biru', diperiksa: pmCapWaktu(opsi) });
+      else if (h.status === 'perlu-diperiksa') perubahan.push({ baris: x.baris, status: 'Perlu diperiksa: ' + h.audit, diperiksa: pmCapWaktu(opsi) });
+      else if (h.status === 'gagal') perubahan.push({ baris: x.baris, status: 'Gagal: ' + h.pesan });
+    });
+    const tulis = perubahan.length ? pmDenganKunci(function () { return pmTulisBalikPengaturan(pmLembarPengaturan(), perubahan); }) : { ditulis: 0, peringatan: [] };
+    const keluar = Object.assign({}, hasil, { ditulisBalik: tulis.ditulis });
+    keluar.pesan = hasil.dibatalkan ? hasil.pesan
+      : (hasil.pesan ? hasil.pesan + ' ' : '') + 'Ditulis balik ' + tulis.ditulis + ' baris.' +
+        (hasil.tertunda ? ' ' + hasil.tertunda + ' kelas BELUM dikerjakan (batas waktu): jalankan sekali lagi.' : '') +
+        (hasil.gagal ? ' ' + hasil.gagal + ' gagal; lihat kolom Status.' : '');
+    pmLapor(opsi, 'Perbaiki Rumus', keluar.pesan);
+    return keluar;
+  });
+}
+
+/* -------------------------------------------------------------------
+   Pasang Kunci Sinkron
+   ------------------------------------------------------------------- */
+
+/**
+ * Menyimpan APP_URL dan SYNC_SECRET ke Script Properties lewat dua kotak isian. Nilainya TIDAK pernah
+ * ditampilkan kembali, dicatat ke log, atau ditulis ke sheet; laporan hanya "terpasang, N karakter".
+ * Pesan galat juga tidak mengulang nilai yang diketik.
+ */
+function pasangKunciSinkron(opsi) {
+  opsi = pmOpsiMenu(opsi);
+  return pmMenu('Pasang Kunci Sinkron', opsi, function () {
+    pmSyaratPengaturan(false);
+    const ui = SpreadsheetApp.getUi();
+    const a = ui.prompt('Pasang Kunci Sinkron (1 dari 2)', 'Alamat aplikasi di Vercel, diawali https:// (tanpa garis miring di akhir).', ui.ButtonSet.OK_CANCEL);
+    if (a.getSelectedButton() !== ui.Button.OK) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang disimpan.' };
+    const alamat = String(a.getResponseText() || '').trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[^\s\/]+[^\s]*$/.test(alamat)) {
+      throw pmTolak('Alamat aplikasi harus diawali https:// dan tanpa spasi. Tidak ada yang disimpan.');
+    }
+    const b = ui.prompt('Pasang Kunci Sinkron (2 dari 2)',
+      'Kunci sinkron: HARUS SAMA PERSIS dengan yang terdaftar di Vercel untuk sekolah ini. Nilainya tidak akan ditampilkan lagi.', ui.ButtonSet.OK_CANCEL);
+    if (b.getSelectedButton() !== ui.Button.OK) return { selesai: false, dibatalkan: true, pesan: 'Dibatalkan; tidak ada yang disimpan.' };
+    const kunci = String(b.getResponseText() || '').trim();
+    if (kunci.length < PM_MIN_KUNCI || /\s/.test(kunci)) {
+      throw pmTolak('Kunci sinkron kosong, berspasi, atau lebih pendek dari ' + PM_MIN_KUNCI + ' karakter. Tidak ada yang disimpan.');
+    }
+    const prop = PropertiesService.getScriptProperties();
+    prop.setProperty(PM_PROP_APP_URL, alamat);
+    prop.setProperty(PM_PROP_SYNC_SECRET, kunci);
+    const pesan = 'Kunci sinkron terpasang, ' + kunci.length + ' karakter. Alamat aplikasi terpasang. Nilainya tidak ditampilkan lagi.';
+    pmLapor(opsi, 'Pasang Kunci Sinkron', pesan);
+    return { selesai: true, terpasang: true, panjangKunci: kunci.length, pesan: pesan };
+  });
+}
+
+/* -------------------------------------------------------------------
+   Submenu Pemasangan (dipanggil onOpen di sync.js / sync-pg.js bila fungsi ini ada)
+   ------------------------------------------------------------------- */
+
+/** Hanya item yang sudah ada fungsinya (Fase 3). Item Fase 4/5 menyusul. */
+function menuPemasangan_(ui) {
+  return ui.createMenu('Pemasangan')
+    .addItem('Siapkan Pengaturan', 'siapkanPengaturan')
+    .addItem('Buat File Kelas', 'buatFileKelasDariPengaturan')
+    .addItem('Perbesar Kapasitas', 'perbesarKapasitasDariPengaturan')
+    .addItem('Periksa Rumus', 'periksaRumusDariPengaturan')
+    .addItem('Perbaiki Rumus', 'perbaikiRumusDariPengaturan')
+    .addItem('Pasang Kunci Sinkron', 'pasangKunciSinkron');
 }

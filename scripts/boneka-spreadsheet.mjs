@@ -6,13 +6,15 @@
  * Yang ditiru (secukupnya untuk operator):
  *   SpreadsheetApp   openById, getActiveSpreadsheet (dunia.buatMaster), flush, newDataValidation, DataValidationCriteria, getUi (jawaban terskrip)
  *   Spreadsheet      getId, getName, getSheetByName, getSheets, insertSheet
- *   Sheet            getRange(a1 | b,k[,nb,nk]), getMaxRows/Columns, clear, insertColumnsAfter, deleteColumns,
+ *   Ui               alert (jawaban terskrip), prompt (dunia.ui.isian), createMenu/addItem/addSeparator/addSubMenu/addToUi (hasil di dunia.menu)
+ *   Sheet            getRange(a1 | b,k[,nb,nk]), getMaxRows/Columns, getLastRow/getLastColumn, clear, insertColumnsAfter, deleteColumns,
  *                    insertRowsAfter (HANYA di baris terakhir), getCharts/updateChart,
  *                    getConditionalFormatRules/setConditionalFormatRules, protect
  *   Range            getValues/setValues/getFormulas/setFormulas/getValue/setValue/getFormula/setFormula,
  *                    clearContent, moveTo (isi + sel gabung + format), copyTo(dest,{formatOnly}),
  *                    merge/breakApart/getMergedRanges, setDataValidation/getDataValidation,
- *                    setBackground/getBackground, isBlank, protect
+ *                    setBackground/getBackground, setNumberFormat, setFontWeight, isBlank, protect
+ *   Validasi         requireValueInList, requireFormulaSatisfied, setAllowInvalid, setHelpText (dunia.tafsirAngka=true meniru Sheets mengubah "1" menjadi angka kecuali format '@')
  *   DriveApp         getFileById, getFolderById; File.makeCopy/getParents/setTrashed; Folder.getFoldersByName/createFolder
  *   LockService      getDocumentLock/getScriptLock (tryLock/releaseLock)
  *   PropertiesService getScriptProperties
@@ -55,7 +57,7 @@ const didalam = (a, r) => a.b1 >= r.b1 && a.b2 <= r.b2 && a.k1 >= r.k1 && a.k2 <
 /* =================================================================== */
 export function buatDunia() {
   const dunia = {
-    log: [], ui: { jawaban: [], dialog: [] }, kunciPenuh: false, gagalMakeCopy: false,
+    log: [], ui: { jawaban: [], dialog: [], isian: [] }, tafsirAngka: false, menu: null, kunciPenuh: false, gagalMakeCopy: false,
     properti: new Map(), file: new Map(), folder: new Map(), buku: new Map(), urutId: 0,
   };
   const catat = (op, rinci = {}) => dunia.log.push({ op, ...rinci });
@@ -110,8 +112,15 @@ export function buatDunia() {
     _tulisSel(b, k, nilai) {
       const s = this.l.ambil(b, k, true);
       if (typeof nilai === 'string' && nilai.charAt(0) === '=') { s.f = nilai; s.v = ''; }
-      else { s.f = ''; s.v = nilai === null || nilai === undefined ? '' : nilai; }
+      else {
+        s.f = '';
+        s.v = nilai === null || nilai === undefined ? '' : nilai;
+        /* Opt-in (dunia.tafsirAngka): seperti Sheets, teks yang tampak angka menjadi angka kecuali format sel '@'. */
+        if (dunia.tafsirAngka && typeof s.v === 'string' && s.fmt !== '@' && /^-?\d+(\.\d+)?$/.test(s.v)) s.v = Number(s.v);
+      }
     }
+    setNumberFormat(f) { catat('setNumberFormat', { sheet: this.l.nama, a1: a1Dari(this.r), f }); this._tiap((b, k) => { this.l.ambil(b, k, true).fmt = f; }); return this; }
+    setFontWeight(w) { this._tiap((b, k) => { this.l.ambil(b, k, true).tebal = w; }); return this; }
     setValues(m) {
       if (m.length !== this.getNumRows() || m.some((x) => x.length !== this.getNumColumns())) throw new Error(`boneka: setValues ${a1Dari(this.r)} dimensi data ${m.length}x${m[0] && m[0].length} tidak cocok`);
       catat('setValues', { sheet: this.l.nama, a1: a1Dari(this.r), sel: m.length * m[0].length });
@@ -198,13 +207,16 @@ export function buatDunia() {
   }
 
   /* ---------------- validasi data ---------------- */
-  const Kriteria = { VALUE_IN_RANGE: 'VALUE_IN_RANGE', VALUE_IN_LIST: 'VALUE_IN_LIST' };
+  const Kriteria = { VALUE_IN_RANGE: 'VALUE_IN_RANGE', VALUE_IN_LIST: 'VALUE_IN_LIST', CUSTOM_FORMULA: 'CUSTOM_FORMULA' };
   function buatDV(data) {
     return {
       _data: data,
       getCriteriaType() { return data.tipe; },
+      getAllowInvalid() { return data.izinTidakSah !== false; },
+      getHelpText() { return data.bantuan || null; },
       getCriteriaValues() {
         if (data.tipe === Kriteria.VALUE_IN_LIST) return [data.daftar, true];
+        if (data.tipe === Kriteria.CUSTOM_FORMULA) return [data.formula];
         const l = data.buku ? data.buku.sheets.find((s) => s.nama === data.sheet) : null;
         if (l) return [new Rentang(l, uraiA1(data.a1)), true];
         return [{ getSheet: () => ({ getName: () => data.sheet }), getA1Notation: () => data.a1 }, true];   // sheet tidak ada (mis. P8 Tahfidz2)
@@ -241,6 +253,8 @@ export function buatDunia() {
     getParent() { return new BukuAPI(this.l.buku); }
     getMaxRows() { return this.l.maxRows; }
     getMaxColumns() { return this.l.maxCols; }
+    getLastRow() { let m = 0; this.l.sel.forEach((s, kk) => { if (s.v !== '' || s.f !== '') m = Math.max(m, Math.floor(kk / 10000)); }); return m; }
+    getLastColumn() { let m = 0; this.l.sel.forEach((s, kk) => { if (s.v !== '' || s.f !== '') m = Math.max(m, kk % 10000); }); return m; }
     clear() { catat('clear', { sheet: this.l.nama, buku: this.l.buku.id }); this.l.sel.clear(); this.l.gabung = []; return this; }
     getRange(a, b, nb, nk) {
       if (typeof a === 'string') return new Rentang(this.l, uraiA1(a));
@@ -340,17 +354,38 @@ export function buatDunia() {
       const bangun = {
         requireValueInRange(r) { d.tipe = Kriteria.VALUE_IN_RANGE; d.sheet = r.getSheet().getName(); d.a1 = r.getA1Notation(); d.buku = r.l.buku; return bangun; },
         requireValueInList(daftar) { d.tipe = Kriteria.VALUE_IN_LIST; d.daftar = daftar; return bangun; },
+        requireFormulaSatisfied(f) { d.tipe = Kriteria.CUSTOM_FORMULA; d.formula = f; return bangun; },
+        setAllowInvalid(x) { d.izinTidakSah = x; return bangun; },
+        setHelpText(t) { d.bantuan = t; return bangun; },
         build() { return buatDV(d); },
       };
       return bangun;
     },
     getUi() {
       return {
-        Button: { YES: 'YES', NO: 'NO', OK: 'OK' }, ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' },
+        Button: { YES: 'YES', NO: 'NO', OK: 'OK', CANCEL: 'CANCEL' }, ButtonSet: { YES_NO: 'YES_NO', OK: 'OK', OK_CANCEL: 'OK_CANCEL' },
         alert(judul, teks) {
           dunia.ui.dialog.push({ judul, teks });
           if (!dunia.ui.jawaban.length) throw new Error('boneka: dialog tidak terduga: ' + judul);
           return dunia.ui.jawaban.shift();
+        },
+        /* Kotak isian terskrip: dunia.ui.isian = [{tombol:'OK', teks:'...'}]. Jawabannya TIDAK dicatat di dunia.ui.dialog. */
+        prompt(judul, teks) {
+          dunia.ui.dialog.push({ judul, teks, jenis: 'prompt' });
+          if (!dunia.ui.isian.length) throw new Error('boneka: kotak isian tidak terduga: ' + judul);
+          const j = dunia.ui.isian.shift();
+          return { getSelectedButton: () => j.tombol || 'OK', getResponseText: () => (j.teks === undefined ? '' : j.teks) };
+        },
+        createMenu(nama) {
+          const menu = { nama, butir: [] };
+          const bangun = {
+            addItem(label, fn) { menu.butir.push({ label, fn }); return bangun; },
+            addSeparator() { menu.butir.push({ pemisah: true }); return bangun; },
+            addSubMenu(m) { menu.butir.push({ submenu: m._menu }); return bangun; },
+            addToUi() { dunia.menu = menu; return bangun; },
+            _menu: menu,
+          };
+          return bangun;
         },
       };
     },

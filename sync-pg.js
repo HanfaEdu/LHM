@@ -47,20 +47,30 @@
  * untuk kelas itu diam-diam kosong (bukan error keras), dan validasi
  * inilah yang menangkapnya sebelum data lompong ikut tersinkron.
  *
- * Sumber tiap blok berbeda per sekolah PG (Jepara/Kudus/Pati/Juwana) —
- * catat alamat file kelas milik sekolah Anda sendiri di sini sebagai
- * pengingat, sama seperti daftar 7 kelas di `sync.js` versi SDYFK:
- *   Kelas ... -> https://docs.google.com/spreadsheets/d/...
+ * Sumber tiap blok berbeda per sekolah PG (Jepara/Kudus/Pati/Juwana):
+ * lihat rumus IMPORTRANGE di sel A2 tiap blok kelas pada Sheet1, atau kolom
+ * "ID File" di sheet Pengaturan (menu SiPaGi > Pemasangan > Siapkan
+ * Pengaturan). ID dan tautan file kelas yang nyata TIDAK ditulis di komentar
+ * ini dan tidak dikomit ke repositori.
  */
 
 // ===================================================================
 // KONFIGURASI — ISI BAGIAN INI
 // ===================================================================
 
+// Versi skrip ini; dinaikkan setiap rilis. Dibaca Cek Kesehatan Data.
+const VERSI_SKRIP = '2027.1';
+
+// Konfigurasi dari sheet Pengaturan + Script Properties (fungsinya di bagian
+// "PEMUAT KONFIGURASI" di bawah). Tidak pernah melempar galat. Konstanta di
+// bawah memakai pola KONFIG.x || <nilai di kode>: isi Pengaturan menang, nilai
+// di kode dipakai bila sheet Pengaturan belum ada atau selnya kosong/tidak sah.
+const KONFIG = muatKonfigurasi_();
+
 // URL aplikasi Next.js Anda di Vercel (tanpa garis miring di akhir).
 // GAS mengirim data ke SINI, bukan ke Supabase langsung -- lihat
 // catatan "KENAPA LEWAT PROXY" di bawah.
-const APP_URL = 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';
+const APP_URL = KONFIG.appUrl || 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';
 
 // Kunci rahasia antara GAS dan endpoint /api/sync di Vercel.
 // SETIAP SEKOLAH PUNYA KUNCI SENDIRI: isi dengan kunci sekolah ini, yang
@@ -72,7 +82,7 @@ const APP_URL = 'https://ISI_DENGAN_DOMAIN_VERCEL_ANDA.vercel.app';
 // diterima sampai pemilik menghapusnya dari Vercel.)
 // Ini BUKAN kunci Supabase -- buat sendiri, string acak panjang (>= 32
 // karakter).
-const SYNC_SECRET = 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DENGAN_VERCEL';
+const SYNC_SECRET = KONFIG.syncSecret || 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DENGAN_VERCEL';
 
 /**
  * IDENTITAS SEKOLAH
@@ -113,10 +123,10 @@ const SYNC_SECRET = 'ISI_DENGAN_KUNCI_RAHASIA_YANG_SAMA_DENGAN_VERCEL';
  * dengan penamaan seperti apa pun cukup mengisi dua baris ini -- tidak
  * ada daftar di dalam kode yang perlu ikut ditambah.
  */
-const KODE_SEKOLAH = 'ISIKODE';       // pola <jenjang><singkatan>, mis. PGYFK -- maks 16 karakter
-const NAMA_SEKOLAH = 'ISI_NAMA_LENGKAP_SEKOLAH_INI';  // tampil apa adanya di kepala dasbor
-const AREA_SEKOLAH = 'Pati Raya';   // Tim Manajemen; SAMA PERSIS antar sekolah se-area
-const JENJANG_SEKOLAH = 'PG';       // PG | TK | SD | SMP | SMA
+const KODE_SEKOLAH = KONFIG.kodeSekolah || 'ISIKODE';       // pola <jenjang><singkatan>, mis. PGYFK -- maks 16 karakter
+const NAMA_SEKOLAH = KONFIG.namaSekolah || 'ISI_NAMA_LENGKAP_SEKOLAH_INI';  // tampil apa adanya di kepala dasbor
+const AREA_SEKOLAH = KONFIG.areaSekolah !== null ? KONFIG.areaSekolah : 'Pati Raya';   // Tim Manajemen; SAMA PERSIS antar sekolah se-area
+const JENJANG_SEKOLAH = KONFIG.jenjang || 'PG';       // PG | TK | SD | SMP | SMA
 
 /**
  * Jenjang yang dikenal sistem.
@@ -154,7 +164,7 @@ function jenjangRapi() {
  * Harus diawali https:// -- alamat http biasa ditolak oleh peramban HP
  * ketika dibuka dari halaman yang sudah https.
  */
-const LINK_LHM = 'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI';
+const LINK_LHM = KONFIG.linkLhm !== null ? KONFIG.linkLhm : 'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI';
 
 /**
  * KENAPA LEWAT PROXY, BUKAN LANGSUNG KE SUPABASE
@@ -195,7 +205,7 @@ const LINK_LHM = 'ISI_DENGAN_ALAMAT_APLIKASI_INPUT_LHM_SEKOLAH_INI';
  * Boleh dikosongkan ([]) kalau daftar kelasnya belum tetap: pemeriksaan
  * IMPORTRANGE dilewati, pemeriksaan lain tetap berjalan.
  */
-const KELAS_DIHARAPKAN = ['ISI_SESUAI_NAMA_KELAS_DI_MASTER_REKAP'];  // mis. ['PG Kecil', 'PG Besar 1', 'PG Besar 2']
+const KELAS_DIHARAPKAN = KONFIG.kelasDiharapkan || ['ISI_SESUAI_NAMA_KELAS_DI_MASTER_REKAP'];  // mis. ['PG Kecil', 'PG Besar 1', 'PG Besar 2']
 
 /**
  * KELAS_DIHARAPKAN yang sudah dirapikan seperti kolom Kelas.
@@ -226,6 +236,289 @@ const OVERRIDE_TARGET_TEKS = {
 };
 
 // ===================================================================
+// PEMUAT KONFIGURASI (dari sheet Pengaturan + Script Properties)
+// ===================================================================
+// Isi fungsi di bawah IDENTIK di sync.js dan sync-pg.js (dijaga
+// scripts/uji-konfigurasi.mjs). Rancangan: docs/RENCANA_OTOMASI_PEMASANGAN.md
+// bagian 4.6 dan 4.7.
+//
+// ATURAN YANG TIDAK BOLEH DILANGGAR:
+//  - tidak pernah melempar galat: kode tingkat atas yang melempar
+//    mematikan semua menu, termasuk onOpen;
+//  - berdiri sendiri: dipanggil saat KONFIG dibuat di baris paling atas
+//    bagian konfigurasi, jadi tidak boleh memakai konstanta yang
+//    dideklarasikan sesudahnya (const belum hidup -> ReferenceError).
+//    Yang dipakai hanya deklarasi fungsi (di-hoist): normalKelas dan teks;
+//  - tanpa sheet Pengaturan: semua nilai null, konstanta jatuh ke nilai
+//    di kode, sekolah yang belum diperbarui berjalan seperti semula;
+//  - Pengaturan rusak dicatat di KONFIG.galat (nilai yang rusak menjadi
+//    null). Menu Pemasangan dan Cek Kesehatan menolak berjalan selama
+//    KONFIG.galat tidak kosong; fungsi lama tidak berubah.
+//
+// Tata letak sheet Pengaturan: bagian A baris 2..16 (A label, B nilai),
+// bagian B judul kolom di baris 19 dan kelas mulai baris 20 (A..H).
+// APP_URL dan SYNC_SECRET dibaca dari Script Properties (menu Pemasangan >
+// Pasang Kunci Sinkron); nilai kuncinya tidak pernah ditulis ke log.
+function muatKonfigurasi_() {
+  const k = {
+    ada: false, galat: [],
+    kodeSekolah: null, namaSekolah: null, areaSekolah: null, jenjang: null, linkLhm: null,
+    tahunAjaran: null, idFolder: null, idTemplate: null, cadangan: null, aktifkanMateri: null,
+    modeMaster: null, perbesarOtomatis: null, jamSinkron: null, jamMateri: null, masterDiperbarui: null,
+    kelas: [], kelasDiharapkan: null, fileKelas: null, kapasitasKhusus: null,
+    appUrl: null, syncSecret: null,
+  };
+  const t = function (v) { return (v === null || v === undefined) ? '' : String(v).trim().replace(/\s+/g, ' '); };
+  const galat = function (pesan) { k.galat.push(pesan); };
+
+  // 1. Script Properties: alamat aplikasi dan kunci sinkron.
+  try {
+    if (typeof PropertiesService !== 'undefined' && PropertiesService &&
+        typeof PropertiesService.getScriptProperties === 'function') {
+      const prop = PropertiesService.getScriptProperties();
+      if (prop && typeof prop.getProperty === 'function') {
+        k.appUrl = t(prop.getProperty('APP_URL')) || null;
+        k.syncSecret = String(prop.getProperty('SYNC_SECRET') || '').trim() || null;
+      }
+    }
+  } catch (e) { /* tanpa Script Properties: nilai di kode dipakai */ }
+
+  // 2. Sheet Pengaturan (bila ada dan tidak kosong).
+  let lembar = null;
+  try {
+    if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp &&
+        typeof SpreadsheetApp.getActiveSpreadsheet === 'function') {
+      const buku = SpreadsheetApp.getActiveSpreadsheet();
+      if (buku && typeof buku.getSheetByName === 'function') lembar = buku.getSheetByName('Pengaturan') || null;
+    }
+  } catch (e) { lembar = null; }
+  if (!lembar) return k;
+
+  try {
+    const terakhir = lembar.getLastRow();
+    if (!(terakhir >= 1)) return k;          // sheet kosong sama dengan belum ada
+    k.ada = true;
+    const nilai = lembar.getRange(1, 1, Math.max(Math.min(terakhir, 219), 19), 8).getValues();
+
+    const labelA = ['Kode Sekolah', 'Nama Sekolah', 'Area', 'Jenjang', 'Link LHM', 'Tahun Ajaran',
+      'ID Folder Sekolah', 'ID Template Kelas', 'Cadangan Siswa', 'Aktifkan Catatan Materi',
+      'Mode Master', 'Perbesar Otomatis', 'Jam Sinkron', 'Jam Materi', 'Master terakhir diperbarui'];
+    let tataLetakRusak = false;
+    labelA.forEach(function (lab, i) {
+      const ada = t(nilai[1 + i][0]);
+      if (ada.toLowerCase() !== lab.toLowerCase()) {
+        tataLetakRusak = true;
+        galat('Tata letak Pengaturan berubah: sel A' + (2 + i) + ' harus berisi "' + lab + '", ditemukan ' +
+          (ada ? '"' + ada + '"' : 'kosong') + '. Jangan menyisipkan atau menghapus baris di sheet Pengaturan.');
+      }
+    });
+    if (tataLetakRusak) return k;
+
+    const b = function (baris) { return nilai[baris - 1][1]; };   // nilai kolom B pada baris sheet tertentu
+    const yaTidak = function (baris, nama) {
+      const v = t(b(baris)).toLowerCase();
+      if (v === '') return null;
+      if (v === 'ya') return true;
+      if (v === 'tidak') return false;
+      galat(nama + ' (B' + baris + ') harus "Ya" atau "Tidak", ditemukan "' + t(b(baris)) + '".');
+      return null;
+    };
+    const daftarJam = function (baris, nama) {
+      const v = t(b(baris));
+      if (v === '') return null;
+      const bagian = v.split(',').map(function (x) { return x.trim(); });
+      const jam = [];
+      let sah = true;
+      bagian.forEach(function (x) {
+        if (!/^\d{1,2}$/.test(x) || Number(x) > 23) { sah = false; } else { jam.push(Number(x)); }
+      });
+      if (!sah || !jam.length) {
+        galat(nama + ' (B' + baris + ') harus daftar jam 0-23 dipisah koma (mis. 0,6,12,18), ditemukan "' + v + '".');
+        return null;
+      }
+      return jam;
+    };
+
+    // Bagian A: identitas.
+    const kode = t(b(2));
+    if (kode === '') { galat('Kode Sekolah (B2) kosong.'); }
+    else if (!/^[A-Z0-9]{3,12}$/.test(kode)) {
+      galat('Kode Sekolah (B2) "' + kode + '" tidak sah: 3-12 karakter, hanya huruf besar A-Z dan angka.');
+    } else { k.kodeSekolah = kode; }
+
+    const nama = t(b(3));
+    if (nama === '') { galat('Nama Sekolah (B3) kosong.'); } else { k.namaSekolah = nama; }
+
+    k.areaSekolah = t(b(4));          // boleh kosong ('' bukan null: kosong disengaja)
+
+    const jenjang = t(b(5)).toUpperCase();
+    if (['PG', 'TK', 'SD', 'SMP', 'SMA'].indexOf(jenjang) === -1) {
+      galat('Jenjang (B5) "' + t(b(5)) + '" tidak dikenal. Isi salah satu dari: PG, TK, SD, SMP, SMA.');
+    } else { k.jenjang = jenjang; }
+
+    const link = t(b(6));
+    if (link !== '' && !/^https:\/\//i.test(link)) {
+      galat('Link LHM (B6) harus kosong atau diawali https://.');
+    } else { k.linkLhm = link; }      // '' = sengaja kosong (tombol Input LHM tidak tampil)
+
+    const tahun = t(b(7));
+    if (tahun !== '') {
+      const m = /^(\d{4})-(\d{4})$/.exec(tahun);
+      if (!m || Number(m[2]) !== Number(m[1]) + 1) {
+        galat('Tahun Ajaran (B7) "' + tahun + '" tidak sah: bentuknya 2026-2027 (tahun kedua = tahun pertama + 1).');
+      } else { k.tahunAjaran = tahun; }
+    }
+
+    k.idFolder = t(b(8)) || null;
+    k.idTemplate = t(b(9)) || null;
+
+    const cad = t(b(10));
+    if (cad !== '') {
+      const n = Number(cad.replace(',', '.'));
+      if (!isFinite(n) || Math.floor(n) !== n || n < 3 || n > 5) {
+        galat('Cadangan Siswa (B10) "' + cad + '" tidak sah: bilangan bulat 3 sampai 5.');
+      } else { k.cadangan = n; }
+    }
+
+    k.aktifkanMateri = yaTidak(11, 'Aktifkan Catatan Materi');
+
+    const mode = t(b(12)).toUpperCase();
+    if (mode !== '') {
+      if (mode === 'IMPORTRANGE' || mode === 'SALIN') { k.modeMaster = mode; }
+      else { galat('Mode Master (B12) "' + t(b(12)) + '" tidak dikenal: IMPORTRANGE atau SALIN.'); }
+    }
+
+    k.perbesarOtomatis = yaTidak(13, 'Perbesar Otomatis');
+    k.jamSinkron = daftarJam(14, 'Jam Sinkron');
+    k.jamMateri = daftarJam(15, 'Jam Materi');
+    const diperbarui = b(16);
+    k.masterDiperbarui = (diperbarui === '' || diperbarui === null || diperbarui === undefined) ? null : diperbarui;
+
+    // Bagian B: tabel kelas (judul di baris 19, kelas mulai baris 20).
+    const judul = ['Nama Kelas', 'Wali Kelas', 'Perkiraan Siswa', 'Jumlah Siswa', 'Kapasitas', 'ID File', 'Status', 'Diperiksa'];
+    let judulRusak = false;
+    judul.forEach(function (j, i) {
+      if (t(nilai[18][i]).toLowerCase().indexOf(j.toLowerCase()) !== 0) {
+        judulRusak = true;
+        galat('Tata letak bagian B berubah: sel ' + String.fromCharCode(65 + i) + '19 harus berjudul "' + j + '".');
+      }
+    });
+    if (judulRusak) return k;
+
+    const nilaiAngka = function (v) {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = Number(String(v).replace(',', '.'));
+      return isFinite(n) ? n : NaN;
+    };
+    const sudahNama = {};
+    const sudahId = {};
+    for (let r = 19; r < nilai.length; r++) {
+      const baris = nilai[r];
+      const nomor = r + 1;
+      const kosong = baris.every(function (x) { return x === '' || x === null || x === undefined; });
+      if (kosong) continue;
+      const mentah = (baris[0] === null || baris[0] === undefined) ? '' : String(baris[0]);
+      if (mentah.trim() === '') {
+        galat('Baris ' + nomor + ': Nama Kelas kosong tetapi kolom lain terisi.');
+        continue;
+      }
+      let sah = true;
+      if (mentah !== mentah.trim()) { galat('Baris ' + nomor + ': nama kelas "' + mentah + '" berspasi di awal atau akhir.'); sah = false; }
+      if (mentah.length > 20) {
+        galat('Baris ' + nomor + ': nama kelas "' + mentah.trim() + '" ' + mentah.length + ' karakter, maksimal 20.');
+        sah = false;
+      }
+      const kunci = normalKelas(mentah);
+      if (sudahNama[kunci]) {
+        galat('Baris ' + nomor + ': nama kelas "' + mentah.trim() + '" kembar dengan baris ' + sudahNama[kunci] + '.');
+        sah = false;
+      } else { sudahNama[kunci] = nomor; }
+      const perkiraan = nilaiAngka(baris[2]);
+      if (perkiraan !== null && (!isFinite(perkiraan) || Math.floor(perkiraan) !== perkiraan || perkiraan < 1)) {
+        galat('Baris ' + nomor + ': Perkiraan Siswa "' + t(baris[2]) + '" harus bilangan bulat >= 1.');
+        sah = false;
+      }
+      const idFile = t(baris[5]);
+      if (idFile !== '') {
+        if (sudahId[idFile]) {
+          galat('Baris ' + nomor + ': ID File sama dengan baris ' + sudahId[idFile] + '. Satu file tidak boleh dipakai dua kelas.');
+          sah = false;
+        } else { sudahId[idFile] = nomor; }
+      }
+      const kap = nilaiAngka(baris[4]);
+      const jumlah = nilaiAngka(baris[3]);
+      k.kelas.push({
+        baris: nomor, nama: mentah.trim(), kunci: kunci, wali: t(baris[1]), perkiraan: perkiraan,
+        jumlah: (jumlah !== null && isFinite(jumlah)) ? jumlah : null,
+        kapasitas: (kap !== null && isFinite(kap) && Math.floor(kap) === kap && kap >= 1) ? kap : null,
+        idFile: idFile, status: t(baris[6]), diperiksa: t(baris[7]), sah: sah,
+      });
+    }
+    if (k.kelas.length) {
+      k.kelasDiharapkan = k.kelas.map(function (x) { return x.nama; });
+      const berId = k.kelas.filter(function (x) { return x.idFile !== ''; });
+      const berKap = k.kelas.filter(function (x) { return x.kapasitas !== null; });
+      if (berId.length) {
+        k.fileKelas = {};
+        berId.forEach(function (x) { k.fileKelas[x.kunci] = x.idFile; });
+      }
+      if (berKap.length) {
+        k.kapasitasKhusus = {};
+        berKap.forEach(function (x) { k.kapasitasKhusus[x.kunci] = x.kapasitas; });
+      }
+    }
+  } catch (e) {
+    galat('Sheet Pengaturan tidak bisa dibaca: ' + (e && e.message ? e.message : e));
+  }
+  return k;
+}
+
+/**
+ * Baris kepala Cek Kesehatan Data: versi skrip, sumber konfigurasi, status kunci
+ * sinkron, Mode Master. Hanya status; isi kunci TIDAK PERNAH ditulis.
+ */
+function kepalaKesehatan_() {
+  const baris = [];
+  baris.push('Versi skrip: ' + VERSI_SKRIP);
+  baris.push('Konfigurasi: ' + (KONFIG.ada ? 'dari sheet Pengaturan' : 'dari kode (belum ada sheet Pengaturan)'));
+  let kunci = 'BELUM';
+  if (KONFIG.syncSecret) kunci = 'terpasang (Script Properties)';
+  else if (typeof SYNC_SECRET === 'string' && SYNC_SECRET && SYNC_SECRET.indexOf('ISI_') !== 0) kunci = 'terpasang (di kode)';
+  baris.push('Kunci sinkron: ' + kunci);
+  baris.push('Mode Master: ' + (KONFIG.modeMaster ? KONFIG.modeMaster : 'IMPORTRANGE (bawaan)'));
+  return baris.join('\n');
+}
+
+/**
+ * Pembungkus cekKesehatanData() yang menambahkan kepala di atas laporannya, TANPA
+ * mengubah isi cekKesehatanData/laporkanKesehatan/identitasSekolah: selama satu
+ * pemanggilan, identitasSekolah (baris pertama laporan) dibungkus, lalu SELALU
+ * dikembalikan (finally). Bila Pengaturan bermasalah, hanya kepala dan daftar galat
+ * yang ditampilkan dan pemeriksaan data tidak dijalankan.
+ */
+function cekKesehatanDenganKepala() {
+  const kepala = kepalaKesehatan_();
+  if (KONFIG.galat.length) {
+    const pesan = kepala + '\n\nSheet Pengaturan bermasalah (' + KONFIG.galat.length + '); Cek Kesehatan Data ' +
+      'tidak dijalankan sebelum ini dibetulkan:\n- ' + KONFIG.galat.join('\n- ');
+    Logger.log(pesan);
+    try {
+      SpreadsheetApp.getUi().alert('Cek Kesehatan Data', pesan, SpreadsheetApp.getUi().ButtonSet.OK);
+    } catch (e) {
+      // Dipanggil dari pemicu, bukan dari menu -- cukup ke Logger.
+    }
+    return pesan;
+  }
+  const asli = identitasSekolah;
+  identitasSekolah = function () { return kepala + '\n\n' + asli(); };
+  try {
+    return cekKesehatanData();
+  } finally {
+    identitasSekolah = asli;
+  }
+}
+
+// ===================================================================
 // KONSTANTA
 // ===================================================================
 
@@ -244,14 +537,27 @@ const SHEET_USER = 'users_access';
 
 /** Menu manual di Google Sheets, supaya tidak perlu menunggu tengah malam. */
 function onOpen() {
-  SpreadsheetApp.getUi()
+  const ui = SpreadsheetApp.getUi();
+  const menu = ui
     .createMenu('SiPaGi')
     .addItem('Sinkronkan Sekarang', 'sinkronkanSemua')
-    .addItem('Cek Kesehatan Data (tanpa kirim)', 'cekKesehatanData')
+    .addItem('Cek Kesehatan Data (tanpa kirim)', 'cekKesehatanDenganKepala')
     .addSeparator()
     .addItem('Pratinjau Pengingat Wali Kelas (tanpa kirim)', 'pratinjauPengingatWaliKelas')
-    .addItem('Kirim Pengingat Wali Kelas Sekarang', 'kirimPengingatWaliKelasDariMenu')
-    .addToUi();
+    .addItem('Kirim Pengingat Wali Kelas Sekarang', 'kirimPengingatWaliKelasDariMenu');
+
+  /* Submenu Pemasangan hanya ada bila pemasangan.js ikut ditempel di proyek
+     ini (menuPemasangan_ ada di sana). Dibungkus try/catch: galat di sini
+     tidak boleh mematikan menu SiPaGi yang lain. */
+  try {
+    if (typeof menuPemasangan_ === 'function') {
+      const pemasangan = menuPemasangan_(ui);
+      if (pemasangan) menu.addSeparator().addSubMenu(pemasangan);
+    }
+  } catch (e) {
+    Logger.log('Submenu Pemasangan tidak dipasang: ' + e.message);
+  }
+  menu.addToUi();
 }
 
 /** Fungsi utama. Inilah yang dipasang sebagai pemicu tengah malam. */
