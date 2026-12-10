@@ -359,6 +359,7 @@ kapasitas(n) = min(MAKS_KAPASITAS, max(MIN_KAPASITAS, n + CADANGAN_SISWA))
 | 19 | 24 | |
 | 24 | 29 | melewati 25, otomatis dilebarkan |
 | 36 | 40 | dibatasi MAKS; Cek Kesehatan memperingatkan |
+| 41 ke atas | **galat** | `kapasitas()` melempar galat; kelas harus dipecah (QC Fase 1) |
 
 Catatan untuk pemilik: aturan K2 dibaca harfiah sebagai "kurang dari 15 → 15
 baris". Kelas 14 siswa lalu hanya punya 1 baris cadangan. Rumus di atas
@@ -376,15 +377,26 @@ Aturan pakai:
   kurang dari 2, lalu menawarkan **Perbesar Kapasitas** ke `kapasitas(n)`
   yang baru. Pelebaran otomatis tanpa klik hanya bila pemilik menyalakan
   `Perbesar Otomatis = Ya` (bawaan: Tidak), dan hanya pada jam 01.00-04.00.
-- **Lembar grafik**: tinggi tata letaknya `T = max(N, 25)`.
-  - N < 25: rumus dan rentang grafik memakai N baris. Baris `7+N..31`
-    dikosongkan dan **disembunyikan** (`hideRows`). Posisi tabel lain, narasi,
-    dan grafik tidak bergeser, dan grafik Google tidak memplot baris
-    tersembunyi.
-  - N > 25: sel ditambah dengan `insertCells(SHIFT ROWS)` **hanya di kolom
-    tabel siswa** (Grafik 3 Mapel A:F; grafik lain A:E), persis cara Pati
-    Kelas 6 dilebarkan. Isi kolom tabel yang ada di bawahnya (baris rata-rata,
-    % tuntas, narasi A34/A32) turun T-25 baris. Kolom lain tidak bergeser.
+- **Lembar grafik**: tinggi tata letaknya `T = max(N, 25)`. (Diubah saat QC
+  Fase 1: rencana awal memakai `hideRows` dan `insertCells`. `hideRows`
+  ikut menyembunyikan tabel rekap di kolom H:N baris 24-36, dan
+  `insertCells` A:E memotong sel gabung narasi `A32:J33`.)
+  - N <= 25: tata letak 25 baris dipakai apa adanya. Rumus dan rentang
+    grafik memakai N baris; baris `7+N..31` (Grafik 3 Mapel) dan `6+N..30`
+    (grafik lain) dibiarkan kosong, **tidak disembunyikan**, tidak dihapus.
+  - N > 25: **blok bawah dipindah** dengan `Range.moveTo` sejauh `T-25`
+    baris (atau `T_baru - T_lama` saat Perbesar Kapasitas). `moveTo`
+    membawa nilai, format, dan sel gabung.
+    - Grafik 3 Mapel: blok `A32:F36` (Rata-Rata, Ketuntasan, narasi
+      `A34:F36`) → mulai baris `7+T`.
+    - Grafik Tahfidz/Tahsin SD dan keempat grafik PG/TK: blok `A32:J33`
+      (narasi) → mulai baris `7+T`.
+    - Sebelum memindah, operator memastikan wilayah tujuan kosong; bila
+      tidak, berhenti dengan galat (file tidak diubah).
+    - Kolom H ke kanan (tabel rekap, sebaran, legenda O:P, grafik yang
+      berjangkar di kolom H) tidak bergeser dan tidak bertabrakan dengan
+      tabel siswa A:F sampai N = 40 (diperiksa di file Pati Kelas 3).
+    - Sesudah memindah, seluruh rumus ditulis ulang dari cetak biru.
 
 ### 4.3 Cetak biru
 
@@ -442,6 +454,13 @@ per baris.
 
 `Data Siswa!H2` = nama kelas, `H3` = wali kelas, `H4` = tahun ajaran
 (`2026-2027`). Sumbernya baris kelas di Pengaturan. `A2:A(N+1)` = 1..N.
+
+Label tabel sebaran SD (P11): `Grafik 3 Mapel!H29:H33` = `< 70`, `70–79`,
+`80–89`, `90–98`, `99–100`, sama persis dengan label `RENTANG` di
+`lib/statistik.js` (tanda pisah en). Di template sekarang labelnya
+`... < 70`, `71-79`, `80-89`, `90-98`, `99-100` (diperiksa langsung di file
+Pati Kelas 3; judul tabel `H27` "Keterangan", `I28:N28` nama mapel, tidak
+diubah).
 
 #### 4.3.4 Objek non-rumus yang bergantung pada N
 
