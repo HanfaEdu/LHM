@@ -295,9 +295,16 @@ Untuk kolom D, rentang `min..max` (bilangan bulat), dengan e = `6+N`:
             * (IFERROR(ROUND(D7:De,0),-1) >= min) * (IFERROR(ROUND(D7:De,0),-1) <= max))
 ```
 
-`< 70` memakai `min = 1`, `max = 69`. `99–100` memakai `min = 99`, `max = 100`.
-Label teks di sel sebelah tabel diganti menjadi `< 70`, `70-79`, `80-89`,
-`90-98`, `99-100`.
+`< 70` tidak memakai syarat `min` (cukup nilai > 0 dan bulat <= 69; QC
+Fase 1), sehingga 0 < nilai < 0,5 tetap masuk `< 70` seperti dasbor.
+`99–100` memakai `min = 99`, `max = 100`. Label di `H29:H33` diganti
+menjadi `< 70`, `70–79`, `80–89`, `90–98`, `99–100` (tanda pisah en, sama
+dengan `RENTANG`).
+
+Batas yang diketahui (diterima): bila rata-rata seorang siswa benar-benar
+0 (semua nilai bulan itu 0), `sync.js` mengirim 0, bukan NULL, dan dasbor
+menghitungnya di `< 70`, sedangkan tabel sebaran sheet tidak. Kasus ini
+hanya terjadi bila guru mengisi 0 untuk semua materi.
 
 Bentuk rumus ini harus terbukti dihitung benar oleh Google di Gerbang G.
 **Bila pemilik menolak, P11 dilewati** dan rumus template dipertahankan apa
@@ -784,8 +791,12 @@ mengubah perilaku di Google selalu diakhiri gerbang uji di Google nyata
   - API yang perlu ditiru:
     - `getSheetByName`, `getRange(a1|r,c,nr,nc)`;
     - `getValues`/`setValues`/`getFormulas`/`setFormulas`/`setFormula`;
-    - `insertColumnsAfter`, `deleteColumns`, `insertCells`;
-    - `hideRows`/`showRows`, `getCharts`/`updateChart`/`modify`;
+    - `insertColumnsAfter`, `deleteColumns` (kolom siswa sheet mapel SD);
+    - `Range.moveTo` (membawa nilai, format, dan sel gabung; blok bawah
+      lembar grafik, 4.2), `getMergedRanges`/`merge`;
+    - `getCharts`/`updateChart`/`modify`;
+    - `hideRows`/`insertCells` **tidak** dipakai (QC Fase 1); uji memastikan
+      operator tidak memanggilnya;
     - `setDataValidation`, `protect`, `setConditionalFormatRules`;
     - `DriveApp.makeCopy`, `LockService`, `PropertiesService`.
   - Penyesuaian rujukan otomatis **tidak** ditiru (2.4 butir 4).
@@ -798,6 +809,14 @@ mengubah perilaku di Google selalu diakhiri gerbang uji di Google nyata
   - cadangan gagal → batal;
   - tabel peta `O:P`/`AA:AB` tidak bergeser;
   - kolom Q+ Rekap tidak tersentuh;
+  - N=29 dan perbesar 25→29: blok bawah (`blokBawah` cetak biru) pindah ke
+    baris `7+T` lengkap dengan sel gabungnya; tabel kolom H+ tidak bergeser;
+  - wilayah tujuan `moveTo` tidak kosong → galat, file tidak berubah;
+  - N <= 25: tidak ada baris yang disembunyikan atau dipindah;
+  - label sebaran SD (`nilai` cetak biru) tertulis di H29:H33;
+  - TK: sel bertanda `legenda` tidak ditimpa;
+  - kelas > 40 siswa: galat dari `kapasitas()` diteruskan sebagai pesan,
+    tidak ada file yang dibuat;
   - `isiDataContoh` menolak file tanpa awalan `UJI - `;
   - audit menemukan rumus P1 yang disisipkan sengaja.
 
