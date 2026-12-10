@@ -511,6 +511,20 @@ Syarat umum:
 - `SpreadsheetApp.flush()` setelah operasi struktur, sebelum menulis rumus.
 - Rumus ditulis per rentang dengan `setFormulas` / `setFormulaR1C1`, tidak
   sel demi sel, agar cepat.
+- **Wilayah baru harus kosong (QC Fase 2).** Saat kapasitas naik, sel yang
+  baru masuk wilayah kelola (rumus atau nilai cetak biru `Nbaru` yang tidak
+  ada di cetak biru `Nlama` pada posisi yang sama setelah operasi struktur,
+  termasuk nomor `Data Siswa!A`) harus kosong. Bila ada isi apa pun (nilai
+  atau rumus asing), operasi berhenti **sebelum** ada perubahan, dan pesan
+  menyebut selnya. Sel yang sudah dikelola cetak biru lama boleh ditulis
+  ulang (cadangan sudah dibuat). Rumus asing di wilayah lama hanya
+  dilaporkan oleh `periksaRumus`, tidak dihapus; `perbaikiRumus` menimpanya
+  setelah cadangan dan konfirmasi.
+- **Batas Master lama.** Selama Master sekolah masih memakai IMPORTRANGE
+  `Rekap Kelas!A2:P301`, Rekap kelas dengan N > 25 (lebih dari 300 baris)
+  terpotong di Master. Hasil `perbesarKapasitas` ke N > 25 memuat
+  peringatan ini. Mulai Fase 3, menu Perbesar Kapasitas ke N > 25 ditolak
+  bila Mode Master = `IMPORTRANGE`.
 
 ### 4.5 Perbarui Master (pengganti IMPORTRANGE)
 
@@ -841,6 +855,8 @@ mengubah perilaku di Google selalu diakhiri gerbang uji di Google nyata
     karakter) → `KONFIG.galat` berisi pesan, menu tetap tampil;
   - tanpa Pengaturan → nilai kode.
 - `Buat File Kelas` tersambung ke Pengaturan. ID file ditulis balik.
+- Perbesar Kapasitas ke N > 25 ditolak bila Mode Master = `IMPORTRANGE`
+  (4.4, batas Master lama).
 - Komentar kepala `sync.js` dibersihkan (D1).
 - Uji lama hijau tanpa perubahan fixture.
 
